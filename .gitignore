@@ -9,6 +9,7 @@ Thumbs.db
 # ---- Node / Frontend ----------------------------------------------------
 node_modules/
 dist/
+dist-ssr/
 *.local
 
 # ---- Python / Backend & Database -----------------------------------------
@@ -17,9 +18,24 @@ __pycache__/
 *.pyo
 *.egg-info/
 *.egg
+*.whl
 venv/
 .venv/
 .env
+
+# ---- Testing & Linting ---------------------------------------------------
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ---- Logs ----------------------------------------------------------------
+*.log
+npm-debug.log*
+
+# ---- AWS -----------------------------------------------------------------
+.aws-sam/
+samconfig.toml
 
 # ---- IDE -----------------------------------------------------------------
 .vscode/
