@@ -2,33 +2,41 @@ import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
 import PlaceCarousel from "../components/PlaceCarousel";
 import community from "../assets/community.jpg";
+import background from "../assets/Element.svg";
 
 const Home = () => {
   return (
     <div className="bg-[#f5f2ea]">
 <Navbar></Navbar>
-      {/* HERO */}
-      <div className="h-[70vh] flex flex-col items-center justify-center text-center bg-[url('/bg.jpg')] bg-cover bg-center relative">
-        <div className="absolute inset-0 bg-white/70" />
+      <div className="h-[70vh] flex flex-col items-center justify-center text-center relative overflow-hidden">
 
-        <div className="relative z-10">
-          <h1 className="text-5xl font-bold text-gray-900">
-            Where would you like to <br />
-            <span className="text-green-700">connect today?</span>
-          </h1>
+  <div className="absolute inset-0 overflow-hidden pointer-events-none ">
+  <img
+    src={background}
+    alt=""
+    className="absolute left-1/2 top-[58%] w-[1400px] max-w-none -translate-x -translate-y opacity-30 animate-slow-spin"
+  />
+</div>
 
-          {/* Search */}
-          <div className="mt-6 flex items-center bg-white rounded-full shadow-md px-4 py-2 w-[500px] mx-auto">
-            <input
-              className="flex-1 outline-none px-2"
-              placeholder="Enter your suburb name..."
-            />
-            <button className="bg-green-700 text-white px-4 py-2 rounded-full">
-              Search →
-            </button>
-          </div>
+  <div className="relative z-10">
+    <h1 className="text-5xl font-bold text-gray-900">
+      Where would you like to <br />
+      <span className="text-green-700">connect today?</span>
+    </h1>
 
-          {/* Filters */}
+    <div className="mt-6 flex items-center bg-white rounded-full shadow-md px-4 py-2 w-[500px] mx-auto">
+      <input
+        className="flex-1 outline-none px-2"
+        placeholder="Enter your suburb name..."
+      />
+      <button className="bg-green-700 text-white px-4 py-2 rounded-full">
+        Search →
+      </button>
+    </div>
+
+
+
+
           <div className="mt-4 flex gap-3 justify-center">
   
   <span className="bg-green-100 text-green-800 px-4 py-1 rounded-full text-sm">
@@ -51,17 +59,14 @@ const Home = () => {
         </div>
       </div>
 
-      {/* CARDS */}
-       <div className="bg-[#f5f2ea]">
-      {/* your hero */}
+       <div className="bg-white pt-2 mb-2">
       <PlaceCarousel />
-      {/* rest of your sections */}
     </div>
 
 
       {/* WHAT IS THIRD PLACE */}
       
-      <div className="px-10 mt-16 grid grid-cols-2 gap-10 p-10">
+      <div className="px-10 mt-16 grid grid-cols-2 gap-10 p-5">
         <div>
           <h2 className="text-3xl font-bold text-green-800">
             What is a Third Place?
@@ -75,13 +80,11 @@ separate from the two usual social environments of home
 <div>
     <div className="flex gap-6 mb-6 justify-center">
     
-    {/* 1st Place */}
     <div className="bg-white rounded-xl px-6 py-5 w-[220px] text-center">
       <p className="text-xs text-gray-500 tracking-wide">1ST PLACE</p>
       <h3 className="text-lg font-semibold text-green-800 mt-1">Home</h3>
     </div>
 
-    {/* 2nd Place */}
     <div className="bg-white rounded-xl px-6 py-5 w-[220px] text-center">
       <p className="text-xs text-gray-500 tracking-wide">2ND PLACE</p>
       <h3 className="text-lg font-semibold text-green-800 mt-1">Work</h3>
@@ -95,7 +98,6 @@ separate from the two usual social environments of home
         </div>
       </div>
 </div>
-      {/* MISSION */}
       <div className="px-10 mt-20 grid grid-cols-2 gap-10">
         <div>
           <h2 className="text-4xl font-bold">
@@ -127,7 +129,7 @@ separate from the two usual social environments of home
         </div>
 
         <div className="relative">
-  {/* IMAGE CARD */}
+
   <div className="h-[300px] rounded-xl rotate-3 overflow-hidden">
     <img
       src={community}
@@ -136,7 +138,6 @@ separate from the two usual social environments of home
     />
   </div>
 
-  {/* TESTIMONIAL */}
   <div className="absolute bottom-0 left-10 bg-white p-4 rounded-lg shadow-md w-[250px]">
     <p className="text-sm">
       “Finding the community group changed my experience of this city.”

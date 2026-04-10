@@ -7,3 +7,16 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes slow-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.animate-slow-spin {
+  animation: slow-spin 15s linear infinite;
+}
