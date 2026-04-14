@@ -49,7 +49,7 @@ const LandingHero = () => {
             <h1 className="text-5xl font-bold leading-[0.95] tracking-tight md:text-7xl pt-20">
               Your suburb
               <br />
-              already has <span className="text-[#f6b332]">free</span>
+              already has <span className="text-[#f6b332]">third</span>
               <br />
               <span className="text-[#f6b332]">places</span> to
               <br />
@@ -58,8 +58,7 @@ const LandingHero = () => {
 
             <p className="mt-6 max-w-2xl text-lg text-white/75 md:text-xl">
               You just haven’t found them yet. Discover free parks, libraries,
-              community spaces and hidden gems near you — no login, no cost, no
-              awkwardness.
+              community spaces and hidden gems near you.
             </p>
 
             <div className="mt-8 flex w-full max-w-xl items-center rounded-2xl bg-white p-2 shadow-xl">
@@ -84,7 +83,7 @@ const LandingHero = () => {
   {["Richmond", "Fitzroy", "South Yarra"].map((place) => (
     <button
       key={place}
-      className="px-4 py-1 rounded-full border border-white/30 text-white/80 hover:bg-white/20 hover:text-white transition backdrop-blur-sm"
+      className="px-4 py-1 rounded-full border border-[#f6b332]/30 text-white/80 hover:bg-[#f6b332]/40 hover:text-white transition bg-[#f6b332]/30"
     >
       {place}
     </button>
