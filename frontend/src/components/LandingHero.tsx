@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import HeroBg from "../assets/hero-bg.png";
 
 const LandingHero = () => {
   const [scrollY, setScrollY] = useState(0);
+  const [locationQuery, setLocationQuery] = useState("");
+  const navigate = useNavigate();
 
   useEffect(() => {
     const handleScroll = () => setScrollY(window.scrollY);
@@ -21,6 +24,18 @@ const LandingHero = () => {
   const heroOpacity = 1 - progress * 0.5;
   const heroScale = 1 - progress * 0.05;
   const heroTranslate = progress * 40;
+
+  const goToPlaces = (query: string) => {
+    const normalizedQuery = query.trim();
+    if (!normalizedQuery) {
+      return;
+    }
+    navigate(`/places?query=${encodeURIComponent(normalizedQuery)}`);
+  };
+
+  const handleSearch = () => {
+    goToPlaces(locationQuery);
+  };
 
   return (
     <section className="relative h-[120vh] bg-[#f5f2ea]">
@@ -69,9 +84,19 @@ const LandingHero = () => {
                   type="text"
                   placeholder="Enter suburb or postcode (e.g. Fitzroy)"
                   className="w-full bg-transparent text-gray-800 outline-none"
+                  value={locationQuery}
+                  onChange={(event) => setLocationQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      handleSearch();
+                    }
+                  }}
                 />
               </div>
-              <button className="rounded-xl bg-[#0c5c45] px-6 py-3 font-medium text-white">
+              <button
+                onClick={handleSearch}
+                className="rounded-xl bg-[#0c5c45] px-6 py-3 font-medium text-white"
+              >
                 Search
               </button>
             </div>
@@ -84,6 +109,7 @@ const LandingHero = () => {
   {["Richmond", "Fitzroy", "South Yarra"].map((place) => (
     <button
       key={place}
+      onClick={() => goToPlaces(place)}
       className="px-4 py-1 rounded-full border border-white/30 text-white/80 hover:bg-white/20 hover:text-white transition backdrop-blur-sm"
     >
       {place}
