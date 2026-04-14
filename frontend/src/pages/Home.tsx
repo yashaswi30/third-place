@@ -2,126 +2,137 @@ import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
 import PlaceCarousel from "../components/PlaceCarousel";
 import community from "../assets/community.jpg";
-import background from "../assets/Element.svg";
+import LandingHero from "../components/LandingHero";
 
 const Home = () => {
   return (
     <div className="bg-[#f5f2ea]">
 <Navbar></Navbar>
-      <div className="h-[70vh] flex flex-col items-center justify-center text-center relative overflow-hidden">
-
-  <div className="absolute inset-0 overflow-hidden pointer-events-none ">
-  <img
-    src={background}
-    alt=""
-    className="absolute left-1/2 top-[58%] w-[1400px] max-w-none -translate-x -translate-y opacity-30 animate-slow-spin"
-  />
-</div>
-
-  <div className="relative z-10">
-    <h1 className="text-5xl font-bold text-gray-900">
-      Where would you like to <br />
-      <span className="text-green-700">connect today?</span>
-    </h1>
-
-    <div className="mt-6 flex items-center bg-white rounded-full shadow-md px-4 py-2 w-[500px] mx-auto">
-      <input
-        className="flex-1 outline-none px-2"
-        placeholder="Enter your suburb name..."
-      />
-      <button className="bg-green-700 text-white px-4 py-2 rounded-full">
-        Search →
-      </button>
-    </div>
-
-
-
-
-          <div className="mt-4 flex gap-3 justify-center">
-  
-  <span className="bg-green-100 text-green-800 px-4 py-1 rounded-full text-sm">
-    Quiet Zone
-  </span>
-
-  <span className="bg-orange-100 text-orange-800 px-4 py-1 rounded-full text-sm">
-    Pet Friendly
-  </span>
-
-  <span className="bg-blue-100 text-blue-800 px-4 py-1 rounded-full text-sm">
-    Fast Wi-Fi
-  </span>
-
-  <span className="bg-emerald-100 text-emerald-800 px-4 py-1 rounded-full text-sm">
-    Outdoor Seating
-  </span>
-
-</div>
-        </div>
+      <div className="bg-[#f5f2ea]">
+      <LandingHero />
       </div>
 
-       <div className="bg-white pt-2 mb-2">
+       <div className=" pt-2 mb-2">
       <PlaceCarousel />
     </div>
 
 
-      {/* WHAT IS THIRD PLACE */}
-      
-      <div className="px-10 mt-16 grid grid-cols-2 gap-10 p-5">
-        <div>
-          <h2 className="text-3xl font-bold text-green-800">
-            What is a Third Place?
-          </h2>
-          <p className="mt-4 text-gray-700">
-            In sociology, the <span className="text-orange-500">Third Place </span> is the social surroundings
-separate from the two usual social environments of home
-("first place") and the workplace ("second place").
-          </p>
-        </div>
-<div>
-    <div className="flex gap-6 mb-6 justify-center">
+<section className="bg-[#f5f2ea] px-6 py-20 md:px-12 lg:px-16">
+
+  <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:items-start">
     
-    <div className="bg-white rounded-xl px-6 py-5 w-[220px] text-center">
-      <p className="text-xs text-gray-500 tracking-wide">1ST PLACE</p>
-      <h3 className="text-lg font-semibold text-green-800 mt-1">Home</h3>
+    <div>
+      <p className="mb-3 text-xs uppercase tracking-[0.3em] text-[#c57b4f]">
+        The Philosophy
+      </p>
+
+      <h2 className="max-w-md text-5xl font-bold leading-[0.95] text-[#0f3b2f] md:text-6xl">
+        What is a
+        <br />
+        Third Place?
+      </h2>
     </div>
 
-    <div className="bg-white rounded-xl px-6 py-5 w-[220px] text-center">
-      <p className="text-xs text-gray-500 tracking-wide">2ND PLACE</p>
-      <h3 className="text-lg font-semibold text-green-800 mt-1">Work</h3>
+    <div className="md:pl-8">
+      <div className="border-l-4 border-[#f2a36b] pl-6 text-lg leading-9 text-[#2d3a35]/90 italic">
+        “The third place is a generic designation for public spaces that host
+        informal, voluntary gatherings beyond home and work.”
+      </div>
+    </div>
+  </div>
+
+  <div className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-3">
+
+    <div className="relative rounded-[28px] bg-[#eceae5] p-8 shadow-sm">
+      <div className="mb-12 flex justify-between items-start">
+        <div className="h-14 w-14 flex items-center justify-center rounded-full bg-[#c6e5d2]">
+          🏠
+        </div>
+        <span className="text-7xl font-bold text-[#d6d8d2]">01</span>
+      </div>
+
+      <h3 className="text-2xl font-semibold text-[#0f3b2f]">
+        The First Place
+      </h3>
+
+      <p className="mt-4 text-[#46524d] leading-7">
+        Your private sanctuary. The home is where you rest, recharge, and maintain your identity.
+      </p>
+
+      <span className="mt-6 inline-block rounded-full bg-[#c6e5d2] px-4 py-1 text-xs uppercase tracking-widest text-[#0f3b2f]">
+        Domestic Realm
+      </span>
+    </div>
+
+    <div className="relative rounded-[28px] bg-[#eceae5] p-8 shadow-sm">
+      <div className="mb-12 flex justify-between items-start">
+        <div className="h-14 w-14 flex items-center justify-center rounded-full bg-[#dfd7c4]">
+          💼
+        </div>
+        <span className="text-7xl font-bold text-[#d6d8d2]">02</span>
+      </div>
+
+      <h3 className="text-2xl font-semibold text-[#0f3b2f]">
+        The Second Place
+      </h3>
+
+      <p className="mt-4 text-[#46524d] leading-7">
+        Your professional environment where work and structured interactions take place.
+      </p>
+
+      <span className="mt-6 inline-block rounded-full bg-[#dfd7c4] px-4 py-1 text-xs uppercase tracking-widest text-[#0f3b2f]">
+        Productive Realm
+      </span>
+    </div>
+
+    <div className="relative rounded-[28px] bg-[#f7e9df] border border-[#ecd7c7] p-8 shadow-sm">
+      <div className="mb-12 flex justify-between items-start">
+        <div className="h-14 w-14 flex items-center justify-center rounded-full bg-[#a55b25] text-white">
+          🌿
+        </div>
+        <span className="text-7xl font-bold text-[#e3cfc3]">03</span>
+      </div>
+
+      <h3 className="text-2xl font-semibold text-[#a55b25]">
+        The Third Place
+      </h3>
+
+      <p className="mt-4 text-[#8b5a38] leading-7">
+        The social anchor of community life. Spaces like parks and libraries that enable connection and belonging.
+      </p>
+
+      <span className="mt-6 inline-block rounded-full bg-[#efc7ad] px-4 py-1 text-xs uppercase tracking-widest text-[#8b4f25]">
+        Communal Realm
+      </span>
     </div>
 
   </div>
-        <div className="bg-green-800 text-white p-8 rounded-xl text-center">
-          <p className="text-sm">THE CATALYST</p>
-          <h3 className="text-xl font-bold mt-2">The Third Place</h3>
-          <p className="text-sm mt-1">Where community actually happens.</p>
-        </div>
-      </div>
-</div>
+</section>
+
       <div className="px-10 mt-20 grid grid-cols-2 gap-10">
         <div>
-          <h2 className="text-4xl font-bold">
+          <h2 className="text-5xl font-bold leading-[0.95] mb-3">
             Creating the <span className="text-green-700">Hearth</span> of the Modern Neighborhood.
           </h2>
 
           <div className="mt-6 space-y-6">
             <div>
-              <h4 className="font-semibold">Social Connection</h4>
-              <p className="text-gray-600 text-sm">
+              <h4 className="text-2xl font-semibold text-[#0f3b2f]">Social Connection</h4>
+              <p className="mt-3 text-[#46524d] leading-4">
                 Break the isolation of digital screens.
               </p>
             </div>
 
             <div>
-              <h4 className="font-semibold">Safety & Trust</h4>
-              <p className="text-gray-600 text-sm">
+              <h4 className="text-2xl font-semibold text-[#0f3b2f]">Safety & Trust</h4>
+              <p className="mt-3 text-[#46524d] leading-4">
                 Community-vetted and secure environments.
               </p>
             </div>
 
             <div>
-              <h4 className="font-semibold">Radical Accessibility</h4>
-              <p className="text-gray-600 text-sm">
+              <h4 className="text-2xl font-semibold text-[#0f3b2f]">Radical Accessibility</h4>
+              <p className="mt-3 text-[#46524d] leading-4">
                 Free and inclusive for everyone.
               </p>
             </div>

@@ -60,8 +60,8 @@ export default function PlaceCarousel() {
   return (
     <section className="px-6 md:px-10 mt-10">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl md:text-3xl font-semibold text-[#1f2a1f]">
-          Popular third places in Melbourne CBD
+        <h2 className="mb-3 text-xs uppercase tracking-[0.3em] text-[#c57b4f]">
+          POPULAR THIRD PLACES IN MELBOURNE CBD
         </h2>
 
         <div className="flex gap-2">
@@ -96,7 +96,7 @@ export default function PlaceCarousel() {
             />
             <div className="absolute inset-0 bg-black/25" />
             <div className="absolute inset-x-0 bottom-0 p-5 text-white">
-              <h3 className="text-2xl font-semibold">{place.name}</h3>
+              <h3 className="text-2xl font-semibold ">{place.name}</h3>
               <p className="text-sm text-white/90">{place.subtitle}</p>
             </div>
           </article>
