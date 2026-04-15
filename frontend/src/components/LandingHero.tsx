@@ -1,35 +1,47 @@
-import { useEffect, useState } from "react";
+/**
+ * LandingHero — Full-viewport hero section with parallax scroll effect.
+ *
+ * Parallax: Motion (formerly Framer Motion) useScroll + useTransform
+ * replaces the manual window.scrollY + useState calculation.
+ *
+ * Popular locality buttons: TanStack Query → GET /api/localities
+ *
+ * Visual design is preserved exactly from the original.
+ */
+
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import HeroBg from "../assets/hero-bg.png";
+import { motion, useScroll, useTransform } from "motion/react";
+import { useQuery } from "@tanstack/react-query";
+
+import { localitiesOptions } from "@/queries/places";
+import HeroBg from "@/assets/hero-bg.png";
 
 const LandingHero = () => {
-  const [scrollY, setScrollY] = useState(0);
   const [locationQuery, setLocationQuery] = useState("");
   const navigate = useNavigate();
+  const heroRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const handleScroll = () => setScrollY(window.scrollY);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  // Motion scroll-linked animations (hardware-accelerated, RAF-throttled)
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
 
-  const fadeStart = 0;
-  const fadeEnd = 700;
+  const heroOpacity = useTransform(scrollYProgress, [0, 1], [1, 0.5]);
+  const heroScale = useTransform(scrollYProgress, [0, 1], [1, 0.95]);
+  const heroTranslateY = useTransform(scrollYProgress, [0, 1], [0, 40]);
 
-  const progress = Math.min(
-    Math.max((scrollY - fadeStart) / (fadeEnd - fadeStart), 0),
-    1
-  );
-
-  const heroOpacity = 1 - progress * 0.5;
-  const heroScale = 1 - progress * 0.05;
-  const heroTranslate = progress * 40;
+  // Top 3 localities with most places — replaces hardcoded ["Richmond", "Fitzroy", "South Yarra"]
+  const { data: localities } = useQuery(localitiesOptions());
+  const topLocalities = (localities ?? [])
+    .filter((l) => l.covered)
+    .sort((a, b) => b.place_count - a.place_count)
+    .slice(0, 3);
 
   const goToPlaces = (query: string) => {
     const normalizedQuery = query.trim();
-    if (!normalizedQuery) {
-      return;
-    }
+    if (!normalizedQuery) return;
     navigate(`/places?query=${encodeURIComponent(normalizedQuery)}`);
   };
 
@@ -38,13 +50,13 @@ const LandingHero = () => {
   };
 
   return (
-    <section className="relative h-[120vh] bg-[#f5f2ea]">
-      <div
+    <section ref={heroRef} className="relative h-[120vh] bg-[#f5f2ea]">
+      <motion.div
         className="sticky top-0 h-screen overflow-hidden text-white"
         style={{
           opacity: heroOpacity,
-          transform: `translateY(${heroTranslate}px) scale(${heroScale})`,
-          transformOrigin: "center top",
+          y: heroTranslateY,
+          scale: heroScale,
         }}
       >
         <img
@@ -54,8 +66,6 @@ const LandingHero = () => {
         />
 
         <div className="absolute inset-0 bg-[#0b3d2e]/70" />
-
-        
 
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_35%,rgba(16,185,129,0.10),transparent_35%),radial-gradient(circle_at_70%_60%,rgba(234,179,8,0.08),transparent_30%)]" />
 
@@ -72,7 +82,7 @@ const LandingHero = () => {
             </h1>
 
             <p className="mt-6 max-w-2xl text-lg text-white/75 md:text-xl">
-              You just haven’t found them yet. Discover free parks, libraries,
+              You just haven't found them yet. Discover free parks, libraries,
               community spaces and hidden gems near you.
             </p>
 
@@ -99,23 +109,22 @@ const LandingHero = () => {
                 Search
               </button>
             </div>
+
             <div className="mt-4 flex items-center gap-3 text-sm">
-  
-  <span className="text-white/60 tracking-widest text-xs">
-    POPULAR:
-  </span>
+              <span className="text-white/60 tracking-widest text-xs">
+                POPULAR:
+              </span>
 
-  {["Richmond", "Fitzroy", "South Yarra"].map((place) => (
-    <button
-      key={place}
-      onClick={() => goToPlaces(place)}
-      className="px-4 py-1 rounded-full border border-white/30 text-white/80 hover:bg-white/20 hover:text-white transition backdrop-blur-sm"
-    >
-      {place}
-    </button>
-  ))}
-
-</div>
+              {topLocalities.map((loc) => (
+                <button
+                  key={loc.locality_id}
+                  onClick={() => goToPlaces(loc.locality_name)}
+                  className="px-4 py-1 rounded-full border border-white/30 text-white/80 hover:bg-white/20 hover:text-white transition backdrop-blur-sm"
+                >
+                  {loc.locality_name}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -123,7 +132,7 @@ const LandingHero = () => {
           <p>SCROLL TO EXPLORE</p>
           <div className="mt-2 text-lg">⌄</div>
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 };

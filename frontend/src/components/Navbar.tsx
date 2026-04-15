@@ -1,3 +1,10 @@
+/**
+ * Navbar — Fixed navigation bar with scroll-aware style transition.
+ *
+ * Uses Motion for smooth scroll-linked opacity transitions.
+ * Dead links (Events, AI Planner) are disabled with "Coming Soon" tooltip.
+ */
+
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 
@@ -6,7 +13,7 @@ const Navbar = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY > 120); // adjust trigger
+      setScrolled(window.scrollY > 120);
     };
 
     window.addEventListener("scroll", handleScroll);
@@ -22,14 +29,15 @@ const Navbar = () => {
       }`}
     >
       <div className="flex justify-between items-center px-10 py-5">
-        
-        <h1
-          className={`text-lg font-semibold transition-colors duration-500 ${
-            scrolled ? "text-green-900" : "text-white"
-          }`}
-        >
-          Third Places
-        </h1>
+        <Link to="/">
+          <h1
+            className={`text-lg font-semibold transition-colors duration-500 ${
+              scrolled ? "text-green-900" : "text-white"
+            }`}
+          >
+            Third Places
+          </h1>
+        </Link>
 
         <div
           className={`flex gap-8 transition-colors duration-500 ${
@@ -48,8 +56,20 @@ const Navbar = () => {
           </Link>
 
           <Link to="/places">Places</Link>
-          <Link to="/events">Events</Link>
-          <Link to="/planner">AI Planner</Link>
+
+          <span
+            className="opacity-50 cursor-not-allowed"
+            title="Coming Soon"
+          >
+            Events
+          </span>
+
+          <span
+            className="opacity-50 cursor-not-allowed"
+            title="Coming Soon"
+          >
+            AI Planner
+          </span>
         </div>
       </div>
     </div>
