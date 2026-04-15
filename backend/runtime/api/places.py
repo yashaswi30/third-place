@@ -2,8 +2,8 @@
 Route handlers for place-related endpoints.
 
 Endpoints:
-  GET /api/popular-places   — curated list for homepage carousel
-  GET /api/places           — paginated list with multi-filter
+  GET /api/popular-places    — curated list for homepage carousel
+  GET /api/places            — paginated list with multi-filter
   GET /api/places/<place_id> — full detail with hours + nearby amenities
 """
 
@@ -11,8 +11,10 @@ from __future__ import annotations
 
 from aws_lambda_powertools import Logger
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver
-from sqlalchemy import func, text
+from aws_lambda_powertools.event_handler.exceptions import NotFoundError
+from sqlalchemy import cast, func, Numeric, text
 
+from config import DATABASE_SCHEMA
 from database import SessionLocal
 from models.locality import Locality
 from models.place import BusinessStatus, Category, Place, Theme
@@ -29,7 +31,7 @@ from schemas.place import (
 
 logger = Logger(child=True)
 
-# Theme IDs that represent free / public places (not cafes/restaurants).
+# Theme names that represent free / public places (not cafes/restaurants).
 # Used by the popular-places endpoint to curate results.
 FREE_THEME_NAMES = frozenset(
     {
@@ -47,7 +49,11 @@ def _place_to_summary(place: Place) -> dict:
         "place_id": place.place_id,
         "place_name": place.place_name,
         "category_name": place.category.category_name if place.category else None,
-        "theme_name": place.category.theme.theme_name if place.category and place.category.theme else None,
+        "theme_name": (
+            place.category.theme.theme_name
+            if place.category and place.category.theme
+            else None
+        ),
         "place_lat": place.place_lat,
         "place_lng": place.place_lng,
         "place_address": place.place_address,
@@ -61,10 +67,18 @@ def _place_to_summary(place: Place) -> dict:
 def register(app: APIGatewayHttpResolver) -> None:
     """Attach all place routes to the Powertools resolver."""
 
+    # ------------------------------------------------------------------
+    # GET /api/popular-places
+    # ------------------------------------------------------------------
     @app.get("/api/popular-places")
     def popular_places() -> list[dict]:
         """Return a short list of highly-rated free public places."""
-        limit = int(app.current_event.get_query_string_value("limit", default_value="6"))
+        try:
+            limit = int(
+                app.current_event.get_query_string_value("limit", default_value="6")
+            )
+        except ValueError:
+            limit = 6
         limit = min(max(limit, 1), 20)
 
         session = SessionLocal()
@@ -77,7 +91,7 @@ def register(app: APIGatewayHttpResolver) -> None:
                 .filter(Theme.theme_name.in_(FREE_THEME_NAMES))
                 .filter(BusinessStatus.status == "OPERATIONAL")
                 .filter(Place.place_rating.is_not(None))
-                .order_by(Place.place_rating.desc())
+                .order_by(cast(Place.place_rating, Numeric).desc())
                 .limit(limit)
             )
             results = query.all()
@@ -86,7 +100,11 @@ def register(app: APIGatewayHttpResolver) -> None:
                     place_id=p.place_id,
                     place_name=p.place_name,
                     category_name=p.category.category_name if p.category else None,
-                    theme_name=p.category.theme.theme_name if p.category and p.category.theme else None,
+                    theme_name=(
+                        p.category.theme.theme_name
+                        if p.category and p.category.theme
+                        else None
+                    ),
                     place_lat=p.place_lat,
                     place_lng=p.place_lng,
                     place_address=p.place_address,
@@ -99,6 +117,9 @@ def register(app: APIGatewayHttpResolver) -> None:
         finally:
             session.close()
 
+    # ------------------------------------------------------------------
+    # GET /api/places
+    # ------------------------------------------------------------------
     @app.get("/api/places")
     def list_places() -> dict:
         """List places with optional locality/category/theme/search filters."""
@@ -107,8 +128,20 @@ def register(app: APIGatewayHttpResolver) -> None:
         theme = app.current_event.get_query_string_value("theme")
         status = app.current_event.get_query_string_value("status")
         search = app.current_event.get_query_string_value("search")
-        page = int(app.current_event.get_query_string_value("page", default_value="1"))
-        size = int(app.current_event.get_query_string_value("size", default_value="20"))
+
+        try:
+            page = int(
+                app.current_event.get_query_string_value("page", default_value="1")
+            )
+        except ValueError:
+            page = 1
+        try:
+            size = int(
+                app.current_event.get_query_string_value("size", default_value="20")
+            )
+        except ValueError:
+            size = 20
+
         page = max(page, 1)
         size = min(max(size, 1), 100)
         offset = (page - 1) * size
@@ -146,21 +179,18 @@ def register(app: APIGatewayHttpResolver) -> None:
         finally:
             session.close()
 
+    # ------------------------------------------------------------------
+    # GET /api/places/<place_id>
+    # ------------------------------------------------------------------
     @app.get("/api/places/<place_id>")
     def get_place(place_id: str) -> dict:
         """Return full details for a single place including hours and nearby amenities."""
         session = SessionLocal()
         try:
-            place = (
-                session.query(Place)
-                .filter(Place.place_id == place_id)
-                .first()
-            )
+            place = session.query(Place).filter(Place.place_id == place_id).first()
             if not place:
-                from aws_lambda_powertools.event_handler.exceptions import NotFoundError
                 raise NotFoundError(f"Place with id {place_id} not found")
 
-            # Build hours
             hours = PlaceHours(
                 mon=place.place_hours_mon,
                 tue=place.place_hours_tue,
@@ -171,26 +201,36 @@ def register(app: APIGatewayHttpResolver) -> None:
                 sun=place.place_hours_sun,
             )
 
-            # Spatial query for nearby amenities (500m radius)
+            # Spatial query for nearby amenities (500 m radius)
             nearby = NearbyAmenities()
+            schema = DATABASE_SCHEMA
+
             if place.place_lat and place.place_lng:
                 lat = float(place.place_lat)
                 lng = float(place.place_lng)
 
-                # Nearby public toilets
-                toilet_sql = text("""
+                toilet_sql = text(f"""
                     SELECT toilet_id, address,
                            ST_Y(coords::geometry) AS lat,
                            ST_X(coords::geometry) AS lng,
                            wheelchair, baby_facil,
-                           ST_Distance(coords, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) AS distance_m
-                    FROM third_places.public_toilet
+                           ST_Distance(
+                               coords,
+                               ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography
+                           ) AS distance_m
+                    FROM {schema}.public_toilet
                     WHERE coords IS NOT NULL
-                      AND ST_DWithin(coords, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, 500)
+                      AND ST_DWithin(
+                              coords,
+                              ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography,
+                              500
+                          )
                     ORDER BY distance_m
                     LIMIT 10
                 """)
-                toilet_rows = session.execute(toilet_sql, {"lat": lat, "lng": lng}).fetchall()
+                toilet_rows = session.execute(
+                    toilet_sql, {"lat": lat, "lng": lng}
+                ).fetchall()
                 nearby.public_toilets = [
                     NearbyToilet(
                         toilet_id=r.toilet_id,
@@ -204,20 +244,28 @@ def register(app: APIGatewayHttpResolver) -> None:
                     for r in toilet_rows
                 ]
 
-                # Nearby street furniture (exclude seats for brevity, too many)
-                furniture_sql = text("""
+                furniture_sql = text(f"""
                     SELECT gis_id, asset_type,
                            ST_Y(coords::geometry) AS lat,
                            ST_X(coords::geometry) AS lng,
-                           ST_Distance(coords, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) AS distance_m
-                    FROM third_places.street_furniture
+                           ST_Distance(
+                               coords,
+                               ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography
+                           ) AS distance_m
+                    FROM {schema}.street_furniture
                     WHERE coords IS NOT NULL
                       AND asset_type != 'Seat'
-                      AND ST_DWithin(coords, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, 500)
+                      AND ST_DWithin(
+                              coords,
+                              ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography,
+                              500
+                          )
                     ORDER BY distance_m
                     LIMIT 20
                 """)
-                furniture_rows = session.execute(furniture_sql, {"lat": lat, "lng": lng}).fetchall()
+                furniture_rows = session.execute(
+                    furniture_sql, {"lat": lat, "lng": lng}
+                ).fetchall()
                 nearby.street_furniture = [
                     NearbyFurniture(
                         gis_id=r.gis_id,
@@ -243,9 +291,17 @@ def register(app: APIGatewayHttpResolver) -> None:
                 place_google_maps_url=place.place_google_maps_url,
                 place_first_photo_ref=place.place_first_photo_ref,
                 category_name=place.category.category_name if place.category else None,
-                theme_name=place.category.theme.theme_name if place.category and place.category.theme else None,
-                status=place.business_status.status if place.business_status else None,
-                locality_name=place.locality.locality_name if place.locality else None,
+                theme_name=(
+                    place.category.theme.theme_name
+                    if place.category and place.category.theme
+                    else None
+                ),
+                status=(
+                    place.business_status.status if place.business_status else None
+                ),
+                locality_name=(
+                    place.locality.locality_name if place.locality else None
+                ),
                 postcode=place.locality.postcode if place.locality else None,
                 hours=hours,
                 nearby_amenities=nearby,
