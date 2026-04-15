@@ -15,7 +15,7 @@ const Navbar = () => {
 
   return (
     <div
-      className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${
+      className={`fixed top-0 left-0 w-full z-[1200] transition-all duration-500 ${
         scrolled
           ? "bg-[#f5f2ea]/90 backdrop-blur-md shadow-md"
           : "bg-[#003A25]"
