@@ -10,8 +10,8 @@ Third Places is a web platform that surfaces public "third places" — parks, li
 .
 ├── docs/           Documentation & course deliverables
 ├── frontend/       React + TypeScript web application (Vite)
-├── backend/        FastAPI REST API (deployed to AWS Lambda)
-└── database/       Alembic migrations + ETL pipeline (AWS RDS MySQL)
+├── backend/        Lambda Powertools REST API (deployed via AWS CDK)
+└── database/       ETL pipeline (AWS RDS PostgreSQL + PostGIS)
 ```
 
 ## Tech Stack
@@ -19,8 +19,8 @@ Third Places is a web platform that surfaces public "third places" — parks, li
 | Layer       | Technology                           | Deployment          |
 | ----------- | ------------------------------------ | ------------------- |
 | Frontend    | React 19, TypeScript, Vite           | AWS S3 + CloudFront |
-| Backend     | FastAPI, Python 3.11, Mangum         | AWS Lambda          |
-| Database    | MySQL 8 (SQLAlchemy + Alembic)       | AWS RDS             |
+| Backend     | Lambda Powertools, Python 3.11, CDK  | AWS Lambda          |
+| Database    | PostgreSQL + PostGIS (SQLAlchemy)    | AWS RDS             |
 | ETL         | Python (pandas)                      | Scheduled batch     |
 | Maps        | OpenStreetMap                        | External API        |
 | AI          | LLM API                             | External API        |
@@ -39,9 +39,10 @@ npm run dev          # → http://localhost:5173
 
 ```bash
 cd backend
-pip install -r requirements.txt
-cp .env.example .env  # fill in your database credentials
-uvicorn app.main:app --reload   # → http://localhost:8000
+source .venv/bin/activate
+pip install -r runtime/requirements.txt
+cp .env.example .env   # fill in your database credentials
+python local_dev.py    # → http://localhost:8000
 ```
 
 ### Database

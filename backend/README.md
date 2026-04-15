@@ -12,7 +12,7 @@ Built with **AWS Lambda Powertools** (Python). Deployed via **AWS CDK**.
 | --------------- | --------------------------------------------------- |
 | API Framework   | AWS Lambda Powertools (`APIGatewayHttpResolver`)    |
 | Validation      | Pydantic v2                                         |
-| ORM             | SQLAlchemy 2.0 + PyMySQL                            |
+| ORM             | SQLAlchemy 2.0 + psycopg2 + GeoAlchemy2             |
 | Observability   | Lambda Powertools Logger + Tracer (AWS X-Ray)       |
 | Infrastructure  | AWS CDK (Python)                                    |
 | Runtime         | AWS Lambda (Python 3.11) + API Gateway v2 (HTTP)    |
@@ -25,7 +25,7 @@ Built with **AWS Lambda Powertools** (Python). Deployed via **AWS CDK**.
 - Node.js ≥ 18 (required by AWS CDK CLI)
 - AWS CLI configured with valid credentials (`aws configure`)
 - AWS CDK CLI (`npm install -g aws-cdk`)
-- Access to a MySQL instance (local or AWS RDS) — managed by the `database/` module
+- Access to a PostgreSQL instance (local or AWS RDS) — managed by the `database/` module
 
 ---
 
@@ -113,7 +113,8 @@ The deploy output will print the API Gateway endpoint URL. Use `--context stage=
 
 | Variable                   | Description                        | Local         | Production      |
 | -------------------------- | ---------------------------------- | ------------- | --------------- |
-| `DATABASE_URL`             | MySQL connection string            | `.env` file   | Secrets Manager |
+| `DATABASE_URL`             | PostgreSQL connection string       | `.env` file   | Secrets Manager |
+| `DATABASE_SCHEMA`          | Database schema name               | `third_places`| `third_places`  |
 | `LLM_API_KEY`              | API key for the LLM service        | `.env` file   | Secrets Manager |
 | `ENV`                      | Runtime environment                | `development` | `production`    |
 | `POWERTOOLS_SERVICE_NAME`  | Service name for structured logs   | `.env` file   | Auto-configured |
@@ -125,16 +126,17 @@ The deploy output will print the API Gateway endpoint URL. Use `--context stage=
 
 ## API Endpoints — Iteration 1
 
-| Method | Path                   | Description                                        |
-| ------ | ---------------------- | -------------------------------------------------- |
-| GET    | `/`                    | Root — API status message                          |
-| GET    | `/health`              | Health check                                       |
-| GET    | `/api/places`          | List third places with filtering and pagination    |
-| GET    | `/api/places/{id}`     | Get a single place by ID with full details         |
-| GET    | `/api/amenities`       | List all amenity types available for filtering     |
-| GET    | `/api/suburbs/{name}`  | Get suburb info and coverage status                |
-| GET    | `/api/mood/recommend`  | Mood-based place recommendations                   |
-| POST   | `/api/waitlist`        | Register interest for an unsupported suburb        |
+| Method | Path                       | Description                                            |
+| ------ | -------------------------- | ------------------------------------------------------ |
+| GET    | `/`                        | Root — API status message                              |
+| GET    | `/health`                  | Health check                                           |
+| GET    | `/api/popular-places`      | Popular places for homepage carousel                   |
+| GET    | `/api/places`              | List places with filtering and pagination              |
+| GET    | `/api/places/{place_id}`   | Place details with hours and nearby amenities          |
+| GET    | `/api/localities`          | All covered localities with place counts               |
+| GET    | `/api/categories`          | All categories grouped by theme                        |
+| GET    | `/api/nearby-amenities`    | Nearby street furniture and toilets (PostGIS)          |
+| POST   | `/api/waitlist`            | Register interest for an unsupported suburb            |
 
 > For request/response schemas, query parameters, and example payloads, see [`API.md`](API.md).
 

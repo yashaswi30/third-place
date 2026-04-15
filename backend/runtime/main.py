@@ -1,0 +1,74 @@
+"""
+AWS Lambda entry point for the Third Places API.
+
+This module:
+  1. Creates the Powertools APIGatewayHttpResolver with CORS support.
+  2. Registers all route modules (places, localities, categories, amenities, waitlist).
+  3. Exports a `handler` function that AWS Lambda invokes on each request.
+  4. Injects structured logging and X-Ray tracing via Powertools decorators.
+
+Local development:
+  This module is NOT run directly. Use `local_dev.py` at the project root
+  to serve the API via uvicorn + HttpResolverLocal.
+"""
+
+from __future__ import annotations
+
+from aws_lambda_powertools import Logger, Tracer
+from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, CORSConfig
+from aws_lambda_powertools.utilities.typing import LambdaContext
+
+from api import amenities, categories, localities, places, waitlist
+
+# ---------------------------------------------------------------------------
+# Resolver setup
+# ---------------------------------------------------------------------------
+
+cors_config = CORSConfig(
+    allow_origin="*",
+    allow_headers=["Content-Type", "Authorization"],
+    max_age=3600,
+)
+
+app = APIGatewayHttpResolver(cors=cors_config)
+logger = Logger()
+tracer = Tracer()
+
+# ---------------------------------------------------------------------------
+# Route registration
+# ---------------------------------------------------------------------------
+
+places.register(app)
+localities.register(app)
+categories.register(app)
+amenities.register(app)
+waitlist.register(app)
+
+
+# ---------------------------------------------------------------------------
+# Root / health routes
+# ---------------------------------------------------------------------------
+
+
+@app.get("/")
+def root() -> dict:
+    """API status message."""
+    return {"message": "Third Places API is running.", "version": "1.0.0"}
+
+
+@app.get("/health")
+def health() -> dict:
+    """Shallow health check — confirms the Lambda is reachable."""
+    return {"status": "ok"}
+
+
+# ---------------------------------------------------------------------------
+# Lambda handler
+# ---------------------------------------------------------------------------
+
+
+@logger.inject_lambda_context(log_event=True)
+@tracer.capture_lambda_handler
+def handler(event: dict, context: LambdaContext) -> dict:
+    """AWS Lambda entry point — resolves the incoming API Gateway event."""
+    return app.resolve(event, context)
