@@ -41,7 +41,7 @@ export const api = {
   /** Paginated place list with multi-filter support. */
   places: (params: PlacesParams) =>
     apiClient
-      .get("api/places", { searchParams: cleanParams(params as Record<string, unknown>) })
+      .get("api/places", { searchParams: cleanParams(params as unknown as Record<string, unknown>) })
       .json<PaginatedResponse<PlaceSummary>>(),
 
   /** Single place detail with hours + nearby amenities. */
@@ -59,7 +59,7 @@ export const api = {
   /** Nearby amenities (PostGIS spatial query). */
   nearbyAmenities: (params: AmenityParams) =>
     apiClient
-      .get("api/nearby-amenities", { searchParams: cleanParams(params as Record<string, unknown>) })
+      .get("api/nearby-amenities", { searchParams: cleanParams(params as unknown as Record<string, unknown>) })
       .json<NearbyAmenitiesResponse>(),
 
   /** Register interest for an unsupported suburb. */

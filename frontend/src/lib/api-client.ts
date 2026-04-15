@@ -9,15 +9,17 @@
  *   - Production:  API Gateway endpoint
  */
 
-import ky from "ky";
+import ky, { type HTTPError } from "ky";
 
 export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly body: string,
-  ) {
+  readonly status: number;
+  readonly body: string;
+
+  constructor(status: number, body: string) {
     super(`API ${status}: ${body}`);
     this.name = "ApiError";
+    this.status = status;
+    this.body = body;
   }
 }
 
@@ -31,13 +33,13 @@ export const apiClient = ky.create({
   },
   hooks: {
     beforeError: [
-      async (error) => {
-        const { response } = error;
-        if (response) {
-          const body = await response.text();
-          return new ApiError(response.status, body) as unknown as typeof error;
+      async (state) => {
+        const httpError = state.error as HTTPError;
+        if (httpError.response) {
+          const body = await httpError.response.text();
+          return new ApiError(httpError.response.status, body);
         }
-        return error;
+        return state.error;
       },
     ],
   },
