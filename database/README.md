@@ -1,13 +1,17 @@
 # Third Places — Database
 
-Database migrations (Alembic) and ETL pipeline for the Third Places platform.  
-Production database: **AWS RDS MySQL 8**.
+Database migrations (Alembic) and ETL pipeline for the Third Places platform.
+Production database: **AWS RDS PostgreSQL + PostGIS** (ap-southeast-4, Melbourne region).
+
+---
 
 ## Prerequisites
 
 - Python ≥ 3.11
 - pip
-- Access to a MySQL instance (local or AWS RDS)
+- Access to the PostgreSQL instance (AWS RDS)
+
+---
 
 ## Getting Started
 
@@ -19,10 +23,10 @@ cp .env.example .env   # fill in your database credentials
 ### Run Migrations
 
 ```bash
-alembic upgrade head        # apply all migrations
-alembic downgrade -1        # rollback last migration
-alembic revision --autogenerate -m "description"   # create new migration
-alembic history             # view migration history
+alembic upgrade head                              # apply all migrations
+alembic downgrade -1                              # rollback last migration
+alembic revision --autogenerate -m "description"  # create new migration
+alembic history                                   # view migration history
 ```
 
 ### Run ETL (Data Import)
@@ -32,59 +36,130 @@ alembic history             # view migration history
 python etl/run_etl.py
 ```
 
+---
+
 ## Project Structure
 
 ```
 database/
-├── alembic/              Alembic migration framework (auto-generated)
+├── alembic/              Alembic migration framework
 │   ├── versions/         Individual migration scripts
 │   ├── env.py            Alembic environment configuration
 │   └── script.py.mako    Migration script template
 ├── alembic.ini           Alembic configuration file
-├── etl/                  ETL pipeline — CSV → MySQL loaders
+├── etl/                  ETL pipeline — CSV → PostgreSQL loaders
 │   └── .gitkeep
 ├── raw_data/             Raw CSV datasets (not committed to git)
 │   └── .gitkeep
-├── requirements.txt
-├── .env.example
+├── requirements.txt      Python dependencies
+├── .env.example          Environment variable template
 └── README.md
 ```
 
+---
+
+## Database Connection
+
+| Property   | Value                                                                   |
+| ---------- | ----------------------------------------------------------------------- |
+| Engine     | PostgreSQL (with PostGIS extension)                                     |
+| Host       | `db-master-instance-5120.cnck62mcif5j.ap-southeast-4.rds.amazonaws.com` |
+| Port       | `5432`                                                                  |
+| Database   | `postgres`                                                              |
+| Schema     | `third_places`                                                          |
+| Region     | `ap-southeast-4` (Melbourne)                                            |
+
+> **Credentials** are in the `.env` file (see `.env.example`). Never commit credentials to git.
+
+---
+
 ## Data Model
 
-The database follows a **supertype / subtype** pattern:
+Schema: `third_places`
+
+### Core Tables (Backend ORM)
 
 ```
-POSTCODE ──1:M──▶ LOCATION ──1:1──▶ THIRD PLACE ──1:1──▶ { Artwork | Open Space | Playground | Landmark | Live Music }
-                      │
-                      └──1:M──▶ AMENITIES ◀──M:N──▶ THIRD_PLACES_AMENITIES (junction, stores walking distance)
+theme ──1:M──▶ category ──1:M──▶ place
+                                   │
+municipality ──1:M──▶ locality ────┘
+                         │
+                         ├──1:M──▶ street_furniture ──M:1──▶ furniture_model
+                         └──1:M──▶ public_toilet
+
+business_status ──1:M──▶ place
+
+waitlist (standalone — user demand signals)
 ```
 
-### Core Tables
+### Table Reference
 
-| Table                      | Description                                           |
-| -------------------------- | ----------------------------------------------------- |
-| `postcode`                 | Postcode boundaries within City of Melbourne          |
-| `location`                 | Geographic coordinates linked to postcodes            |
-| `third_place`              | Supertype — all map-pinnable community spaces         |
-| `artwork`                  | Outdoor artworks, memorials, sculptures               |
-| `open_space`               | Parks, gardens, reserves                              |
-| `playground`               | Public playgrounds                                    |
-| `landmark`                 | Schools, theatres, galleries, museums, places of worship |
-| `live_music`               | Live music venues                                     |
-| `amenities`                | Street furniture — BBQs, drinking fountains, toilets, seats |
-| `third_places_amenities`   | Junction table — links places to nearby amenities with distance |
+| Table              | Primary Key    | Description                                           |
+| ------------------ | -------------- | ----------------------------------------------------- |
+| `theme`            | `theme_id`     | Top-level grouping (e.g., Leisure/Recreation)         |
+| `category`         | `category_id`  | Place category within a theme (e.g., park, library)   |
+| `business_status`  | `status_id`    | Operational status (OPERATIONAL, CLOSED, etc.)        |
+| `municipality`     | `municipality_id` | Municipal council area                             |
+| `locality`         | `locality_id`  | Suburb/locality within a municipality                 |
+| `place`            | `place_id` (str) | Individual third place with coordinates + metadata |
+| `furniture_model`  | `model_id`     | Catalogue entry for street furniture types            |
+| `street_furniture` | `gis_id`       | Individual furniture item (seat, BBQ, fountain, etc.) |
+| `public_toilet`    | `toilet_id`    | Public toilet with accessibility metadata             |
+| `waitlist`         | `id`           | User-submitted demand signal for unsupported suburbs  |
+
+### Spatial Columns
+
+The following tables contain PostGIS `geometry` columns for spatial queries:
+
+| Table              | Column   | Usage                                      |
+| ------------------ | -------- | ------------------------------------------ |
+| `street_furniture` | `coords` | ST_DWithin radius search for nearby items  |
+| `public_toilet`    | `coords` | ST_DWithin radius search for nearby items  |
+
+> These columns are **not** mapped to ORM attributes. Spatial lookups are handled via raw SQL with `ST_DWithin`, `ST_X`, `ST_Y`, and `ST_Transform`.
+
+---
+
+## Themes & Categories
+
+| Theme                  | Categories                                              |
+| ---------------------- | ------------------------------------------------------- |
+| Cafes and Restaurants  | cafe, restaurant, bar, fast_food, bakery, night_club    |
+| Entertainment          | entertainment, hotel                                    |
+| Leisure/Recreation     | park, playground, recreation, event_venue, landmark     |
+| Place Of Assembly      | museum, library, education                              |
+| Place of Worship       | religious_place                                         |
+| Community Use          | government, other, shopping                             |
+
+---
 
 ## Data Sources (12 CSV Datasets)
 
-**City of Melbourne Open Data (CC BY 4.0):**
+All datasets are published under **Creative Commons Attribution 4.0 (CC BY 4.0)**.
+
+**City of Melbourne Open Data:**
 Municipal boundary, postcodes, live music venues, public memorials & sculptures, drinking fountains, public barbecues, playgrounds, public toilets
 
-**Data Vic (CC BY 4.0):**
+**Data Vic:**
 Outdoor artworks, street furniture, landmarks & places of interest, open space
+
+---
 
 ## Environment Variables
 
-| Variable        | Description                           | Example                                              |
-| --------------- | ------------------------------------- | ---------------------------------------------------- |
-| `DATABASE_URL`  | MySQL connection string (SQLAlchemy)  | `mysql+pymysql://user:pass@host:3306/thirdplace`     |
+| Variable        | Description                                | Example                                                                           |
+| --------------- | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| `DATABASE_URL`  | PostgreSQL connection string (SQLAlchemy)   | `postgresql+psycopg2://user:pass@host:5432/postgres`                              |
+
+---
+
+## Dependencies
+
+| Package       | Purpose                    |
+| ------------- | -------------------------- |
+| sqlalchemy    | ORM & database abstraction |
+| alembic       | Database migrations        |
+| psycopg2      | PostgreSQL driver          |
+| pandas        | ETL data processing        |
+| openpyxl      | Excel file reading         |
+| python-dotenv | Environment variable loading |

@@ -1,0 +1,223 @@
+/**
+ * Shared TypeScript interfaces for the Third Places API.
+ *
+ * These types mirror the backend Pydantic schemas 1:1.
+ * Source of truth: backend/runtime/schemas/*.py
+ */
+
+// ---------------------------------------------------------------------------
+// Places
+// ---------------------------------------------------------------------------
+
+/** Compact place representation used in list views and map markers. */
+export interface PlaceSummary {
+  place_id: string;
+  place_name: string | null;
+  category_name: string | null;
+  theme_name: string | null;
+  place_lat: string | null;
+  place_lng: string | null;
+  place_address: string | null;
+  place_rating: string | null;
+  status: string | null;
+  locality_name: string | null;
+  place_first_photo_ref: string | null;
+}
+
+/** Place shown on the homepage carousel. */
+export interface PopularPlace {
+  place_id: string;
+  place_name: string | null;
+  category_name: string | null;
+  theme_name: string | null;
+  place_lat: string | null;
+  place_lng: string | null;
+  place_address: string | null;
+  place_rating: string | null;
+  place_first_photo_ref: string | null;
+  locality_name: string | null;
+}
+
+/** Opening hours for each day of the week. */
+export interface PlaceHours {
+  mon: string | null;
+  tue: string | null;
+  wed: string | null;
+  thu: string | null;
+  fri: string | null;
+  sat: string | null;
+  sun: string | null;
+}
+
+/** Public toilet returned inside a place detail response. */
+export interface NearbyToilet {
+  toilet_id: number;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  wheelchair: boolean | null;
+  baby_facil: boolean | null;
+  distance_m: number | null;
+}
+
+/** Street furniture item returned inside a place detail response. */
+export interface NearbyFurniture {
+  gis_id: number;
+  asset_type: string | null;
+  lat: number | null;
+  lng: number | null;
+  distance_m: number | null;
+}
+
+/** Grouped nearby amenities embedded in place detail. */
+export interface NearbyAmenities {
+  public_toilets: NearbyToilet[];
+  street_furniture: NearbyFurniture[];
+}
+
+/** Full place representation returned by the detail endpoint. */
+export interface PlaceDetail {
+  place_id: string;
+  place_name: string | null;
+  place_address: string | null;
+  place_lat: string | null;
+  place_lng: string | null;
+  place_rating: string | null;
+  place_total_reviews: string | null;
+  place_phone: string | null;
+  place_website: string | null;
+  place_description: string | null;
+  place_google_maps_url: string | null;
+  place_first_photo_ref: string | null;
+  category_name: string | null;
+  theme_name: string | null;
+  status: string | null;
+  locality_name: string | null;
+  postcode: string | null;
+  hours: PlaceHours | null;
+  nearby_amenities: NearbyAmenities | null;
+}
+
+// ---------------------------------------------------------------------------
+// Localities
+// ---------------------------------------------------------------------------
+
+/** Locality with place count and coverage flag. */
+export interface LocalityResponse {
+  locality_id: number;
+  locality_name: string;
+  postcode: string;
+  place_count: number;
+  covered: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Categories
+// ---------------------------------------------------------------------------
+
+/** Single category within a theme. */
+export interface CategoryItem {
+  category_id: number;
+  category_name: string;
+}
+
+/** Theme grouping related categories. */
+export interface ThemeGroup {
+  theme_name: string;
+  categories: CategoryItem[];
+}
+
+// ---------------------------------------------------------------------------
+// Amenities (standalone endpoint)
+// ---------------------------------------------------------------------------
+
+export interface ToiletResult {
+  toilet_id: number;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  wheelchair: boolean | null;
+  baby_facil: boolean | null;
+  distance_m: number | null;
+}
+
+export interface FurnitureResult {
+  gis_id: number;
+  asset_type: string | null;
+  lat: number | null;
+  lng: number | null;
+  distance_m: number | null;
+}
+
+export interface NearbyAmenitiesResponse {
+  public_toilets: ToiletResult[];
+  street_furniture: FurnitureResult[];
+}
+
+// ---------------------------------------------------------------------------
+// Waitlist
+// ---------------------------------------------------------------------------
+
+export interface WaitlistRequest {
+  suburb: string;
+  postcode: string;
+  email?: string;
+}
+
+export interface WaitlistResponse {
+  success: boolean;
+  message: string;
+}
+
+// ---------------------------------------------------------------------------
+// Pagination
+// ---------------------------------------------------------------------------
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+// ---------------------------------------------------------------------------
+// Query parameter types
+// ---------------------------------------------------------------------------
+
+export interface PlacesParams {
+  locality?: string;
+  category?: string;
+  theme?: string;
+  status?: string;
+  search?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface AmenityParams {
+  lat: number;
+  lng: number;
+  radius?: number;
+  type?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Suburb Stats
+// ---------------------------------------------------------------------------
+
+/** Aggregated amenity counts for a locality. */
+export interface SuburbAmenities {
+  cafes: number;
+  parks: number;
+  libraries: number;
+  seats: number;
+  fountains: number;
+  toilets: number;
+}
+
+/** Statistics snapshot for a single suburb/locality. */
+export interface SuburbStatsResponse {
+  suburb_name: string;
+  postcode: string;
+  amenities: SuburbAmenities;
+}

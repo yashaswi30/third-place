@@ -1,0 +1,130 @@
+"""
+CDK Stack assertions — verify the synthesized CloudFormation template
+contains the expected Lambda function and API Gateway resources.
+"""
+
+from __future__ import annotations
+
+import aws_cdk as cdk
+import aws_cdk.assertions as assertions
+
+from backend.backend_stack import BackendStack
+
+
+def _synth_template(stage: str = "test") -> assertions.Template:
+    """Synthesize the BackendStack and return the assertion template."""
+    app = cdk.App(context={"stage": stage})
+    stack = BackendStack(app, f"TestStack-{stage}")
+    return assertions.Template.from_stack(stack)
+
+
+class TestBackendStack:
+    def test_lambda_function_created(self):
+        template = _synth_template()
+        template.resource_count_is("AWS::Lambda::Function", 1)
+
+    def test_lambda_runtime_is_python311(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "Runtime": "python3.11",
+                "Handler": "main.handler",
+            },
+        )
+
+    def test_lambda_timeout(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "Timeout": 30,
+            },
+        )
+
+    def test_lambda_memory(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "MemorySize": 512,
+            },
+        )
+
+    def test_lambda_environment_variables(self):
+        template = _synth_template(stage="dev")
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "Environment": {
+                    "Variables": assertions.Match.object_like(
+                        {
+                            "POWERTOOLS_SERVICE_NAME": "third-places-dev",
+                            "DATABASE_SCHEMA": "third_places",
+                            "ENV": "dev",
+                        }
+                    ),
+                },
+            },
+        )
+
+    def test_prod_log_level_is_info(self):
+        template = _synth_template(stage="prod")
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "Environment": {
+                    "Variables": assertions.Match.object_like(
+                        {
+                            "POWERTOOLS_LOG_LEVEL": "INFO",
+                        }
+                    ),
+                },
+            },
+        )
+
+    def test_dev_log_level_is_debug(self):
+        template = _synth_template(stage="dev")
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "Environment": {
+                    "Variables": assertions.Match.object_like(
+                        {
+                            "POWERTOOLS_LOG_LEVEL": "DEBUG",
+                        }
+                    ),
+                },
+            },
+        )
+
+    def test_api_gateway_created(self):
+        template = _synth_template()
+        template.resource_count_is("AWS::ApiGatewayV2::Api", 1)
+
+    def test_api_gateway_cors_configured(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Api",
+            {
+                "CorsConfiguration": assertions.Match.object_like(
+                    {
+                        "AllowMethods": ["*"],
+                        "AllowOrigins": ["*"],
+                    }
+                ),
+            },
+        )
+
+    def test_api_url_output_exists(self):
+        template = _synth_template()
+        template.has_output("ApiUrl", {})
+
+    def test_stage_affects_function_name(self):
+        template = _synth_template(stage="staging")
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "FunctionName": "third-places-api-staging",
+            },
+        )
