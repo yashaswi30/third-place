@@ -7,7 +7,7 @@
 
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { PlacesParams } from "@/types/api";
+import type { AmenityParams, PlacesParams } from "@/types/api";
 
 // ---------------------------------------------------------------------------
 // Places
@@ -49,4 +49,24 @@ export const categoriesOptions = () =>
     queryKey: ["categories"] as const,
     queryFn: api.categories,
     staleTime: Infinity,
+  });
+
+// ---------------------------------------------------------------------------
+// Amenities + Suburb Stats
+// ---------------------------------------------------------------------------
+
+export const nearbyAmenitiesOptions = (params: AmenityParams, enabled = true) =>
+  queryOptions({
+    queryKey: ["nearby-amenities", params] as const,
+    queryFn: () => api.nearbyAmenities(params),
+    enabled,
+    staleTime: 60_000, // Amenity data stable for 1 minute
+  });
+
+export const suburbStatsOptions = (query: string) =>
+  queryOptions({
+    queryKey: ["suburb-stats", query] as const,
+    queryFn: () => api.suburbStats(query),
+    enabled: query.length > 0,
+    staleTime: 300_000, // Stats stable for 5 minutes
   });

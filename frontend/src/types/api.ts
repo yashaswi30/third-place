@@ -200,3 +200,24 @@ export interface AmenityParams {
   radius?: number;
   type?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Suburb Stats
+// ---------------------------------------------------------------------------
+
+/** Aggregated amenity counts for a locality. */
+export interface SuburbAmenities {
+  cafes: number;
+  parks: number;
+  libraries: number;
+  seats: number;
+  fountains: number;
+  toilets: number;
+}
+
+/** Statistics snapshot for a single suburb/locality. */
+export interface SuburbStatsResponse {
+  suburb_name: string;
+  postcode: string;
+  amenities: SuburbAmenities;
+}

@@ -15,6 +15,7 @@ import type {
   PlaceSummary,
   PlacesParams,
   PopularPlace,
+  SuburbStatsResponse,
   ThemeGroup,
   WaitlistRequest,
   WaitlistResponse,
@@ -61,6 +62,12 @@ export const api = {
     apiClient
       .get("api/nearby-amenities", { searchParams: cleanParams(params as unknown as Record<string, unknown>) })
       .json<NearbyAmenitiesResponse>(),
+
+  /** Aggregated stats for a suburb/locality. */
+  suburbStats: (query: string) =>
+    apiClient
+      .get("api/suburb-stats", { searchParams: { query } })
+      .json<SuburbStatsResponse>(),
 
   /** Register interest for an unsupported suburb. */
   waitlist: (body: WaitlistRequest) =>
