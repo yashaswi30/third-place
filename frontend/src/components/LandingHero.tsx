@@ -30,6 +30,9 @@ const LandingHero = () => {
   const heroScale = 1 - progress * 0.05;
   const heroTranslate = progress * 40;
 
+       const [showUnsupportedModal, setShowUnsupportedModal] = useState(false);
+
+
   const goToPlaces = (query: string) => {
     const normalizedQuery = query.trim();
     if (!normalizedQuery) {
@@ -78,20 +81,29 @@ const fetchSuburbStats = async (query: string) => {
       );
 
       const data = await response.json();
+     
 
       if (!response.ok || data.error) {
-        throw new Error(data.error || "Suburb not found");
-      }
+  throw new Error("unsupported");
+}
 
-      setSuburbStats(data);
-    } catch (error) {
-      setStatsError("No suburb data found for that search.");
-      setSuburbStats(null);
-    } finally {
-      setLoadingStats(false);
-    }
+setSuburbStats(data);
+setStatsError("");
+setShowUnsupportedModal(false);
+ 
+
+  } catch {
+  setStatsError("unsupported");
+  setSuburbStats(null);
+  setShowUnsupportedModal(true);
+} finally {
+  setLoadingStats(false);
+}
+
+     
   };
 
+ 
   const handleSearch = async () => {
     await fetchSuburbStats(locationQuery);
   };
@@ -127,7 +139,6 @@ const fetchSuburbStats = async (query: string) => {
 
       <div className="relative z-10 flex min-h-[85vh] items-center px-6 md:px-12 lg:px-16">
         <div className="grid w-full grid-cols-1 gap-10 lg:grid-cols-2 lg:items-center">
-          {/* LEFT SIDE */}
           <div className="max-w-3xl px-10">
             <h1 className="pt-20 text-5xl font-bold leading-[0.95] tracking-tight md:text-7xl">
               Your suburb
@@ -191,12 +202,50 @@ const fetchSuburbStats = async (query: string) => {
               </p>
             )}
 
-            {statsError && (
-              <p className="mt-6 text-sm text-[#f6b332]">{statsError}</p>
-            )}
+            {showUnsupportedModal && statsError === "unsupported" && (
+  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4">
+    
+    <div className="relative w-full max-w-lg rounded-3xl border border-white/10 bg-[#12382d] p-6 text-white shadow-2xl">
+      
+      <button
+        onClick={() => setShowUnsupportedModal(false)}
+        className="absolute right-4 top-4 text-white/60 hover:text-white"
+      >
+        ✕
+      </button>
+    <h3 className="text-2xl font-semibold text-white">
+      We’re still mapping this area 👀
+    </h3>
+
+    <p className="mt-2 text-sm text-white/70">
+      We couldn’t find data for{" "}
+      <span className="font-semibold text-white">{locationQuery}</span> yet,
+      but you can still explore nearby areas.
+    </p>
+
+    <div className="mt-4 flex flex-wrap gap-2">
+      {["West Melbourne", "Melbourne", "St Kilda road"].map((place) => (
+        <button
+          key={place}
+          onClick={() => handlePopularClick(place)}
+          className="rounded-full border border-white/30 px-4 py-1 text-white/80 backdrop-blur-sm transition hover:bg-white/20 hover:text-white"
+        >
+          {place}
+        </button>
+      ))}
+    </div>
+
+    <button
+      onClick={() => navigate(`/register-interest?suburb=${encodeURIComponent(locationQuery)}`)}
+      className="mt-6 rounded-xl bg-[#f6b332] px-5 py-3 font-medium text-[#0b3d2e] transition hover:bg-[#ffd166]"
+    >
+      Register interest in this area
+    </button>
+  </div>
+  </div>
+)}
           </div>
 
-          {/* RIGHT SIDE */}
           <div className="flex justify-center lg:justify-end px-10 ">
             {suburbStats ? (
               <div className="mb-5 w-full max-w-xl rounded-3xl border border-white/15 bg-white/10 p-6 backdrop-blur-xs mt-20">
@@ -240,7 +289,6 @@ const fetchSuburbStats = async (query: string) => {
         </div>
       </div>
 
-      {/* EXPLORE / SCROLL CUE */}
       <div className="absolute bottom-10 left-1/2 z-10 -translate-x-1/2 text-center animate-bounce">
         <p className="text-[11px] tracking-[0.25em] text-white/45">
           SCROLL TO EXPLORE

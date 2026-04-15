@@ -89,25 +89,20 @@ export default function PlaceCarousel() {
   key={place.name}
   className="group snap-start shrink-0 w-[320px] md:w-[380px] h-[230px] rounded-3xl overflow-hidden relative"
 >
-  {/* Image */}
   <img
     src={place.image}
     alt={place.name}
     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
   />
 
-  {/* Overlay */}
   <div className="absolute inset-0 bg-black/25 group-hover:bg-black/40 transition" />
 
-  {/* Content container */}
   <div className="absolute inset-0 flex flex-col justify-end p-4 text-white">
     
-    {/* Title */}
     <h3 className="text-2xl font-semibold translate-y-2 transition-all duration-300 group-hover:-translate-y-0">
       {place.name}
     </h3>
 
-    {/* Subtitle */}
     <p className="text-sm text-white/90 opacity-0 translate-y-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0">
       {place.subtitle}
     </p>
