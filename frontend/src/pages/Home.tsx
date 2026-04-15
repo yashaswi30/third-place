@@ -1,5 +1,3 @@
-import Footer from "@/components/Footer";
-import Navbar from "@/components/Navbar";
 import PlaceCarousel from "@/components/PlaceCarousel";
 import community from "@/assets/community.jpg";
 import LandingHero from "@/components/LandingHero";
@@ -7,7 +5,6 @@ import LandingHero from "@/components/LandingHero";
 const Home = () => {
   return (
     <div className="bg-[#f5f2ea]">
-      <Navbar />
       <div className="bg-[#f5f2ea]">
         <LandingHero />
       </div>
@@ -163,7 +160,6 @@ const Home = () => {
             <p className="text-xs mt-2 font-semibold">Sarah T.</p>
           </div>
         </div>
-        <Footer />
       </div>
     </div>
   );

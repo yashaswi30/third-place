@@ -24,8 +24,7 @@ import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import { toast } from "sonner";
 
-import Footer from "@/components/Footer";
-import Navbar from "@/components/Navbar";
+
 import { categoriesOptions, placesOptions } from "@/queries/places";
 import type { PlaceSummary, PlacesParams } from "@/types/api";
 
@@ -329,10 +328,8 @@ const Places = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[#f5f2ea]">
-      <Navbar />
-      <main className="px-6 pb-16 pt-28 md:px-12 lg:px-16">
-        <div className="flex flex-col gap-6 md:flex-row">
+    <div className="px-6 pb-16 pt-28 md:px-12 lg:px-16">
+      <div className="flex flex-col gap-6 md:flex-row">
           {/* Sidebar */}
           <section className="rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:w-[380px] md:shrink-0">
             <h1 className="text-4xl font-bold text-[#315047]">
@@ -487,8 +484,6 @@ const Places = () => {
             </MapContainer>
           </div>
         </div>
-      </main>
-      <Footer />
     </div>
   );
 };
