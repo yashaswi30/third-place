@@ -1,16 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import L from "leaflet";
 import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
-import { MapContainer, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
 
 const MELBOURNE_CBD: [number, number] = [-37.8136, 144.9631];
 const DEFAULT_ZOOM = 14;
-const VIBE_FILTERS = ["Quiet", "Social", "Accessible", "Free WiFi"] as const;
-
-type VibeFilter = (typeof VIBE_FILTERS)[number];
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"
+).replace(/\/$/, "");
+const POPULAR_DEFAULT_CATEGORIES = [
+  "park",
+  "library",
+  "playground",
+  "religious place",
+];
+const ALL_CATEGORIES_OPTION = "__all_categories__";
 
 type NominatimResult = {
   lat: string;
@@ -19,45 +27,80 @@ type NominatimResult = {
   boundingbox?: [string, string, string, string];
 };
 
-type MockPlace = {
-  id: string;
-  name: string;
-  description: string;
-  status: string;
-  distance: string;
-  category: "PARK" | "LIBRARY" | "COMMUNITY";
-  vibes: VibeFilter[];
+type ThirdPlaceRow = Record<string, string>;
+
+type ThirdPlacesResponse = {
+  count: number;
+  data: ThirdPlaceRow[];
 };
 
-const MOCK_PLACES: MockPlace[] = [
-  {
-    id: "1",
-    name: "Exhibition Gardens",
-    description: "Heritage-listed gardens perfect for quiet reading under trees.",
-    status: "Open now",
-    distance: "400m away",
-    category: "PARK",
-    vibes: ["Quiet", "Accessible"],
-  },
-  {
-    id: "2",
-    name: "Carlton Library",
-    description: "Community-focused space with work tables and free internet.",
-    status: "Closing soon",
-    distance: "1.2km away",
-    category: "LIBRARY",
-    vibes: ["Quiet", "Free WiFi", "Accessible"],
-  },
-  {
-    id: "3",
-    name: "Kathleen Syme Centre",
-    description: "Refurbished hall hosting workshops and social meetups.",
-    status: "Open now",
-    distance: "850m away",
-    category: "COMMUNITY",
-    vibes: ["Social", "Accessible"],
-  },
-];
+type PublicToiletRow = Record<string, string>;
+type DrinkingFountainRow = Record<string, string>;
+
+type AmenitiesResponse = {
+  public_toilets: { count: number; data: PublicToiletRow[] };
+  drinking_fountains: { count: number; data: DrinkingFountainRow[] };
+};
+
+type PlaceMarker = {
+  key: string;
+  name: string;
+  category: string;
+  position: [number, number];
+};
+
+type AmenityMarker = {
+  key: string;
+  name: string;
+  type: "public_toilet" | "drinking_fountain";
+  position: [number, number];
+};
+
+const createColoredPinIcon = (color: string, size: number) =>
+  L.divIcon({
+    className: "",
+    html: `<span style="display:block;width:${size}px;height:${size}px;background:${color};border:1.5px solid #ffffff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 3px rgba(0,0,0,0.35);"></span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size],
+    popupAnchor: [0, -size],
+  });
+
+const placePinIcon = createColoredPinIcon("#1f5b45", 24);
+const toiletPinIcon = createColoredPinIcon("#f2994a", 16);
+const fountainPinIcon = createColoredPinIcon("#2f80ed", 16);
+
+const normalizeCategory = (value: string) =>
+  value.trim().toLowerCase().replace(/[_-]+/g, " ");
+
+const formatCategoryLabel = (value: string) =>
+  value
+    .replace(/[_-]+/g, " ")
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+
+const isDefined = <T,>(value: T | null | undefined): value is T =>
+  value !== null && value !== undefined;
+
+const parseCoordinatePair = (value: string): [number, number] | null => {
+  const parts = value.split(",").map((part) => Number(part.trim()));
+  if (parts.length !== 2 || parts.some((part) => Number.isNaN(part))) {
+    return null;
+  }
+  return [parts[0], parts[1]];
+};
+
+const extractThirdPlaceCoordinate = (
+  row: ThirdPlaceRow,
+): [number, number] | null => {
+  const lat = Number(row.original_lat ?? row.lat ?? "");
+  const lng = Number(row.original_lng ?? row.lon ?? row.lng ?? "");
+  if (Number.isNaN(lat) || Number.isNaN(lng)) {
+    return null;
+  }
+  return [lat, lng];
+};
 
 const parseBounds = (bounds?: [string, string, string, string]) => {
   if (!bounds || bounds.length !== 4) {
@@ -101,22 +144,208 @@ const Places = () => {
   const [mapCenter, setMapCenter] = useState<LatLngExpression>(MELBOURNE_CBD);
   const [mapZoom, setMapZoom] = useState(DEFAULT_ZOOM);
   const [mapBounds, setMapBounds] = useState<LatLngBoundsExpression | null>(
-    null
+    null,
   );
   const [searchInput, setSearchInput] = useState(query);
-  const [selectedVibe, setSelectedVibe] = useState<VibeFilter>("Social");
+  const [availableCategories, setAvailableCategories] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [categoriesReady, setCategoriesReady] = useState(false);
+  const [placeMarkers, setPlaceMarkers] = useState<PlaceMarker[]>([]);
+  const [amenitiesEnabled, setAmenitiesEnabled] = useState(false);
+  const [amenitiesFetched, setAmenitiesFetched] = useState(false);
+  const [amenityMarkers, setAmenityMarkers] = useState<AmenityMarker[]>([]);
   const [resolvedLocation, setResolvedLocation] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
-  const locationTitle = query ? `${query} Commons` : "Melbourne CBD Commons";
+  const [dataStatusMessage, setDataStatusMessage] = useState("");
+  const locationTitle = query || "Melbourne CBD";
+  const allCategoriesSelected =
+    availableCategories.length > 0 &&
+    selectedCategories.length === availableCategories.length;
+  const orderedCategories = (() => {
+    const popular = POPULAR_DEFAULT_CATEGORIES.flatMap((popularCategory) => {
+      const match = availableCategories.find(
+        (category) => normalizeCategory(category) === popularCategory,
+      );
+      return match ? [match] : [];
+    });
 
-  const visiblePlaces = useMemo(
-    () => MOCK_PLACES.filter((place) => place.vibes.includes(selectedVibe)),
-    [selectedVibe]
-  );
+    const popularSet = new Set(popular);
+    const otherCategories = availableCategories.filter(
+      (category) => normalizeCategory(category) === "other",
+    );
+    const regularCategories = availableCategories.filter(
+      (category) =>
+        !popularSet.has(category) && normalizeCategory(category) !== "other",
+    );
+
+    return [...popular, ...regularCategories, ...otherCategories];
+  })();
 
   useEffect(() => {
     setSearchInput(query);
   }, [query]);
+
+  useEffect(() => {
+    const abortController = new AbortController();
+    const loadCategories = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/mock/third-places`, {
+          signal: abortController.signal,
+        });
+        if (!response.ok) {
+          throw new Error("Failed to fetch categories");
+        }
+        const payload: ThirdPlacesResponse = await response.json();
+        const categories = Array.from(
+          new Set(
+            payload.data
+              .map((row) => row.category?.trim())
+              .filter((value): value is string => Boolean(value)),
+          ),
+        ).sort((a, b) => a.localeCompare(b));
+
+        setAvailableCategories(categories);
+        const defaults = POPULAR_DEFAULT_CATEGORIES.flatMap(
+          (popularCategory) => {
+            const match = categories.find(
+              (category) => normalizeCategory(category) === popularCategory,
+            );
+            return match ? [match] : [];
+          },
+        );
+        setSelectedCategories(defaults);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        setDataStatusMessage("Could not load categories from mock API.");
+      } finally {
+        setCategoriesReady(true);
+      }
+    };
+
+    loadCategories();
+    return () => abortController.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!categoriesReady) {
+      return;
+    }
+    if (!selectedCategories.length) {
+      setPlaceMarkers([]);
+      return;
+    }
+
+    const abortController = new AbortController();
+    const loadFilteredPlaces = async () => {
+      try {
+        setDataStatusMessage("");
+        const params = new URLSearchParams();
+        selectedCategories.forEach((category) =>
+          params.append("category", category),
+        );
+        const response = await fetch(
+          `${API_BASE_URL}/api/mock/third-places/filter?${params.toString()}`,
+          { signal: abortController.signal },
+        );
+        if (!response.ok) {
+          throw new Error("Failed to fetch filtered places");
+        }
+        const payload: ThirdPlacesResponse = await response.json();
+        const markers = payload.data
+          .map((row, index) => {
+            const position = extractThirdPlaceCoordinate(row);
+            if (!position) {
+              return null;
+            }
+            const name =
+              row.original_name?.trim() ||
+              row.place_name?.trim() ||
+              row.formatted_address?.trim() ||
+              "Unnamed Place";
+            const category = row.category?.trim() || "Unknown";
+            return {
+              key: `${row.place_id ?? row.google_maps_url ?? name}-${index}`,
+              name,
+              category,
+              position,
+            };
+          })
+          .filter((marker): marker is PlaceMarker => Boolean(marker));
+        setPlaceMarkers(markers);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        setDataStatusMessage("Could not load places for selected categories.");
+      }
+    };
+
+    loadFilteredPlaces();
+    return () => abortController.abort();
+  }, [categoriesReady, selectedCategories]);
+
+  useEffect(() => {
+    if (!amenitiesEnabled || amenitiesFetched) {
+      return;
+    }
+
+    const abortController = new AbortController();
+    const loadAmenities = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/mock/amenities`, {
+          signal: abortController.signal,
+        });
+        if (!response.ok) {
+          throw new Error("Failed to fetch amenities");
+        }
+        const payload: AmenitiesResponse = await response.json();
+
+        const publicToiletMarkers = payload.public_toilets.data
+          .map((row, index) => {
+            const lat = Number(row.lat ?? "");
+            const lng = Number(row.lon ?? "");
+            if (Number.isNaN(lat) || Number.isNaN(lng)) {
+              return null;
+            }
+            return {
+              key: `toilet-${row.other_info ?? "unknown"}-${lat}-${lng}-${index}`,
+              name: row.other_info || row.address || "Public Toilet",
+              type: "public_toilet" as const,
+              position: [lat, lng] as [number, number],
+            };
+          })
+          .filter(isDefined);
+
+        const fountainMarkers = payload.drinking_fountains.data
+          .map((row, index) => {
+            const position = parseCoordinatePair(row.coordinatelocation ?? "");
+            if (!position) {
+              return null;
+            }
+            return {
+              key: `fountain-${row.gis_id ?? "unknown"}-${position[0]}-${position[1]}-${index}`,
+              name: row.description || "Drinking Fountain",
+              type: "drinking_fountain" as const,
+              position,
+            };
+          })
+          .filter(isDefined);
+
+        setAmenityMarkers([...publicToiletMarkers, ...fountainMarkers]);
+        setAmenitiesFetched(true);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        setDataStatusMessage("Could not load amenities from mock API.");
+      }
+    };
+
+    loadAmenities();
+    return () => abortController.abort();
+  }, [amenitiesEnabled, amenitiesFetched]);
 
   useEffect(() => {
     if (!query) {
@@ -133,7 +362,7 @@ const Places = () => {
       setStatusMessage(`Searching for "${query}"...`);
       try {
         const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&q=${encodeURIComponent(
-          query
+          query,
         )}`;
         const response = await fetch(url, { signal: abortController.signal });
         if (!response.ok) {
@@ -187,10 +416,9 @@ const Places = () => {
     setSearchParams({ query: nextQuery });
   };
 
-  const categoryStyles: Record<MockPlace["category"], string> = {
-    PARK: "bg-[#e8efe8] text-[#4f6a55]",
-    LIBRARY: "bg-[#e2ebff] text-[#4063a6]",
-    COMMUNITY: "bg-[#f9ecdf] text-[#b4692f]",
+  const handleClearSearch = () => {
+    setSearchInput("");
+    setSearchParams({});
   };
 
   return (
@@ -198,103 +426,163 @@ const Places = () => {
       <Navbar />
       <main className="px-6 pb-16 pt-28 md:px-12 lg:px-16">
         <div className="flex flex-col gap-6 md:flex-row">
-          <section className="rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:w-[380px] md:shrink-0">
-            <h1 className="text-4xl font-bold text-[#315047]">{locationTitle}</h1>
-            <p className="mt-3 text-xl text-[#5f6f6a]">
-              Discover shared spaces in your local neighborhood.
-            </p>
+          <section className="space-y-5 rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:w-[380px] md:shrink-0">
+            <h1 className="text-4xl font-bold text-[#18463b]">
+              {locationTitle}
+            </h1>
 
-            <p className="mt-8 text-xs font-semibold tracking-[0.22em] text-[#7f8a86]">
-              FILTER BY VIBE
+            <p className="mb-2 px-2 text-sm text-[#6e746b]">
+              Enter a suburb, postcode, or a place name
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {VIBE_FILTERS.map((vibe) => (
-                <button
-                  key={vibe}
-                  onClick={() => setSelectedVibe(vibe)}
-                  className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
-                    selectedVibe === vibe
-                      ? "border-[#eea777] bg-[#eea777] text-[#6d3f21]"
-                      : "border-[#e1e1de] bg-[#f4f4f2] text-[#434a48]"
-                  }`}
-                >
-                  {vibe}
-                </button>
-              ))}
-            </div>
-
             <form
               onSubmit={handleSearch}
-              className="mt-6 flex items-center rounded-full bg-[#dddddc] p-1.5"
+              className="flex items-center rounded-full bg-[#dddddc] p-1.5"
             >
               <input
                 type="text"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Enter a name..."
-                className="w-full bg-transparent px-4 py-2 text-base text-[#3c4643] outline-none placeholder:text-[#9aa09f]"
+                placeholder="E.g., Carlton"
+                className="w-full bg-transparent px-4 py-1.5 text-base text-[#3c4643] outline-none placeholder:text-sm placeholder:text-[#9aa09f]"
               />
               <button
                 type="submit"
-                className="rounded-full bg-[#365f4a] px-6 py-2.5 text-base font-semibold text-white transition hover:bg-[#2f5240]"
+                className="rounded-full bg-[#1f5b45] px-4 py-1.5 text-base font-semibold text-white transition hover:bg-[#194c3a]"
               >
                 Search
               </button>
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="ml-2 rounded-full bg-[#d7d6d1] px-4 py-2 text-sm font-medium text-[#55605b] transition hover:bg-[#c9c8c2]"
+              >
+                Clear
+              </button>
             </form>
 
+            <div className="mt-1 flex items-center justify-between">
+              <div className="flex items-center gap-3 px-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#cce6d8] text-xs font-medium text-[#245a46]">
+                  WC
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-[#1f312d]">
+                    Show Public Amenities on Map
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Toggle amenities"
+                onClick={() => setAmenitiesEnabled((current) => !current)}
+                className={`h-6 w-11 rounded-full p-1 transition ${
+                  amenitiesEnabled ? "bg-[#1f5b45]" : "bg-[#a7b1ad]"
+                }`}
+              >
+                <span
+                  className={`block h-4 w-4 rounded-full bg-white transition ${
+                    amenitiesEnabled ? "ml-auto" : "ml-0"
+                  }`}
+                />
+              </button>
+            </div>
+            <br />
+
+            <section className="rounded-3xl border border-[#e8e4d8] bg-[#f4f1e7] p-4">
+              <div className="flex items-center justify-between p-2">
+                <p className="text-sm font-semibold tracking-[0.22em] text-[#183a32]">
+                  FILTER BY CATEGORY
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategories([])}
+                  className="text-sm font-medium text-[#93734f]"
+                >
+                  Clear
+                </button>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  key={ALL_CATEGORIES_OPTION}
+                  type="button"
+                  onClick={() =>
+                    setSelectedCategories(
+                      allCategoriesSelected ? [] : [...availableCategories],
+                    )
+                  }
+                  className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                    allCategoriesSelected
+                      ? "bg-[#1f5b45] text-white shadow"
+                      : "bg-[#e9e5da] text-[#3f4745]"
+                  }`}
+                >
+                  All Categories
+                </button>
+                {orderedCategories.map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() =>
+                      setSelectedCategories((current) =>
+                        current.includes(category)
+                          ? current.filter((item) => item !== category)
+                          : [...current, category],
+                      )
+                    }
+                    className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                      selectedCategories.includes(category)
+                        ? "bg-[#1f5b45] text-white shadow"
+                        : "bg-[#e9e5da] text-[#3f4745]"
+                    }`}
+                  >
+                    {formatCategoryLabel(category)}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-7 p-2">
+                <p className="text-sm font-semibold tracking-[0.22em] text-[#183a32]">
+                  ADVANCED FILTERING
+                </p>
+                <p className="mb-2 py-1 text-sm text-[#6e746b]">
+                  Filter for places that have amenities nearby
+                </p>
+                <label className="mt-4 flex items-center gap-3 text-base text-[#283330]">
+                  <input
+                    type="checkbox"
+                    className="h-6 w-6 appearance-none rounded-md border border-[#cad0cf] bg-[#f4f1e7]"
+                  />
+                  Public Toilets
+                </label>
+                <label className="mt-3 flex items-center gap-3 text-base text-[#283330]">
+                  <input
+                    type="checkbox"
+                    className="h-6 w-6 appearance-none rounded-md border border-[#cad0cf] bg-[#f4f1e7]"
+                  />
+                  Drinking Fountain
+                </label>
+              </div>
+
+              <button
+                type="button"
+                className="mt-6 w-full rounded-full bg-[#1f5b45] px-4 py-3 text-base font-semibold text-white"
+              >
+                Apply Advanced Filters
+              </button>
+            </section>
+
             {statusMessage && (
-              <p className="mt-3 text-base text-[#8b5a38]">{statusMessage}</p>
+              <p className="text-sm text-[#8b5a38]">{statusMessage}</p>
             )}
             {resolvedLocation && (
-              <p className="mt-2 text-base text-[#2d6a4f]">
+              <p className="text-sm text-[#2d6a4f]">
                 Map centered on {resolvedLocation}
               </p>
             )}
-
-            <p className="mt-9 text-xs font-semibold tracking-[0.22em] text-[#7f8a86]">
-              NEARBY TODAY
-            </p>
-            <div className="mt-4 space-y-3">
-              {visiblePlaces.map((place) => (
-                <article
-                  key={place.id}
-                  className="overflow-hidden rounded-2xl border border-[#dfdfdc] bg-[#f7f7f5]"
-                >
-                  <div className="flex items-stretch">
-                    <div
-                      className={`w-1.5 ${
-                        place.category === "LIBRARY"
-                          ? "bg-[#5f9efe]"
-                          : place.category === "COMMUNITY"
-                            ? "bg-[#f39f5a]"
-                            : "bg-transparent"
-                      }`}
-                    />
-                    <div className="flex w-full gap-3 p-3.5">
-                      <div className="h-16 w-16 shrink-0 rounded bg-[#cecece]" />
-                      <div className="min-w-0">
-                        <div className="flex items-start justify-between gap-3">
-                          <h2 className="text-lg font-semibold text-[#202523]">
-                            {place.name}
-                          </h2>
-                          <span
-                            className={`rounded-full px-2 py-1 text-xs font-semibold ${categoryStyles[place.category]}`}
-                          >
-                            {place.category}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm leading-snug text-[#4a504f]">
-                          {place.description}
-                        </p>
-                        <p className="mt-2 text-sm text-[#705f4f]">
-                          {place.status} - {place.distance}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+            {dataStatusMessage && (
+              <p className="text-sm text-[#8b5a38]">{dataStatusMessage}</p>
+            )}
           </section>
 
           <div className="relative z-0 overflow-hidden rounded-2xl shadow-md md:flex-1">
@@ -313,6 +601,43 @@ const Places = () => {
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
+              {placeMarkers.map((place) => (
+                <Marker
+                  key={place.key}
+                  position={place.position}
+                  icon={placePinIcon}
+                >
+                  <Popup>
+                    <div className="text-sm">
+                      <p className="font-semibold">{place.name}</p>
+                      <p>{formatCategoryLabel(place.category)}</p>
+                    </div>
+                  </Popup>
+                </Marker>
+              ))}
+              {amenitiesEnabled &&
+                amenityMarkers.map((amenity) => (
+                  <Marker
+                    key={amenity.key}
+                    position={amenity.position}
+                    icon={
+                      amenity.type === "public_toilet"
+                        ? toiletPinIcon
+                        : fountainPinIcon
+                    }
+                  >
+                    <Popup>
+                      <div className="text-sm">
+                        <p className="font-semibold">{amenity.name}</p>
+                        <p>
+                          {amenity.type === "public_toilet"
+                            ? "Public Toilet"
+                            : "Drinking Fountain"}
+                        </p>
+                      </div>
+                    </Popup>
+                  </Marker>
+                ))}
             </MapContainer>
           </div>
         </div>
