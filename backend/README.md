@@ -1,29 +1,31 @@
 # Third Places — Backend
 
-FastAPI REST API powering the Third Places platform. Helps young Melbourne adults (18–25) discover free community spaces by surfacing public third places from open datasets.
+Serverless REST API for the Third Places platform — helping young Melbourne adults (18–25) discover free community spaces by surfacing public third places from open datasets.
 
-Deployed to **AWS Lambda** via [Mangum](https://github.com/jordanerr/mangum).
+Built with **AWS Lambda Powertools** (Python). Deployed via **AWS CDK**.
+
+---
+
+## Tech Stack
+
+| Layer           | Technology                                          |
+| --------------- | --------------------------------------------------- |
+| API Framework   | AWS Lambda Powertools (`APIGatewayHttpResolver`)    |
+| Validation      | Pydantic v2                                         |
+| ORM             | SQLAlchemy 2.0 + PyMySQL                            |
+| Observability   | Lambda Powertools Logger + Tracer (AWS X-Ray)       |
+| Infrastructure  | AWS CDK (Python)                                    |
+| Runtime         | AWS Lambda (Python 3.11) + API Gateway v2 (HTTP)    |
 
 ---
 
 ## Prerequisites
 
 - Python ≥ 3.11
-- pip
+- Node.js ≥ 18 (required by AWS CDK CLI)
+- AWS CLI configured with valid credentials (`aws configure`)
+- AWS CDK CLI (`npm install -g aws-cdk`)
 - Access to a MySQL instance (local or AWS RDS) — managed by the `database/` module
-
-## Quick Start
-
-```bash
-pip install -r requirements.txt
-cp .env.example .env          # fill in your database credentials
-uvicorn app.main:app --reload # → http://localhost:8000
-```
-
-Interactive API docs are available at:
-
-- **Swagger UI** — http://localhost:8000/docs
-- **ReDoc** — http://localhost:8000/redoc
 
 ---
 
@@ -31,53 +33,35 @@ Interactive API docs are available at:
 
 ```
 backend/
-├── app/
+├── app.py                     # CDK App entry point
+├── cdk.json                   # CDK project configuration
+├── backend/                   # CDK constructs package
 │   ├── __init__.py
-│   ├── main.py              # FastAPI application entry point + Mangum handler
-│   ├── config.py            # Settings loaded from environment variables
-│   ├── database.py          # SQLAlchemy engine, session factory, Base
-│   ├── api/                 # Route handlers (one router per resource)
-│   │   ├── __init__.py
-│   │   ├── places.py        # GET /api/places, GET /api/places/{id}
-│   │   ├── amenities.py     # GET /api/amenities
-│   │   ├── suburbs.py       # GET /api/suburbs/{name}
-│   │   ├── mood.py          # GET /api/mood/recommend
-│   │   └── waitlist.py      # POST /api/waitlist
-│   ├── models/              # SQLAlchemy ORM models
-│   │   ├── __init__.py
-│   │   ├── postcode.py
-│   │   ├── location.py
-│   │   ├── third_place.py
-│   │   ├── artwork.py
-│   │   ├── open_space.py
-│   │   ├── playground.py
-│   │   ├── landmark.py
-│   │   ├── live_music.py
-│   │   ├── amenity.py
-│   │   └── waitlist.py
-│   ├── schemas/             # Pydantic request / response schemas
-│   │   ├── __init__.py
-│   │   ├── place.py
-│   │   ├── amenity.py
-│   │   ├── suburb.py
-│   │   ├── mood.py
-│   │   └── waitlist.py
-│   └── services/            # Business logic layer
-│       ├── __init__.py
-│       ├── place_service.py
-│       ├── suburb_service.py
-│       ├── mood_service.py
-│       └── waitlist_service.py
-├── tests/                   # Pytest test suite
-│   ├── conftest.py
-│   ├── test_places.py
-│   ├── test_amenities.py
-│   ├── test_suburbs.py
-│   ├── test_mood.py
-│   └── test_waitlist.py
-├── requirements.txt
-├── .env.example
-├── API.md                   # Frontend API handoff document
+│   └── backend_stack.py       # Stack: Lambda + API Gateway + VPC + Secrets
+├── runtime/                   # Lambda application code (bundled & uploaded to Lambda)
+│   ├── main.py                # Lambda handler + Powertools route registration
+│   ├── config.py              # Configuration loader (env vars / Secrets Manager)
+│   ├── database.py            # SQLAlchemy engine, session factory
+│   ├── api/                   # Route handlers (one file per resource)
+│   │   ├── places.py          # GET /api/places, GET /api/places/{id}
+│   │   ├── amenities.py       # GET /api/amenities
+│   │   ├── suburbs.py         # GET /api/suburbs/{name}
+│   │   ├── mood.py            # GET /api/mood/recommend
+│   │   └── waitlist.py        # POST /api/waitlist
+│   ├── models/                # SQLAlchemy ORM models
+│   ├── schemas/               # Pydantic request / response schemas
+│   ├── services/              # Business logic layer
+│   └── requirements.txt       # Runtime dependencies (Powertools, SQLAlchemy, etc.)
+├── tests/                     # Test suite
+│   ├── unit/
+│   │   └── test_backend_stack.py
+│   └── conftest.py
+├── local_dev.py               # Local development entry point (HttpResolverLocal + uvicorn)
+├── requirements.txt           # CDK dependencies (aws-cdk-lib, constructs)
+├── requirements-dev.txt       # Dev dependencies (pytest)
+├── .env.example               # Environment variable template (local dev only)
+├── .gitignore
+├── API.md                     # Frontend API handoff document
 └── README.md
 ```
 
@@ -85,13 +69,57 @@ backend/
 
 ---
 
+## Quick Start — Local Development
+
+```bash
+# 1. Activate the virtual environment
+source .venv/bin/activate
+
+# 2. Install runtime dependencies
+pip install -r runtime/requirements.txt
+
+# 3. Configure environment variables
+cp .env.example .env   # fill in your DATABASE_URL
+
+# 4. Start local development server
+python local_dev.py    # → http://localhost:8000
+```
+
+`local_dev.py` uses Lambda Powertools' built-in `HttpResolverLocal` to serve the API via uvicorn — same routing logic as Lambda, zero AWS dependency.
+
+---
+
+## Quick Start — Deploy to AWS
+
+```bash
+# 1. Activate the virtual environment
+source .venv/bin/activate
+
+# 2. Install CDK dependencies
+pip install -r requirements.txt
+
+# 3. Bootstrap CDK (first time only)
+cdk bootstrap
+
+# 4. Deploy
+cdk deploy --context stage=dev
+```
+
+The deploy output will print the API Gateway endpoint URL. Use `--context stage=staging` or `stage=prod` for other environments.
+
+---
+
 ## Environment Variables
 
-| Variable       | Description                          | Example                                          |
-| -------------- | ------------------------------------ | ------------------------------------------------ |
-| `DATABASE_URL` | MySQL connection string (SQLAlchemy) | `mysql+pymysql://user:pass@host:3306/thirdplace` |
-| `LLM_API_KEY`  | API key for the LLM service          | `sk-...`                                         |
-| `ENV`          | Runtime environment                  | `development` / `production`                     |
+| Variable                   | Description                        | Local         | Production      |
+| -------------------------- | ---------------------------------- | ------------- | --------------- |
+| `DATABASE_URL`             | MySQL connection string            | `.env` file   | Secrets Manager |
+| `LLM_API_KEY`              | API key for the LLM service        | `.env` file   | Secrets Manager |
+| `ENV`                      | Runtime environment                | `development` | `production`    |
+| `POWERTOOLS_SERVICE_NAME`  | Service name for structured logs   | `.env` file   | Auto-configured |
+| `POWERTOOLS_LOG_LEVEL`     | Log level (DEBUG, INFO, etc.)      | `.env` file   | Auto-configured |
+
+> **Production:** Environment variables are injected via AWS Secrets Manager. The CDK stack creates the secret and passes it to the Lambda function. The `.env` file is only used for local development.
 
 ---
 
@@ -163,14 +191,38 @@ Paginated responses return:
 
 ## Deployment
 
-The application runs on **AWS Lambda**. The `handler` object in `app/main.py` is the Lambda entry point:
+Infrastructure is defined as code using **AWS CDK** (Python) in the `backend/` package.
 
-```python
-from mangum import Mangum
-handler = Mangum(app, lifespan="off")
-```
+### What CDK Manages
 
-Configure AWS API Gateway to proxy all requests to this Lambda function.
+| Resource                  | Purpose                                    |
+| ------------------------- | ------------------------------------------ |
+| AWS Lambda                | Runs Powertools API handler                |
+| API Gateway v2 (HTTP API) | Routes HTTP requests to Lambda             |
+| VPC / Security Groups     | Network access from Lambda to RDS          |
+| Secrets Manager           | Stores database credentials                |
+| IAM Roles                 | Least-privilege execution permissions      |
+
+### Commands
+
+| Command                              | Description                           |
+| ------------------------------------ | ------------------------------------- |
+| `cdk synth`                          | Generate CloudFormation template      |
+| `cdk diff`                           | Preview infrastructure changes        |
+| `cdk deploy --context stage=dev`     | Deploy to dev environment             |
+| `cdk deploy --context stage=staging` | Deploy to staging environment         |
+| `cdk deploy --context stage=prod`    | Deploy to production                  |
+| `cdk destroy --context stage=dev`    | Tear down dev environment             |
+
+### Multi-Environment
+
+The `stage` context variable maps directly to the project's branching strategy:
+
+| Branch    | CDK Stage   | AWS Resources Suffix |
+| --------- | ----------- | -------------------- |
+| `dev`     | `dev`       | `-dev`               |
+| `staging` | `staging`   | `-staging`           |
+| `main`    | `prod`      | `-prod`              |
 
 ---
 
