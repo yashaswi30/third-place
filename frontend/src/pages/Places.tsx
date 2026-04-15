@@ -48,12 +48,12 @@ type NominatimResult = {
 // ---------------------------------------------------------------------------
 
 const THEME_STYLES: Record<string, { bg: string; text: string; accent: string }> = {
-  "Leisure/Recreation": { bg: "bg-[#e8efe8]", text: "text-[#4f6a55]", accent: "bg-transparent" },
+  "Leisure/Recreation": { bg: "bg-[#e8efe8]", text: "text-[#4f6a55]", accent: "bg-[#66bb6a]" },
   "Place Of Assembly": { bg: "bg-[#e2ebff]", text: "text-[#4063a6]", accent: "bg-[#5f9efe]" },
   "Community Use": { bg: "bg-[#f9ecdf]", text: "text-[#b4692f]", accent: "bg-[#f39f5a]" },
-  "Sport/Recreation": { bg: "bg-[#e8f5e9]", text: "text-[#2e7d32]", accent: "bg-[#66bb6a]" },
-  "Public Use": { bg: "bg-[#fff3e0]", text: "text-[#e65100]", accent: "bg-[#ff9800]" },
-  "Education Centre": { bg: "bg-[#f3e5f5]", text: "text-[#7b1fa2]", accent: "bg-[#ab47bc]" },
+  "Cafes and Restaurants": { bg: "bg-[#fff3e0]", text: "text-[#e65100]", accent: "bg-[#ff9800]" },
+  "Entertainment": { bg: "bg-[#fce4ec]", text: "text-[#c62828]", accent: "bg-[#ef5350]" },
+  "Place of Worship": { bg: "bg-[#f3e5f5]", text: "text-[#7b1fa2]", accent: "bg-[#ab47bc]" },
 };
 
 function getThemeStyle(themeName: string | null) {

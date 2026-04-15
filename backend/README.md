@@ -43,22 +43,28 @@ backend/
 │   ├── config.py              # Configuration loader (env vars / Secrets Manager)
 │   ├── database.py            # SQLAlchemy engine, session factory
 │   ├── api/                   # Route handlers (one file per resource)
-│   │   ├── places.py          # GET /api/places, GET /api/places/{id}
-│   │   ├── amenities.py       # GET /api/amenities
-│   │   ├── suburbs.py         # GET /api/suburbs/{name}
-│   │   ├── mood.py            # GET /api/mood/recommend
+│   │   ├── places.py          # GET /api/popular-places, /api/places, /api/places/{id}
+│   │   ├── amenities.py       # GET /api/nearby-amenities
+│   │   ├── localities.py      # GET /api/localities
+│   │   ├── categories.py      # GET /api/categories
 │   │   └── waitlist.py        # POST /api/waitlist
 │   ├── models/                # SQLAlchemy ORM models
 │   ├── schemas/               # Pydantic request / response schemas
-│   ├── services/              # Business logic layer
 │   └── requirements.txt       # Runtime dependencies (Powertools, SQLAlchemy, etc.)
 ├── tests/                     # Test suite
-│   ├── unit/
-│   │   └── test_backend_stack.py
-│   └── conftest.py
-├── local_dev.py               # Local development entry point (HttpResolverLocal + uvicorn)
+│   └── unit/
+│       ├── conftest.py        # Shared fixtures (SimpleNamespace factories)
+│       ├── test_backend_stack.py
+│       ├── test_places.py
+│       ├── test_amenities.py
+│       ├── test_categories.py
+│       ├── test_localities.py
+│       ├── test_schemas.py
+│       └── test_waitlist.py
+├── local_dev.py               # Local development entry point (ASGI shim + uvicorn)
+├── pyproject.toml             # Pytest config (pythonpath = ["runtime"])
 ├── requirements.txt           # CDK dependencies (aws-cdk-lib, constructs)
-├── requirements-dev.txt       # Dev dependencies (pytest)
+├── requirements-dev.txt       # Dev dependencies (pytest, pytest-mock)
 ├── .env.example               # Environment variable template (local dev only)
 ├── .gitignore
 ├── API.md                     # Frontend API handoff document

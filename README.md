@@ -16,14 +16,14 @@ Third Places is a web platform that surfaces public "third places" — parks, li
 
 ## Tech Stack
 
-| Layer       | Technology                           | Deployment          |
-| ----------- | ------------------------------------ | ------------------- |
-| Frontend    | React 19, TypeScript, Vite           | AWS S3 + CloudFront |
-| Backend     | Lambda Powertools, Python 3.11, CDK  | AWS Lambda          |
-| Database    | PostgreSQL + PostGIS (SQLAlchemy)    | AWS RDS             |
-| ETL         | Python (pandas)                      | Scheduled batch     |
-| Maps        | OpenStreetMap                        | External API        |
-| AI          | LLM API                             | External API        |
+| Layer       | Technology                                          | Deployment          |
+| ----------- | --------------------------------------------------- | ------------------- |
+| Frontend    | React 19, TypeScript, Vite, TanStack Query, Leaflet | AWS S3 + CloudFront |
+| Backend     | Lambda Powertools, Python 3.11, CDK                 | AWS Lambda          |
+| Database    | PostgreSQL + PostGIS (SQLAlchemy)                    | AWS RDS             |
+| ETL         | Python (pandas)                                     | Scheduled batch     |
+| Maps        | react-leaflet + OpenStreetMap                       | Client-side         |
+| AI          | LLM API                                             | External API        |
 
 ## Quick Start
 
