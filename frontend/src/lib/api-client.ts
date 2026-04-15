@@ -22,7 +22,7 @@ export class ApiError extends Error {
 }
 
 export const apiClient = ky.create({
-  prefixUrl: import.meta.env.VITE_API_URL as string,
+  prefix: import.meta.env.VITE_API_URL as string,
   timeout: 10_000,
   retry: {
     limit: 2,

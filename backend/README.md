@@ -91,7 +91,41 @@ cp .env.example .env   # fill in your DATABASE_URL
 python local_dev.py    # → http://localhost:8000
 ```
 
-`local_dev.py` uses Lambda Powertools' built-in `HttpResolverLocal` to serve the API via uvicorn — same routing logic as Lambda, zero AWS dependency.
+`local_dev.py` uses a custom ASGI shim that constructs API Gateway v2 events from HTTP requests and routes them through the same Lambda handler. Served by **uvicorn** — same logic as production, zero AWS dependency.
+
+### Custom Port & Host
+
+```bash
+python local_dev.py --port 3000           # → http://0.0.0.0:3000
+python local_dev.py --host 127.0.0.1      # bind to localhost only
+```
+
+### Smoke Test (curl)
+
+Once the server is running, verify with:
+
+```bash
+# Health check
+curl http://localhost:8000/
+
+# Popular places (homepage carousel)
+curl "http://localhost:8000/api/popular-places?limit=2"
+
+# List places with filters
+curl "http://localhost:8000/api/places?locality=Melbourne&category=park&page=1&size=5"
+
+# Single place detail
+curl "http://localhost:8000/api/places/ChIJgf0RD7FC1moRiEMpaluRHaQ"
+
+# Localities
+curl http://localhost:8000/api/localities
+
+# Categories
+curl http://localhost:8000/api/categories
+
+# Nearby amenities (PostGIS spatial query)
+curl "http://localhost:8000/api/nearby-amenities?lat=-37.8098&lng=144.9652&radius=300"
+```
 
 ---
 

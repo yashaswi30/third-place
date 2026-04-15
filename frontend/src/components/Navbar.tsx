@@ -1,15 +1,29 @@
 /**
- * Navbar — Fixed navigation bar with scroll-aware style transition.
+ * Navbar — Fixed navigation bar with scroll-aware styling.
  *
- * Uses Motion for smooth scroll-linked opacity transitions.
- * Dead links (Events, AI Planner) are disabled with "Coming Soon" tooltip.
+ * - Active link has a Motion-animated underline indicator
+ * - Scroll-aware background (transparent → frosted glass)
+ * - Dead links (Events, AI Planner) disabled with Coming Soon tooltip
  */
 
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { motion } from "motion/react";
+
+/** Route order used to determine slide direction for page transitions. */
+const NAV_ITEMS = [
+  { path: "/", label: "Home" },
+  { path: "/places", label: "Places" },
+] as const;
+
+const DISABLED_ITEMS = [
+  { label: "Events" },
+  { label: "AI Planner" },
+] as const;
 
 const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -19,6 +33,8 @@ const Navbar = () => {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  const underlineColor = scrolled ? "#1b4332" : "#ffffff";
 
   return (
     <div
@@ -39,38 +55,42 @@ const Navbar = () => {
           </h1>
         </Link>
 
-        <div
+        <nav
           className={`flex gap-8 transition-colors duration-500 ${
             scrolled ? "text-gray-700" : "text-white"
           }`}
         >
-          <Link
-            className={`pb-1 ${
-              scrolled
-                ? "border-b-2 border-gray-700"
-                : "border-b-2 border-white"
-            }`}
-            to="/"
-          >
-            Home
-          </Link>
+          {NAV_ITEMS.map((item) => {
+            const isActive = location.pathname === item.path;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className="relative pb-1"
+              >
+                {item.label}
+                {isActive && (
+                  <motion.div
+                    layoutId="nav-underline"
+                    className="absolute bottom-0 left-0 right-0 h-[2px]"
+                    style={{ backgroundColor: underlineColor }}
+                    transition={{ type: "spring", stiffness: 500, damping: 35 }}
+                  />
+                )}
+              </Link>
+            );
+          })}
 
-          <Link to="/places">Places</Link>
-
-          <span
-            className="opacity-50 cursor-not-allowed"
-            title="Coming Soon"
-          >
-            Events
-          </span>
-
-          <span
-            className="opacity-50 cursor-not-allowed"
-            title="Coming Soon"
-          >
-            AI Planner
-          </span>
-        </div>
+          {DISABLED_ITEMS.map((item) => (
+            <span
+              key={item.label}
+              className="opacity-50 cursor-not-allowed"
+              title="Coming Soon"
+            >
+              {item.label}
+            </span>
+          ))}
+        </nav>
       </div>
     </div>
   );

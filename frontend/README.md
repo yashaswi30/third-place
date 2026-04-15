@@ -82,17 +82,49 @@ src/
 
 ## Environment Variables
 
-This project uses Vite's built-in env variable system. Create environment-specific `.env` files:
+This project uses Vite's built-in env variable system. Vite automatically loads the correct `.env` file based on the current mode:
 
-| File                 | Purpose                                 |
-| -------------------- | --------------------------------------- |
-| `.env.development`   | Local development (auto-loaded by Vite) |
-| `.env.production`    | Production build (auto-loaded by Vite)  |
-| `.env.example`       | Template for developer onboarding       |
+| File                 | Loaded When                              |
+| -------------------- | ---------------------------------------- |
+| `.env.development`   | `npm run dev` (auto-loaded by Vite)      |
+| `.env.production`    | `npm run build` (auto-loaded by Vite)    |
+| `.env.local`         | Always loaded, overrides others (gitignored) |
+| `.env.example`       | Template for developer onboarding        |
 
 | Variable         | Description                      | Default                   |
 | ---------------- | -------------------------------- | ------------------------- |
 | `VITE_API_URL`   | Backend API base URL             | `http://localhost:8000`   |
+
+### Switching the API Base URL
+
+**Local development** — point at the Python backend running on your machine:
+
+```bash
+# .env.development
+VITE_API_URL=http://localhost:8000
+```
+
+**Custom port** — if the backend is running on a different port:
+
+```bash
+# .env.development
+VITE_API_URL=http://localhost:3000
+```
+
+**Production build** — point at the deployed API Gateway endpoint:
+
+```bash
+# .env.production
+VITE_API_URL=https://abc123.execute-api.ap-southeast-4.amazonaws.com
+```
+
+**One-off override** — set the variable inline without editing files:
+
+```bash
+VITE_API_URL=https://staging-api.example.com npm run dev
+```
+
+> All API calls flow through `src/lib/api-client.ts`, which reads `VITE_API_URL` once at startup via `import.meta.env.VITE_API_URL`. No other file references the base URL directly.
 
 ## API Integration
 
