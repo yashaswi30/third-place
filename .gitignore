@@ -24,6 +24,7 @@ __pycache__/
 *.whl
 venv/
 .venv/
+cdk.out/
 .env
 
 # ---- Testing & Linting ---------------------------------------------------
