@@ -3,14 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { useQuery } from "@tanstack/react-query";
-
-import { localitiesOptions, suburbStatsOptions } from "../queries/places";
 import HeroBg from "../assets/hero-bg.png";
 
-// ---------------------------------------------------------------------------
-// Suburb stat card config
-// ---------------------------------------------------------------------------
+type SuburbStats = {
+  suburb_name: string;
+  postcode: string;
+  amenities: {
+    cafes: number;
+    parks: number;
+    libraries: number;
+    seats: number;
+    fountains: number;
+    toilets: number;
+  };
+};
 
 const AMENITY_CONFIG = [
   { key: "cafes", label: "Cafés", icon: "☕" },
@@ -21,19 +27,16 @@ const AMENITY_CONFIG = [
   { key: "toilets", label: "Toilets", icon: "🚻" },
 ] as const;
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 const LandingHero = () => {
   const [locationQuery, setLocationQuery] = useState("");
-  const [statsQuery, setStatsQuery] = useState("");
+  const [suburbStats, setSuburbStats] = useState<SuburbStats | null>(null);
+  const [loadingStats, setLoadingStats] = useState(false);
+  const [statsError, setStatsError] = useState("");
+  const [showUnsupportedModal, setShowUnsupportedModal] = useState(false);
+
   const navigate = useNavigate();
   const heroRef = useRef<HTMLElement>(null);
-const [showUnsupportedModal, setShowUnsupportedModal] = useState(false);
 
-
-  // Motion scroll-linked animations (hardware-accelerated, RAF-throttled)
   const { scrollYProgress } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
@@ -43,52 +46,51 @@ const [showUnsupportedModal, setShowUnsupportedModal] = useState(false);
   const heroScale = useTransform(scrollYProgress, [0, 1], [1, 0.95]);
   const heroTranslateY = useTransform(scrollYProgress, [0, 1], [0, 40]);
 
-  // Top 3 localities with most places — replaces hardcoded ["Richmond", "Fitzroy", "South Yarra"]
-  const { data: localities } = useQuery(localitiesOptions());
-  const topLocalities = (localities ?? [])
-    .filter((l) => l.covered)
-    .sort((a, b) => b.place_count - a.place_count)
-    .slice(0, 3);
-
-  // Suburb stats query — only fires when a search has been submitted
-  const {
-    data: suburbStats,
-    isFetching: statsLoading,
-    isError: statsError,
-  } = useQuery(suburbStatsOptions(statsQuery));
-
-  const goToPlaces = (query: string) => {
+  const fetchSuburbStats = async (query: string) => {
     const normalizedQuery = query.trim();
     if (!normalizedQuery) return;
-    navigate(`/places?query=${encodeURIComponent(normalizedQuery)}`);
+
+    try {
+      setLoadingStats(true);
+      setStatsError("");
+      setSuburbStats(null);
+      setShowUnsupportedModal(false);
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL}/api/suburb-stats?query=${encodeURIComponent(
+          normalizedQuery
+        )}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        throw new Error(data.error || "Suburb not found");
+      }
+
+      setSuburbStats(data);
+    } catch (error) {
+      setStatsError("No suburb data found for that search.");
+      setSuburbStats(null);
+      setShowUnsupportedModal(true);
+    } finally {
+      setLoadingStats(false);
+    }
   };
 
-  const handleSearch = () => {
-    const normalizedQuery = locationQuery.trim();
-    if (!normalizedQuery) return;
-    setStatsQuery(normalizedQuery);
+  const handleSearch = async () => {
+    await fetchSuburbStats(locationQuery);
   };
 
-  const handlePopularClick = (place: string) => {
+  const handlePopularClick = async (place: string) => {
     setLocationQuery(place);
-    setStatsQuery(place);
+    await fetchSuburbStats(place);
   };
-useEffect(() => {
-  if (statsError) {
-    setShowUnsupportedModal(true);
-  }
-}, [statsError]);
 
-useEffect(() => {
-  if (suburbStats) {
-    setShowUnsupportedModal(false);
-  }
-}, [suburbStats]);
-
-const handleViewPlaces = () => {
-  if (!suburbStats) return;
-  navigate(`/places?query=${encodeURIComponent(suburbStats.suburb_name)}`);
-};
+  const handleViewPlaces = () => {
+    if (!suburbStats) return;
+    navigate(`/places?query=${encodeURIComponent(suburbStats.suburb_name)}`);
+  };
   return (
     <section ref={heroRef} className="relative h-[120vh] bg-[#f5f2ea]">
       <motion.div
@@ -145,7 +147,8 @@ const handleViewPlaces = () => {
                   />
                 </div>
                 <button
-                  onClick={handleSearch}
+      onClick={() => handleSearch()}
+
                   className="rounded-xl bg-[#0c5c45] px-6 py-3 font-medium text-white transition hover:bg-[#0a4d3a]"
                 >
                   Search
@@ -167,6 +170,11 @@ const handleViewPlaces = () => {
                   </button>
                 ))}
               </div>
+              {loadingStats && (
+  <p className="mt-6 text-sm text-white/70">
+    Loading suburb amenities...
+  </p>
+)}
 {showUnsupportedModal && statsError && (
   <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4">
     <div className="relative w-full max-w-lg rounded-3xl border border-white/10 bg-[#12382d] p-6 text-white shadow-2xl">
@@ -217,49 +225,7 @@ const handleViewPlaces = () => {
   </div>
 )}
 
-            {showUnsupportedModal && statsError  && (
-  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4">
-    
-    <div className="relative w-full max-w-lg rounded-3xl border border-white/10 bg-[#12382d] p-6 text-white shadow-2xl">
-      
-      <button
-        onClick={() => setShowUnsupportedModal(false)}
-        className="absolute right-4 top-4 text-white/60 hover:text-white"
-      >
-        ✕
-      </button>
-    <h3 className="text-2xl font-semibold text-white">
-      We’re still mapping this area 👀
-    </h3>
-
-    <p className="mt-2 text-sm text-white/70">
-      We couldn’t find data for{" "}
-      <span className="font-semibold text-white">{locationQuery}</span> yet,
-      but you can still explore nearby areas.
-    </p>
-
-    <div className="mt-4 flex flex-wrap gap-2">
-      {["West Melbourne", "Melbourne", "St Kilda road"].map((place) => (
-        <button
-          key={place}
-          onClick={() => handlePopularClick(place)}
-          className="rounded-full border border-white/30 px-4 py-1 text-white/80 backdrop-blur-sm transition hover:bg-white/20 hover:text-white"
-        >
-          {place}
-        </button>
-      ))}
-    </div>
-
-    <button
-      onClick={() => navigate(`/register-interest?suburb=${encodeURIComponent(locationQuery)}`)}
-      className="mt-6 rounded-xl bg-[#f6b332] px-5 py-3 font-medium text-[#0b3d2e] transition hover:bg-[#ffd166]"
-    >
-      Register interest in this area
-    </button>
-  </div>
-  </div>
-)}
-          </div>
+      </div>
 
           <div className="flex justify-center lg:justify-end px-10 ">
             {suburbStats ? (
