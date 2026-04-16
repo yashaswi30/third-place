@@ -46,8 +46,10 @@ import type { PlaceSummary, PlacesParams } from "@/types/api";
 // ---------------------------------------------------------------------------
 
 const MELBOURNE_CBD: [number, number] = [-37.8136, 144.9631];
-const DEFAULT_ZOOM = 14;
+const DEFAULT_ZOOM = 15;
+const SEARCH_ZOOM = DEFAULT_ZOOM + 1;
 const AMENITY_RADIUS = 2000; // metres
+const POSTCODE_REGEX = /^\d{4}$/;
 
 type NominatimResult = {
   lat: string;
@@ -80,18 +82,51 @@ const seatPinIcon = createPinIcon("#8b5cf6", 16);
 // Category styling (by theme)
 // ---------------------------------------------------------------------------
 
-const THEME_STYLES: Record<string, { bg: string; text: string; accent: string }> = {
-  "Leisure/Recreation": { bg: "bg-[#e8efe8]", text: "text-[#4f6a55]", accent: "bg-[#66bb6a]" },
-  "Place Of Assembly": { bg: "bg-[#e2ebff]", text: "text-[#4063a6]", accent: "bg-[#5f9efe]" },
-  "Community Use": { bg: "bg-[#f9ecdf]", text: "text-[#b4692f]", accent: "bg-[#f39f5a]" },
-  "Cafes and Restaurants": { bg: "bg-[#fff3e0]", text: "text-[#e65100]", accent: "bg-[#ff9800]" },
-  "Entertainment": { bg: "bg-[#fce4ec]", text: "text-[#c62828]", accent: "bg-[#ef5350]" },
-  "Place of Worship": { bg: "bg-[#f3e5f5]", text: "text-[#7b1fa2]", accent: "bg-[#ab47bc]" },
+const THEME_STYLES: Record<
+  string,
+  { bg: string; text: string; accent: string }
+> = {
+  "Leisure/Recreation": {
+    bg: "bg-[#e8efe8]",
+    text: "text-[#4f6a55]",
+    accent: "bg-[#66bb6a]",
+  },
+  "Place Of Assembly": {
+    bg: "bg-[#e2ebff]",
+    text: "text-[#4063a6]",
+    accent: "bg-[#5f9efe]",
+  },
+  "Community Use": {
+    bg: "bg-[#f9ecdf]",
+    text: "text-[#b4692f]",
+    accent: "bg-[#f39f5a]",
+  },
+  "Cafes and Restaurants": {
+    bg: "bg-[#fff3e0]",
+    text: "text-[#e65100]",
+    accent: "bg-[#ff9800]",
+  },
+  Entertainment: {
+    bg: "bg-[#fce4ec]",
+    text: "text-[#c62828]",
+    accent: "bg-[#ef5350]",
+  },
+  "Place of Worship": {
+    bg: "bg-[#f3e5f5]",
+    text: "text-[#7b1fa2]",
+    accent: "bg-[#ab47bc]",
+  },
 };
 
 function getThemeStyle(themeName: string | null) {
   if (!themeName) return THEME_STYLES["Leisure/Recreation"];
-  return THEME_STYLES[themeName] ?? { bg: "bg-[#f4f4f2]", text: "text-[#434a48]", accent: "bg-gray-400" };
+  return (
+    THEME_STYLES[themeName] ?? {
+      bg: "bg-[#f4f4f2]",
+      text: "text-[#434a48]",
+      accent: "bg-gray-400",
+    }
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -126,6 +161,10 @@ const MapViewUpdater = ({
   useEffect(() => {
     if (bounds) {
       map.fitBounds(bounds, { padding: [32, 32] });
+      // Keep searched localities/postcodes slightly closer than the default view.
+      if (map.getZoom() < zoom) {
+        map.setView(map.getCenter(), zoom);
+      }
       return;
     }
     map.setView(center, zoom);
@@ -146,11 +185,7 @@ function PlaceListSkeleton() {
           key={i}
           className="rounded-2xl border border-[#dfdfdc] bg-[#f7f7f5] p-3.5"
         >
-          <Skeleton
-            count={3}
-            baseColor="#e8e5dd"
-            highlightColor="#f0ede5"
-          />
+          <Skeleton count={3} baseColor="#e8e5dd" highlightColor="#f0ede5" />
         </div>
       ))}
     </div>
@@ -192,7 +227,9 @@ function PlaceCard({ place }: { place: PlaceSummary }) {
               <span
                 className={`rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap ${style.bg} ${style.text}`}
               >
-                {place.category_name ? formatCategoryLabel(place.category_name) : "Place"}
+                {place.category_name
+                  ? formatCategoryLabel(place.category_name)
+                  : "Place"}
               </span>
             </div>
             <p className="mt-1 text-sm leading-snug text-[#4a504f]">
@@ -220,8 +257,9 @@ const Places = () => {
   // Map state
   const [mapCenter, setMapCenter] = useState<LatLngExpression>(MELBOURNE_CBD);
   const [mapZoom, setMapZoom] = useState(DEFAULT_ZOOM);
-  const [mapBounds, setMapBounds] =
-    useState<LatLngBoundsExpression | null>(null);
+  const [mapBounds, setMapBounds] = useState<LatLngBoundsExpression | null>(
+    null,
+  );
   const [searchInput, setSearchInput] = useState(query);
   const [resolvedLocation, setResolvedLocation] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
@@ -236,12 +274,14 @@ const Places = () => {
   const locationTitle = query ? `${query} Commons` : "Melbourne CBD Commons";
 
   // Current map center as numbers (for amenity query)
-  const centerLat = typeof mapCenter === "object" && Array.isArray(mapCenter)
-    ? (mapCenter as [number, number])[0]
-    : MELBOURNE_CBD[0];
-  const centerLng = typeof mapCenter === "object" && Array.isArray(mapCenter)
-    ? (mapCenter as [number, number])[1]
-    : MELBOURNE_CBD[1];
+  const centerLat =
+    typeof mapCenter === "object" && Array.isArray(mapCenter)
+      ? (mapCenter as [number, number])[0]
+      : MELBOURNE_CBD[0];
+  const centerLng =
+    typeof mapCenter === "object" && Array.isArray(mapCenter)
+      ? (mapCenter as [number, number])[1]
+      : MELBOURNE_CBD[1];
 
   // Fetch categories for sidebar filter
   const { data: themes } = useQuery(categoriesOptions());
@@ -277,7 +317,9 @@ const Places = () => {
   } = useQuery(placesOptions(placesParams));
 
   const places = placesData?.items ?? [];
-  const totalPages = placesData ? Math.ceil(placesData.total / placesData.size) : 0;
+  const totalPages = placesData
+    ? Math.ceil(placesData.total / placesData.size)
+    : 0;
 
   // Fetch amenities (only when toggle is ON)
   const { data: amenitiesData } = useQuery(
@@ -315,8 +357,13 @@ const Places = () => {
     const searchLocation = async () => {
       setStatusMessage(`Searching for "${query}"...`);
       try {
+        const normalizedQuery = query.toLowerCase();
+        const isPostcodeSearch = POSTCODE_REGEX.test(normalizedQuery);
+        const geocodeQuery = isPostcodeSearch
+          ? `${normalizedQuery} victoria australia`
+          : normalizedQuery;
         const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&q=${encodeURIComponent(
-          query,
+          geocodeQuery,
         )}`;
         const response = await fetch(url, { signal: abortController.signal });
         if (!response.ok) throw new Error("Nominatim request failed.");
@@ -341,8 +388,10 @@ const Places = () => {
         }
 
         setMapCenter(nextCenter);
-        setMapZoom(15);
-        setMapBounds(parseBounds(result.boundingbox));
+        setMapZoom(SEARCH_ZOOM);
+        setMapBounds(
+          isPostcodeSearch ? null : parseBounds(result.boundingbox),
+        );
         setResolvedLocation(result.display_name);
         setStatusMessage("");
       } catch (err) {
@@ -378,10 +427,10 @@ const Places = () => {
         .filter((p) => p.place_lat && p.place_lng)
         .map((p) => ({
           id: p.place_id,
-          position: [
-            Number(p.place_lat),
-            Number(p.place_lng),
-          ] as [number, number],
+          position: [Number(p.place_lat), Number(p.place_lng)] as [
+            number,
+            number,
+          ],
           name: p.place_name ?? "Place",
           category: p.category_name,
         })),
@@ -404,7 +453,10 @@ const Places = () => {
       .map((f) => ({
         key: `furniture-${f.gis_id}`,
         name: f.asset_type ?? "Street Furniture",
-        type: f.asset_type === "Drinking Fountain" ? "drinking_fountain" as const : "seat" as const,
+        type:
+          f.asset_type === "Drinking Fountain"
+            ? ("drinking_fountain" as const)
+            : ("seat" as const),
         position: [f.lat!, f.lng!] as [number, number],
       }));
     return [...toilets, ...furniture];
@@ -425,229 +477,226 @@ const Places = () => {
   return (
     <div className="px-6 pb-16 pt-28 md:px-12 lg:px-16">
       <div className="flex flex-col gap-6 md:flex-row">
-          {/* Sidebar */}
-          <section className="rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:w-[380px] md:shrink-0">
-            <h1 className="text-4xl font-bold text-[#315047]">
-              {locationTitle}
-            </h1>
-            <p className="mt-3 text-xl text-[#5f6f6a]">
-              Discover shared spaces in your local neighborhood.
-            </p>
+        {/* Sidebar */}
+        <section className="rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:w-[380px] md:shrink-0">
+          <h1 className="text-4xl font-bold text-[#315047]">{locationTitle}</h1>
+          <p className="mt-3 text-xl text-[#5f6f6a]">
+            Discover shared spaces in your local neighborhood.
+          </p>
 
-            {/* Search form */}
-            <form
-              onSubmit={handleSearch}
-              className="mt-6 flex items-center rounded-full bg-[#dddddc] p-1.5"
+          {/* Search form */}
+          <form
+            onSubmit={handleSearch}
+            className="mt-6 flex items-center rounded-full bg-[#dddddc] p-1.5"
+          >
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="E.g., Carlton"
+              className="w-full bg-transparent px-4 py-1.5 text-base text-[#3c4643] outline-none placeholder:text-sm placeholder:text-[#9aa09f]"
+            />
+            <button
+              type="submit"
+              className="rounded-full bg-[#1f5b45] px-4 py-1.5 text-base font-semibold text-white transition hover:bg-[#194c3a]"
             >
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="E.g., Carlton"
-                className="w-full bg-transparent px-4 py-1.5 text-base text-[#3c4643] outline-none placeholder:text-sm placeholder:text-[#9aa09f]"
-              />
-              <button
-                type="submit"
-                className="rounded-full bg-[#1f5b45] px-4 py-1.5 text-base font-semibold text-white transition hover:bg-[#194c3a]"
-              >
-                Search
-              </button>
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={handleClearSearch}
-                  className="ml-2 rounded-full bg-[#d7d6d1] px-4 py-2 text-sm font-medium text-[#55605b] transition hover:bg-[#c9c8c2]"
-                >
-                  Clear
-                </button>
-              )}
-            </form>
-
-            {/* Amenities toggle */}
-            <div className="mt-4 flex items-center justify-between">
-              <div className="flex items-center gap-3 px-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#cce6d8] text-xs font-medium text-[#245a46]">
-                  WC
-                </div>
-                <p className="text-sm font-semibold text-[#1f312d]">
-                  Show Public Amenities
-                </p>
-              </div>
+              Search
+            </button>
+            {searchInput && (
               <button
                 type="button"
-                aria-label="Toggle amenities"
-                onClick={() => setAmenitiesEnabled((c) => !c)}
-                className={`h-6 w-11 rounded-full p-1 transition ${
-                  amenitiesEnabled ? "bg-[#1f5b45]" : "bg-[#a7b1ad]"
-                }`}
+                onClick={handleClearSearch}
+                className="ml-2 rounded-full bg-[#d7d6d1] px-4 py-2 text-sm font-medium text-[#55605b] transition hover:bg-[#c9c8c2]"
               >
-                <span
-                  className={`block h-4 w-4 rounded-full bg-white transition ${
-                    amenitiesEnabled ? "ml-auto" : "ml-0"
-                  }`}
-                />
+                Clear
               </button>
-            </div>
+            )}
+          </form>
+          {statusMessage && (
+            <p className="mt-3 text-sm text-[#8b5a38]">{statusMessage}</p>
+          )}
+          {resolvedLocation && (
+            <p className="mt-2 text-sm text-[#2d6a4f]">
+              Map centered on {resolvedLocation}
+            </p>
+          )}
 
-            {/* Category filter */}
-            <section className="mt-5 rounded-3xl border border-[#e8e4d8] bg-[#f4f1e7] p-4">
-              <div className="flex items-center justify-between p-2">
-                <p className="text-sm font-semibold tracking-[0.22em] text-[#183a32]">
-                  FILTER BY CATEGORY
-                </p>
-                {selectedCategory && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory(null);
-                      setPage(1);
-                    }}
-                    className="text-sm font-medium text-[#93734f]"
-                  >
-                    Clear
-                  </button>
-                )}
+          {/* Amenities toggle */}
+          <div className="mt-4 flex items-center justify-between">
+            <div className="flex items-center gap-3 px-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#cce6d8] text-xs font-medium text-[#245a46]">
+                WC
               </div>
+              <p className="text-sm font-semibold text-[#1f312d]">
+                Show Public Amenities
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Toggle amenities"
+              onClick={() => setAmenitiesEnabled((c) => !c)}
+              className={`h-6 w-11 rounded-full p-1 transition ${
+                amenitiesEnabled ? "bg-[#1f5b45]" : "bg-[#a7b1ad]"
+              }`}
+            >
+              <span
+                className={`block h-4 w-4 rounded-full bg-white transition ${
+                  amenitiesEnabled ? "ml-auto" : "ml-0"
+                }`}
+              />
+            </button>
+          </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
+          {/* Category filter */}
+          <section className="mt-5 rounded-3xl border border-[#e8e4d8] bg-[#f4f1e7] p-4">
+            <div className="flex items-center justify-between p-2">
+              <p className="text-sm font-semibold tracking-[0.22em] text-[#183a32]">
+                FILTER BY CATEGORY
+              </p>
+              {selectedCategory && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSelectedCategory(null);
                     setPage(1);
                   }}
+                  className="text-sm font-medium text-[#93734f]"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                onClick={() => {
+                  setSelectedCategory(null);
+                  setPage(1);
+                }}
+                className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                  selectedCategory === null
+                    ? "bg-[#1f5b45] text-white shadow"
+                    : "bg-[#e9e5da] text-[#3f4745]"
+                }`}
+              >
+                All Categories
+              </button>
+              {allCategories.map((cat) => (
+                <button
+                  key={cat.category_id}
+                  onClick={() => {
+                    setSelectedCategory(cat.category_name);
+                    setPage(1);
+                  }}
                   className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                    selectedCategory === null
+                    selectedCategory === cat.category_name
                       ? "bg-[#1f5b45] text-white shadow"
                       : "bg-[#e9e5da] text-[#3f4745]"
                   }`}
                 >
-                  All Categories
+                  {formatCategoryLabel(cat.category_name)}
                 </button>
-                {allCategories.map((cat) => (
-                  <button
-                    key={cat.category_id}
-                    onClick={() => {
-                      setSelectedCategory(cat.category_name);
-                      setPage(1);
-                    }}
-                    className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                      selectedCategory === cat.category_name
-                        ? "bg-[#1f5b45] text-white shadow"
-                        : "bg-[#e9e5da] text-[#3f4745]"
-                    }`}
-                  >
-                    {formatCategoryLabel(cat.category_name)}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {statusMessage && (
-              <p className="mt-3 text-sm text-[#8b5a38]">{statusMessage}</p>
-            )}
-            {resolvedLocation && (
-              <p className="mt-2 text-sm text-[#2d6a4f]">
-                Map centered on {resolvedLocation}
-              </p>
-            )}
-
-            {/* Place list */}
-            <div className="mt-6 flex items-center justify-between">
-              <p className="text-xs font-semibold tracking-[0.22em] text-[#7f8a86]">
-                {placesData
-                  ? `${placesData.total} PLACES FOUND`
-                  : "NEARBY TODAY"}
-              </p>
+              ))}
             </div>
-
-            {placesLoading ? (
-              <PlaceListSkeleton />
-            ) : (
-              <div className="mt-4 space-y-3">
-                {places.length === 0 && (
-                  <p className="text-sm text-[#7f8a86] italic">
-                    No places found. Try a different search or category.
-                  </p>
-                )}
-                {places.map((place) => (
-                  <PlaceCard key={place.place_id} place={place} />
-                ))}
-              </div>
-            )}
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="mt-6 flex items-center justify-center gap-3">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page <= 1}
-                  className="rounded-full border border-[#d9d4c7] bg-white px-4 py-2 text-sm disabled:opacity-40"
-                >
-                  ← Prev
-                </button>
-                <span className="text-sm text-[#7f8a86]">
-                  {page} / {totalPages}
-                </span>
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page >= totalPages}
-                  className="rounded-full border border-[#d9d4c7] bg-white px-4 py-2 text-sm disabled:opacity-40"
-                >
-                  Next →
-                </button>
-              </div>
-            )}
           </section>
 
-          {/* Map */}
-          <div className="relative z-0 overflow-hidden rounded-2xl shadow-md md:flex-1">
-            <MapContainer
-              center={MELBOURNE_CBD}
-              zoom={DEFAULT_ZOOM}
-              scrollWheelZoom
-              className="z-0 h-[85vh] min-h-[680px] w-full"
-            >
-              <MapViewUpdater
-                center={mapCenter}
-                zoom={mapZoom}
-                bounds={mapBounds}
-              />
-              <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              />
-              {/* Place markers — custom green pins */}
-              {placeMarkers.map((m) => (
-                <Marker key={m.id} position={m.position} icon={placePinIcon}>
+          {/* Place list */}
+          <div className="mt-6 flex items-center justify-between">
+            <p className="text-xs font-semibold tracking-[0.22em] text-[#7f8a86]">
+              {placesData ? `${placesData.total} PLACES FOUND` : "NEARBY TODAY"}
+            </p>
+          </div>
+
+          {placesLoading ? (
+            <PlaceListSkeleton />
+          ) : (
+            <div className="mt-4 space-y-3">
+              {places.length === 0 && (
+                <p className="text-sm text-[#7f8a86] italic">
+                  No places found. Try a different search or category.
+                </p>
+              )}
+              {places.map((place) => (
+                <PlaceCard key={place.place_id} place={place} />
+              ))}
+            </div>
+          )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                className="rounded-full border border-[#d9d4c7] bg-white px-4 py-2 text-sm disabled:opacity-40"
+              >
+                ← Prev
+              </button>
+              <span className="text-sm text-[#7f8a86]">
+                {page} / {totalPages}
+              </span>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                className="rounded-full border border-[#d9d4c7] bg-white px-4 py-2 text-sm disabled:opacity-40"
+              >
+                Next →
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Map */}
+        <div className="relative z-0 overflow-hidden rounded-2xl shadow-md md:flex-1">
+          <MapContainer
+            center={MELBOURNE_CBD}
+            zoom={DEFAULT_ZOOM}
+            scrollWheelZoom
+            className="z-0 h-[85vh] min-h-[680px] w-full"
+          >
+            <MapViewUpdater
+              center={mapCenter}
+              zoom={mapZoom}
+              bounds={mapBounds}
+            />
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+            {/* Place markers — custom green pins */}
+            {placeMarkers.map((m) => (
+              <Marker key={m.id} position={m.position} icon={placePinIcon}>
+                <Popup>
+                  <div className="text-sm">
+                    <p className="font-semibold">{m.name}</p>
+                    {m.category && (
+                      <p className="text-gray-500">
+                        {formatCategoryLabel(m.category)}
+                      </p>
+                    )}
+                  </div>
+                </Popup>
+              </Marker>
+            ))}
+            {/* Amenity markers — colored by type */}
+            {amenitiesEnabled &&
+              amenityMarkers.map((a) => (
+                <Marker
+                  key={a.key}
+                  position={a.position}
+                  icon={getAmenityIcon(a.type)}
+                >
                   <Popup>
                     <div className="text-sm">
-                      <p className="font-semibold">{m.name}</p>
-                      {m.category && (
-                        <p className="text-gray-500">{formatCategoryLabel(m.category)}</p>
-                      )}
+                      <p className="font-semibold">{a.name}</p>
+                      <p className="text-gray-500">{getAmenityLabel(a.type)}</p>
                     </div>
                   </Popup>
                 </Marker>
               ))}
-              {/* Amenity markers — colored by type */}
-              {amenitiesEnabled &&
-                amenityMarkers.map((a) => (
-                  <Marker
-                    key={a.key}
-                    position={a.position}
-                    icon={getAmenityIcon(a.type)}
-                  >
-                    <Popup>
-                      <div className="text-sm">
-                        <p className="font-semibold">{a.name}</p>
-                        <p className="text-gray-500">{getAmenityLabel(a.type)}</p>
-                      </div>
-                    </Popup>
-                  </Marker>
-                ))}
-            </MapContainer>
-          </div>
+          </MapContainer>
         </div>
+      </div>
     </div>
   );
 };
