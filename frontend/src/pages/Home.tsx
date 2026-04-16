@@ -16,7 +16,7 @@ const Home = () => {
       <section className="bg-[#f5f2ea] px-6 py-20 md:px-12 lg:px-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:items-start">
           <div>
-            <p className="mb-3 text-xs uppercase tracking-[0.3em] text-[#c57b4f]">
+            <p className="mb-3 text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
               The Philosophy
             </p>
 

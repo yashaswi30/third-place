@@ -112,7 +112,7 @@ const LandingHero = () => {
             <div className="w-full">
               {/* LEFT — Search */}
               <div className="max-w-3xl px-0 lg:px-10">
-                <h1 className="text-5xl font-bold leading-[0.95] tracking-tight md:text-7xl pt-20">
+                <h1 className="text-4xl font-bold leading-[0.95] tracking-tight md:text-7xl pt-20">
                   Your suburb
                   <br />
                   already has <span className="text-[#f6b332]">Third</span>
@@ -243,7 +243,7 @@ const LandingHero = () => {
             {/* Heading + CTA */}
             <div className="mb-6 flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.3em] text-[#c57b4f]">
+                <p className="text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
                   Local Snapshot
                 </p>
                 <h2 className="mt-2 text-3xl font-bold text-[#0f3b2f]">

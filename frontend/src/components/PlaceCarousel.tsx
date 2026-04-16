@@ -54,7 +54,7 @@ export default function PlaceCarousel() {
   return (
     <section className="px-6 md:px-10 mt-10">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="mb-3 text-xs uppercase tracking-[0.3em] text-[#c57b4f]">
+        <h2 className="mb-3 text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
           POPULAR THIRD PLACES IN MELBOURNE CBD
         </h2>
 
