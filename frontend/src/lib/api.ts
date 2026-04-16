@@ -1,0 +1,77 @@
+/**
+ * Typed API endpoint methods.
+ *
+ * Each method returns a typed Promise. Under the hood, Ky handles
+ * JSON parsing, error throwing, and retry logic.
+ */
+
+import { apiClient } from "./api-client";
+import type {
+  AmenityParams,
+  LocalityResponse,
+  NearbyAmenitiesResponse,
+  PaginatedResponse,
+  PlaceDetail,
+  PlaceSummary,
+  PlacesParams,
+  PopularPlace,
+  SuburbStatsResponse,
+  ThemeGroup,
+  WaitlistRequest,
+  WaitlistResponse,
+} from "@/types/api";
+
+/** Remove undefined values from an object so Ky doesn't send "key=undefined". */
+function cleanParams(params: Record<string, unknown>): Record<string, string | number> {
+  const clean: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      clean[key] = value as string | number;
+    }
+  }
+  return clean;
+}
+
+export const api = {
+  /** Homepage carousel — top-rated free public places. */
+  popularPlaces: (limit = 6) =>
+    apiClient
+      .get("api/popular-places", { searchParams: { limit } })
+      .json<PopularPlace[]>(),
+
+  /** Paginated place list with multi-filter support. */
+  places: (params: PlacesParams) =>
+    apiClient
+      .get("api/places", { searchParams: cleanParams(params as unknown as Record<string, unknown>) })
+      .json<PaginatedResponse<PlaceSummary>>(),
+
+  /** Single place detail with hours + nearby amenities. */
+  place: (id: string) =>
+    apiClient.get(`api/places/${id}`).json<PlaceDetail>(),
+
+  /** All localities with place counts. */
+  localities: () =>
+    apiClient.get("api/localities").json<LocalityResponse[]>(),
+
+  /** All categories grouped by theme. */
+  categories: () =>
+    apiClient.get("api/categories").json<ThemeGroup[]>(),
+
+  /** Nearby amenities (PostGIS spatial query). */
+  nearbyAmenities: (params: AmenityParams) =>
+    apiClient
+      .get("api/nearby-amenities", { searchParams: cleanParams(params as unknown as Record<string, unknown>) })
+      .json<NearbyAmenitiesResponse>(),
+
+  /** Aggregated stats for a suburb/locality. */
+  suburbStats: (query: string) =>
+    apiClient
+      .get("api/suburb-stats", { searchParams: { query } })
+      .json<SuburbStatsResponse>(),
+
+  /** Register interest for an unsupported suburb. */
+  waitlist: (body: WaitlistRequest) =>
+    apiClient
+      .post("api/waitlist", { json: body })
+      .json<WaitlistResponse>(),
+};

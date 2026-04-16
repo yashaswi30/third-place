@@ -2,6 +2,9 @@
 # Third Places — .gitignore
 # ==========================================================================
 
+# ---- Documentation (course deliverables, not source code) ----------------
+docs/
+
 # ---- OS ------------------------------------------------------------------
 .DS_Store
 Thumbs.db
@@ -21,6 +24,7 @@ __pycache__/
 *.whl
 venv/
 .venv/
+cdk.out/
 .env
 
 # ---- Testing & Linting ---------------------------------------------------

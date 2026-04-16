@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-
+import { NavLink } from "react-router-dom";
 const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
 
@@ -15,7 +14,7 @@ const Navbar = () => {
 
   return (
     <div
-      className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${
+      className={`fixed top-0 left-0 w-full z-[1200] transition-all duration-500 ${
         scrolled
           ? "bg-[#f5f2ea]/90 backdrop-blur-md shadow-md"
           : "bg-[#003A25]"
@@ -36,20 +35,65 @@ const Navbar = () => {
             scrolled ? "text-gray-700" : "text-white"
           }`}
         >
-          <Link
-            className={`pb-1 ${
-              scrolled
-                ? "border-b-2 border-gray-700"
-                : "border-b-2 border-white"
-            }`}
-            to="/"
-          >
-            Home
-          </Link>
+          <NavLink
+    to="/"
+    className={({ isActive }) =>
+      `pb-1 ${
+        isActive
+          ? scrolled
+            ? "border-b-2 border-gray-700"
+            : "border-b-2 border-white"
+          : "border-b-2 border-transparent"
+      }`
+    }
+  >
+    Home
+  </NavLink>
 
-          <Link to="/places">Places</Link>
-          <Link to="/events">Events</Link>
-          <Link to="/planner">AI Planner</Link>
+  <NavLink
+    to="/places"
+    className={({ isActive }) =>
+      `pb-1 ${
+        isActive
+          ? scrolled
+            ? "border-b-2 border-gray-700"
+            : "border-b-2 border-white"
+          : "border-b-2 border-transparent"
+      }`
+    }
+  >
+    Places
+  </NavLink>
+
+  <NavLink
+    to="/events"
+    className={({ isActive }) =>
+      `pb-1 ${
+        isActive
+          ? scrolled
+            ? "border-b-2 border-gray-700"
+            : "border-b-2 border-white"
+          : "border-b-2 border-transparent"
+      }`
+    }
+  >
+    Events
+  </NavLink>
+
+  <NavLink
+    to="/planner"
+    className={({ isActive }) =>
+      `pb-1 ${
+        isActive
+          ? scrolled
+            ? "border-b-2 border-gray-700"
+            : "border-b-2 border-white"
+          : "border-b-2 border-transparent"
+      }`
+    }
+  >
+    AI Planner
+  </NavLink>
         </div>
       </div>
     </div>
