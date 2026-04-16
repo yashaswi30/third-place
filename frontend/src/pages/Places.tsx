@@ -36,8 +36,8 @@ import { toast } from "sonner";
 
 import {
   categoriesOptions,
+  mapPlacesOptions,
   nearbyAmenitiesOptions,
-  placesOptions,
 } from "@/queries/places";
 import type { PlaceSummary, PlacesParams } from "@/types/api";
 
@@ -47,9 +47,13 @@ import type { PlaceSummary, PlacesParams } from "@/types/api";
 
 const MELBOURNE_CBD: [number, number] = [-37.8136, 144.9631];
 const DEFAULT_ZOOM = 15;
-const SEARCH_ZOOM = DEFAULT_ZOOM + 1;
+const SEARCH_ZOOM = DEFAULT_ZOOM;
 const AMENITY_RADIUS = 2000; // metres
 const POSTCODE_REGEX = /^\d{4}$/;
+const LIST_PAGE_SIZE = 20;
+const POPULAR_CATEGORY_ORDER = ["park", "playground", "library"] as const;
+const TAIL_CATEGORY_ORDER = ["government", "other"] as const;
+const DEFAULT_POPULAR_CATEGORIES = [...POPULAR_CATEGORY_ORDER];
 
 type NominatimResult = {
   lat: string;
@@ -200,8 +204,8 @@ function PlaceCard({ place }: { place: PlaceSummary }) {
   const style = getThemeStyle(place.theme_name);
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#dfdfdc] bg-[#f7f7f5]">
-      <div className="flex items-stretch">
+    <article className="h-full overflow-hidden rounded-2xl border border-[#dfdfdc] bg-[#f7f7f5]">
+      <div className="flex h-full items-stretch">
         <div className={`w-1.5 ${style.accent}`} />
         <div className="flex w-full gap-3 p-3.5">
           {/* Rating badge */}
@@ -265,7 +269,9 @@ const Places = () => {
   const [statusMessage, setStatusMessage] = useState("");
 
   // Filter state
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(
+    DEFAULT_POPULAR_CATEGORIES,
+  );
   const [page, setPage] = useState(1);
 
   // Amenity toggle
@@ -297,29 +303,88 @@ const Places = () => {
     );
   }, [themes]);
 
-  // Build query params for the places endpoint
-  const placesParams: PlacesParams = useMemo(
+  const categorySections = useMemo(() => {
+    const categoryByName = new Map(
+      allCategories.map((category) => [category.category_name, category]),
+    );
+
+    const popularCategories = POPULAR_CATEGORY_ORDER.map((name) =>
+      categoryByName.get(name),
+    ).filter((category): category is NonNullable<typeof category> =>
+      Boolean(category),
+    );
+
+    const tailNames = new Set<string>(TAIL_CATEGORY_ORDER);
+    const popularNames = new Set<string>(POPULAR_CATEGORY_ORDER);
+    const otherCategories = allCategories.filter(
+      (category) =>
+        !popularNames.has(category.category_name) &&
+        !tailNames.has(category.category_name),
+    );
+
+    const tailCategories = TAIL_CATEGORY_ORDER.map((name) =>
+      categoryByName.get(name),
+    ).filter((category): category is NonNullable<typeof category> =>
+      Boolean(category),
+    );
+
+    return {
+      popular: popularCategories,
+      others: [...otherCategories, ...tailCategories],
+    };
+  }, [allCategories]);
+
+  const allCategoryNames = useMemo(
+    () => allCategories.map((category) => category.category_name),
+    [allCategories],
+  );
+  const selectedCategorySet = useMemo(
+    () => new Set(selectedCategories),
+    [selectedCategories],
+  );
+  const allCategoriesSelected = useMemo(
+    () =>
+      allCategoryNames.length > 0 &&
+      allCategoryNames.every((name) => selectedCategorySet.has(name)),
+    [allCategoryNames, selectedCategorySet],
+  );
+  const noCategoriesSelected = selectedCategories.length === 0;
+
+  const selectedCategoryParam = useMemo(() => {
+    if (selectedCategories.length === 0) return undefined;
+    if (allCategoriesSelected) return undefined;
+    return [...selectedCategories].sort().join(",");
+  }, [selectedCategories, allCategoriesSelected]);
+
+  // Fetch the full filtered result set; pagination is handled client-side.
+  const mapFilterParams: PlacesParams = useMemo(
     () => ({
-      page,
-      size: 20,
       search: query || undefined,
-      category: selectedCategory ?? undefined,
+      category: selectedCategoryParam,
     }),
-    [page, query, selectedCategory],
+    [query, selectedCategoryParam],
   );
 
-  // Fetch places
+  // Fetch all matching places for current filters
   const {
-    data: placesData,
+    data: filteredPlacesData,
     isPending: placesLoading,
     isError: placesError,
     error,
-  } = useQuery(placesOptions(placesParams));
+  } = useQuery({
+    ...mapPlacesOptions(mapFilterParams),
+    enabled: !noCategoriesSelected,
+  });
 
-  const places = placesData?.items ?? [];
-  const totalPages = placesData
-    ? Math.ceil(placesData.total / placesData.size)
-    : 0;
+  const filteredPlaces = useMemo(
+    () => (noCategoriesSelected ? [] : (filteredPlacesData ?? [])),
+    [noCategoriesSelected, filteredPlacesData],
+  );
+  const totalPages = Math.ceil(filteredPlaces.length / LIST_PAGE_SIZE);
+  const listPlaces = useMemo(() => {
+    const start = (page - 1) * LIST_PAGE_SIZE;
+    return filteredPlaces.slice(start, start + LIST_PAGE_SIZE);
+  }, [filteredPlaces, page]);
 
   // Fetch amenities (only when toggle is ON)
   const { data: amenitiesData } = useQuery(
@@ -340,6 +405,7 @@ const Places = () => {
   useEffect(() => {
     setSearchInput(query);
     setPage(1);
+    setSelectedCategories(DEFAULT_POPULAR_CATEGORIES);
   }, [query]);
 
   // Nominatim geocoding
@@ -389,9 +455,7 @@ const Places = () => {
 
         setMapCenter(nextCenter);
         setMapZoom(SEARCH_ZOOM);
-        setMapBounds(
-          isPostcodeSearch ? null : parseBounds(result.boundingbox),
-        );
+        setMapBounds(isPostcodeSearch ? null : parseBounds(result.boundingbox));
         setResolvedLocation(result.display_name);
         setStatusMessage("");
       } catch (err) {
@@ -420,10 +484,32 @@ const Places = () => {
     setSearchParams({});
   };
 
+  const toggleCategory = (categoryName: string) => {
+    setSelectedCategories((current) => {
+      const currentSet = new Set(current);
+      const currentlyAllSelected =
+        allCategoryNames.length > 0 &&
+        allCategoryNames.every((name) => currentSet.has(name));
+
+      if (currentlyAllSelected) {
+        return allCategoryNames.filter((name) => name !== categoryName);
+      }
+
+      if (currentSet.has(categoryName)) {
+        currentSet.delete(categoryName);
+      } else {
+        currentSet.add(categoryName);
+      }
+
+      return Array.from(currentSet);
+    });
+    setPage(1);
+  };
+
   // Map markers from real place data
   const placeMarkers = useMemo(
     () =>
-      places
+      filteredPlaces
         .filter((p) => p.place_lat && p.place_lng)
         .map((p) => ({
           id: p.place_id,
@@ -434,7 +520,7 @@ const Places = () => {
           name: p.place_name ?? "Place",
           category: p.category_name,
         })),
-    [places],
+    [filteredPlaces],
   );
 
   // Amenity markers from PostGIS query
@@ -553,106 +639,94 @@ const Places = () => {
               <p className="text-sm font-semibold tracking-[0.22em] text-[#183a32]">
                 FILTER BY CATEGORY
               </p>
-              {selectedCategory && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(null);
-                    setPage(1);
-                  }}
-                  className="text-sm font-medium text-[#93734f]"
-                >
-                  Clear
-                </button>
-              )}
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex items-center gap-4 px-1 py-1">
               <button
+                type="button"
                 onClick={() => {
-                  setSelectedCategory(null);
+                  setSelectedCategories(allCategoryNames);
                   setPage(1);
                 }}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                  selectedCategory === null
-                    ? "bg-[#1f5b45] text-white shadow"
-                    : "bg-[#e9e5da] text-[#3f4745]"
+                className={`text-sm font-semibold transition ${
+                  allCategoriesSelected
+                    ? "text-[#1f5b45]"
+                    : "text-[#93734f] hover:text-[#1f5b45]"
                 }`}
               >
-                All Categories
+                Select All
               </button>
-              {allCategories.map((cat) => (
-                <button
-                  key={cat.category_id}
-                  onClick={() => {
-                    setSelectedCategory(cat.category_name);
-                    setPage(1);
-                  }}
-                  className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                    selectedCategory === cat.category_name
-                      ? "bg-[#1f5b45] text-white shadow"
-                      : "bg-[#e9e5da] text-[#3f4745]"
-                  }`}
-                >
-                  {formatCategoryLabel(cat.category_name)}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategories([]);
+                  setPage(1);
+                }}
+                className={`text-sm font-medium transition ${
+                  noCategoriesSelected
+                    ? "text-[#1f5b45]"
+                    : "text-[#93734f] hover:text-[#1f5b45]"
+                }`}
+              >
+                Clear
+              </button>
+            </div>
+
+            {categorySections.popular.length > 0 && (
+              <div className="mt-4">
+                <p className="mb-2 px-1 text-[11px] font-semibold tracking-[0.2em] text-[#7f8a86]">
+                  POPULAR
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {categorySections.popular.map((cat) => (
+                    <button
+                      key={cat.category_id}
+                      onClick={() => toggleCategory(cat.category_name)}
+                      className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                        allCategoriesSelected ||
+                        selectedCategorySet.has(cat.category_name)
+                          ? "bg-[#1f5b45] text-white shadow"
+                          : "bg-[#e9e5da] text-[#3f4745]"
+                      }`}
+                    >
+                      {formatCategoryLabel(cat.category_name)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4 border-t border-[#e8e4d8] pt-4">
+              <p className="mb-2 px-1 text-[11px] font-semibold tracking-[0.2em] text-[#7f8a86]">
+                OTHER CATEGORIES
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {categorySections.others.map((cat) => (
+                  <button
+                    key={cat.category_id}
+                    onClick={() => toggleCategory(cat.category_name)}
+                    className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                      allCategoriesSelected ||
+                      selectedCategorySet.has(cat.category_name)
+                        ? "bg-[#1f5b45] text-white shadow"
+                        : "bg-[#e9e5da] text-[#3f4745]"
+                    }`}
+                  >
+                    {formatCategoryLabel(cat.category_name)}
+                  </button>
+                ))}
+              </div>
             </div>
           </section>
-
-          {/* Place list */}
-          <div className="mt-6 flex items-center justify-between">
-            <p className="text-xs font-semibold tracking-[0.22em] text-[#7f8a86]">
-              {placesData ? `${placesData.total} PLACES FOUND` : "NEARBY TODAY"}
-            </p>
-          </div>
-
-          {placesLoading ? (
-            <PlaceListSkeleton />
-          ) : (
-            <div className="mt-4 space-y-3">
-              {places.length === 0 && (
-                <p className="text-sm text-[#7f8a86] italic">
-                  No places found. Try a different search or category.
-                </p>
-              )}
-              {places.map((place) => (
-                <PlaceCard key={place.place_id} place={place} />
-              ))}
-            </div>
-          )}
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="mt-6 flex items-center justify-center gap-3">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-                className="rounded-full border border-[#d9d4c7] bg-white px-4 py-2 text-sm disabled:opacity-40"
-              >
-                ← Prev
-              </button>
-              <span className="text-sm text-[#7f8a86]">
-                {page} / {totalPages}
-              </span>
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages}
-                className="rounded-full border border-[#d9d4c7] bg-white px-4 py-2 text-sm disabled:opacity-40"
-              >
-                Next →
-              </button>
-            </div>
-          )}
         </section>
 
         {/* Map */}
-        <div className="relative z-0 overflow-hidden rounded-2xl shadow-md md:flex-1">
+        <div className="relative z-0 h-[92vh] min-h-[760px] overflow-hidden rounded-2xl shadow-md md:flex-1">
           <MapContainer
             center={MELBOURNE_CBD}
             zoom={DEFAULT_ZOOM}
             scrollWheelZoom
-            className="z-0 h-[85vh] min-h-[680px] w-full"
+            className="z-0 h-full w-full"
           >
             <MapViewUpdater
               center={mapCenter}
@@ -697,6 +771,56 @@ const Places = () => {
           </MapContainer>
         </div>
       </div>
+
+      {/* Places list (horizontal, below map row) */}
+      <section className="mt-8 rounded-[28px] bg-[#ecece9] p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold tracking-[0.22em] text-[#7f8a86]">
+            {`${filteredPlaces.length} PLACES FOUND`}
+          </p>
+        </div>
+
+        {placesLoading ? (
+          <PlaceListSkeleton />
+        ) : listPlaces.length === 0 ? (
+          <p className="mt-4 text-sm text-[#7f8a86] italic">
+            No places found. Try a different search or category.
+          </p>
+        ) : (
+          <div className="mt-4 overflow-x-auto pb-2">
+            <div className="flex items-stretch gap-3">
+              {listPlaces.map((place) => (
+                <div key={place.place_id} className="flex w-[340px] shrink-0">
+                  <PlaceCard place={place} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="mt-6 flex items-center justify-center gap-3">
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              className="rounded-full border border-[#d9d4c7] bg-white px-4 py-2 text-sm disabled:opacity-40"
+            >
+              ← Prev
+            </button>
+            <span className="text-sm text-[#7f8a86]">
+              {page} / {totalPages}
+            </span>
+            <button
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages}
+              className="rounded-full border border-[#d9d4c7] bg-white px-4 py-2 text-sm disabled:opacity-40"
+            >
+              Next →
+            </button>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

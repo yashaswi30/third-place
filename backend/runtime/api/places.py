@@ -9,10 +9,12 @@ Endpoints:
 
 from __future__ import annotations
 
+from urllib.parse import unquote
+
 from aws_lambda_powertools import Logger
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver
 from aws_lambda_powertools.event_handler.exceptions import NotFoundError
-from sqlalchemy import cast, func, Numeric, text
+from sqlalchemy import cast, func, Numeric, or_, text
 
 from config import DATABASE_SCHEMA
 from database import SessionLocal
@@ -159,13 +161,26 @@ def register(app: APIGatewayHttpResolver) -> None:
             if locality:
                 query = query.filter(Locality.locality_name.ilike(locality))
             if category:
-                query = query.filter(Category.category_name == category)
+                decoded_category = unquote(category)
+                category_names = [
+                    name.strip()
+                    for name in decoded_category.split(",")
+                    if name and name.strip()
+                ]
+                if category_names:
+                    query = query.filter(Category.category_name.in_(category_names))
             if theme:
                 query = query.filter(Theme.theme_name == theme)
             if status:
                 query = query.filter(BusinessStatus.status == status)
             if search:
-                query = query.filter(Place.place_name.ilike(f"%{search}%"))
+                query = query.filter(
+                    or_(
+                        Place.place_name.ilike(f"%{search}%"),
+                        Locality.locality_name.ilike(f"%{search}%"),
+                        Locality.postcode == search,
+                    )
+                )
 
             total = query.count()
             places = query.order_by(Place.place_name).offset(offset).limit(size).all()

@@ -7,7 +7,9 @@
 
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { AmenityParams, PlacesParams } from "@/types/api";
+import type { AmenityParams, PlaceSummary, PlacesParams } from "@/types/api";
+
+const MAP_PAGE_SIZE = 100;
 
 // ---------------------------------------------------------------------------
 // Places
@@ -24,6 +26,31 @@ export const placesOptions = (params: PlacesParams) =>
     queryKey: ["places", params] as const,
     queryFn: () => api.places(params),
     placeholderData: (prev) => prev, // Keep previous data while refetching
+  });
+
+type MapPlacesFilterParams = Omit<PlacesParams, "page" | "size">;
+
+export const mapPlacesOptions = (params: MapPlacesFilterParams) =>
+  queryOptions({
+    queryKey: ["places", "map", params] as const,
+    queryFn: async (): Promise<PlaceSummary[]> => {
+      const firstPage = await api.places({ ...params, page: 1, size: MAP_PAGE_SIZE });
+      const totalPages = Math.ceil(firstPage.total / firstPage.size);
+      if (totalPages <= 1) {
+        return firstPage.items;
+      }
+
+      const remainingPages = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, index) =>
+          api.places({ ...params, page: index + 2, size: MAP_PAGE_SIZE }),
+        ),
+      );
+
+      return [
+        ...firstPage.items,
+        ...remainingPages.flatMap((page) => page.items),
+      ];
+    },
   });
 
 export const placeDetailOptions = (id: string) =>
