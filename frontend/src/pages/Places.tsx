@@ -1,62 +1,47 @@
-import { useEffect, useState } from "react";
+/**
+ * Places page — map view with category filtering and amenity overlay.
+ *
+ * Data layer:
+ *   - Categories:  useQuery(categoriesOptions())       → GET /api/categories
+ *   - Places:      useQuery(placesOptions(params))      → GET /api/places
+ *   - Amenities:   useQuery(nearbyAmenitiesOptions(...)) → GET /api/nearby-amenities
+ *   - Geocoding:   Nominatim (OpenStreetMap)
+ *
+ * All API calls flow through our typed Ky client (lib/api.ts) and
+ * TanStack Query (queries/places.ts). No raw fetch(). No mock endpoints.
+ */
+
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import L from "leaflet";
 import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
+import {
+  categoriesOptions,
+  placesOptions,
+  nearbyAmenitiesOptions,
+} from "@/queries/places";
+import type { PlaceSummary, ToiletResult, FurnitureResult } from "@/types/api";
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
 
 const MELBOURNE_CBD: [number, number] = [-37.8136, 144.9631];
 const DEFAULT_ZOOM = 14;
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"
-).replace(/\/$/, "");
-const POPULAR_DEFAULT_CATEGORIES = [
-  "park",
-  "library",
-  "playground",
-  "religious place",
-];
-const ALL_CATEGORIES_OPTION = "__all_categories__";
 
-type NominatimResult = {
-  lat: string;
-  lon: string;
-  display_name: string;
-  boundingbox?: [string, string, string, string];
-};
+/** Categories shown first in the pill selector. */
+const POPULAR_CATEGORIES = ["park", "library", "playground", "cafe"];
 
-type ThirdPlaceRow = Record<string, string>;
+// ---------------------------------------------------------------------------
+// Map pin icons (SVG-based, no external images needed)
+// ---------------------------------------------------------------------------
 
-type ThirdPlacesResponse = {
-  count: number;
-  data: ThirdPlaceRow[];
-};
-
-type PublicToiletRow = Record<string, string>;
-type DrinkingFountainRow = Record<string, string>;
-
-type AmenitiesResponse = {
-  public_toilets: { count: number; data: PublicToiletRow[] };
-  drinking_fountains: { count: number; data: DrinkingFountainRow[] };
-};
-
-type PlaceMarker = {
-  key: string;
-  name: string;
-  category: string;
-  position: [number, number];
-};
-
-type AmenityMarker = {
-  key: string;
-  name: string;
-  type: "public_toilet" | "drinking_fountain";
-  position: [number, number];
-};
-
-const createColoredPinIcon = (color: string, size: number) =>
+const createPinIcon = (color: string, size: number) =>
   L.divIcon({
     className: "",
     html: `<span style="display:block;width:${size}px;height:${size}px;background:${color};border:1.5px solid #ffffff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 3px rgba(0,0,0,0.35);"></span>`,
@@ -65,56 +50,45 @@ const createColoredPinIcon = (color: string, size: number) =>
     popupAnchor: [0, -size],
   });
 
-const placePinIcon = createColoredPinIcon("#1f5b45", 24);
-const toiletPinIcon = createColoredPinIcon("#f2994a", 16);
-const fountainPinIcon = createColoredPinIcon("#2f80ed", 16);
+const placePinIcon = createPinIcon("#1f5b45", 24);
+const toiletPinIcon = createPinIcon("#f2994a", 16);
+const fountainPinIcon = createPinIcon("#2f80ed", 16);
+const seatPinIcon = createPinIcon("#9b51e0", 14);
 
-const normalizeCategory = (value: string) =>
-  value.trim().toLowerCase().replace(/[_-]+/g, " ");
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+type NominatimResult = {
+  lat: string;
+  lon: string;
+  display_name: string;
+  boundingbox?: [string, string, string, string];
+};
 
 const formatCategoryLabel = (value: string) =>
   value
     .replace(/[_-]+/g, " ")
     .split(" ")
     .filter(Boolean)
-    .map((part) => part[0].toUpperCase() + part.slice(1).toLowerCase())
+    .map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase())
     .join(" ");
 
-const isDefined = <T,>(value: T | null | undefined): value is T =>
-  value !== null && value !== undefined;
-
-const parseCoordinatePair = (value: string): [number, number] | null => {
-  const parts = value.split(",").map((part) => Number(part.trim()));
-  if (parts.length !== 2 || parts.some((part) => Number.isNaN(part))) {
-    return null;
-  }
-  return [parts[0], parts[1]];
-};
-
-const extractThirdPlaceCoordinate = (
-  row: ThirdPlaceRow,
-): [number, number] | null => {
-  const lat = Number(row.original_lat ?? row.lat ?? "");
-  const lng = Number(row.original_lng ?? row.lon ?? row.lng ?? "");
-  if (Number.isNaN(lat) || Number.isNaN(lng)) {
-    return null;
-  }
-  return [lat, lng];
-};
-
-const parseBounds = (bounds?: [string, string, string, string]) => {
-  if (!bounds || bounds.length !== 4) {
-    return null;
-  }
-  const [south, north, west, east] = bounds.map((value) => Number(value));
-  if ([south, north, west, east].some((value) => Number.isNaN(value))) {
-    return null;
-  }
+const parseBounds = (
+  bounds?: [string, string, string, string],
+): LatLngBoundsExpression | null => {
+  if (!bounds || bounds.length !== 4) return null;
+  const [south, north, west, east] = bounds.map(Number);
+  if ([south, north, west, east].some(Number.isNaN)) return null;
   return [
     [south, west],
     [north, east],
   ] as LatLngBoundsExpression;
 };
+
+// ---------------------------------------------------------------------------
+// Map view controller
+// ---------------------------------------------------------------------------
 
 const MapViewUpdater = ({
   center,
@@ -126,7 +100,6 @@ const MapViewUpdater = ({
   bounds: LatLngBoundsExpression | null;
 }) => {
   const map = useMap();
-
   useEffect(() => {
     if (bounds) {
       map.fitBounds(bounds, { padding: [32, 32] });
@@ -134,218 +107,111 @@ const MapViewUpdater = ({
     }
     map.setView(center, zoom);
   }, [map, center, zoom, bounds]);
-
   return null;
 };
 
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
+
 const Places = () => {
+  // --- URL state -----------------------------------------------------------
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("query")?.trim() ?? "";
+
+  // --- Map state -----------------------------------------------------------
   const [mapCenter, setMapCenter] = useState<LatLngExpression>(MELBOURNE_CBD);
   const [mapZoom, setMapZoom] = useState(DEFAULT_ZOOM);
-  const [mapBounds, setMapBounds] = useState<LatLngBoundsExpression | null>(
-    null,
-  );
+  const [mapBounds, setMapBounds] = useState<LatLngBoundsExpression | null>(null);
+
+  // --- UI state ------------------------------------------------------------
   const [searchInput, setSearchInput] = useState(query);
-  const [availableCategories, setAvailableCategories] = useState<string[]>([]);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [categoriesReady, setCategoriesReady] = useState(false);
-  const [placeMarkers, setPlaceMarkers] = useState<PlaceMarker[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string | undefined>(undefined);
   const [amenitiesEnabled, setAmenitiesEnabled] = useState(false);
-  const [amenitiesFetched, setAmenitiesFetched] = useState(false);
-  const [amenityMarkers, setAmenityMarkers] = useState<AmenityMarker[]>([]);
   const [resolvedLocation, setResolvedLocation] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
-  const [dataStatusMessage, setDataStatusMessage] = useState("");
-  const locationTitle = query || "Melbourne CBD";
-  const allCategoriesSelected =
-    availableCategories.length > 0 &&
-    selectedCategories.length === availableCategories.length;
-  const orderedCategories = (() => {
-    const popular = POPULAR_DEFAULT_CATEGORIES.flatMap((popularCategory) => {
-      const match = availableCategories.find(
-        (category) => normalizeCategory(category) === popularCategory,
-      );
-      return match ? [match] : [];
-    });
 
-    const popularSet = new Set(popular);
-    const otherCategories = availableCategories.filter(
-      (category) => normalizeCategory(category) === "other",
+  // Sync search input with URL param
+  useEffect(() => { setSearchInput(query); }, [query]);
+
+  // --- Data queries --------------------------------------------------------
+
+  // 1. Categories (reference data, cached forever)
+  const { data: themeGroups } = useQuery(categoriesOptions());
+
+  // Flatten theme groups into a sorted category list
+  const allCategories = useMemo(() => {
+    if (!themeGroups) return [];
+    const cats = themeGroups.flatMap((g) =>
+      g.categories.map((c) => c.category_name),
     );
-    const regularCategories = availableCategories.filter(
-      (category) =>
-        !popularSet.has(category) && normalizeCategory(category) !== "other",
+    // Put popular categories first
+    const popular = POPULAR_CATEGORIES.filter((p) =>
+      cats.some((c) => c.toLowerCase() === p),
     );
+    const rest = cats
+      .filter((c) => !popular.includes(c.toLowerCase()))
+      .sort((a, b) => a.localeCompare(b));
+    return [...popular, ...rest];
+  }, [themeGroups]);
 
-    return [...popular, ...regularCategories, ...otherCategories];
-  })();
+  // 2. Places (filtered by category, paginated)
+  const placesQuery = useQuery(
+    placesOptions({
+      category: selectedCategory,
+      search: query || undefined,
+      size: 200, // Load enough markers for the map
+    }),
+  );
 
-  useEffect(() => {
-    setSearchInput(query);
-  }, [query]);
+  // Convert PlaceSummary[] to map markers
+  const placeMarkers = useMemo(() => {
+    if (!placesQuery.data?.items) return [];
+    return placesQuery.data.items
+      .filter(
+        (p: PlaceSummary) =>
+          p.place_lat && p.place_lng && !Number.isNaN(Number(p.place_lat)),
+      )
+      .map((p: PlaceSummary) => ({
+        key: p.place_id,
+        name: p.place_name ?? "Unnamed",
+        category: p.category_name ?? "Unknown",
+        position: [Number(p.place_lat), Number(p.place_lng)] as [number, number],
+      }));
+  }, [placesQuery.data]);
 
-  useEffect(() => {
-    const abortController = new AbortController();
-    const loadCategories = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/mock/third-places`, {
-          signal: abortController.signal,
-        });
-        if (!response.ok) {
-          throw new Error("Failed to fetch categories");
-        }
-        const payload: ThirdPlacesResponse = await response.json();
-        const categories = Array.from(
-          new Set(
-            payload.data
-              .map((row) => row.category?.trim())
-              .filter((value): value is string => Boolean(value)),
-          ),
-        ).sort((a, b) => a.localeCompare(b));
+  // 3. Nearby amenities (PostGIS spatial query, only when toggled on)
+  const centerCoords = mapCenter as [number, number];
+  const amenitiesQuery = useQuery(
+    nearbyAmenitiesOptions(
+      { lat: centerCoords[0], lng: centerCoords[1], radius: 2000 },
+      amenitiesEnabled,
+    ),
+  );
 
-        setAvailableCategories(categories);
-        const defaults = POPULAR_DEFAULT_CATEGORIES.flatMap(
-          (popularCategory) => {
-            const match = categories.find(
-              (category) => normalizeCategory(category) === popularCategory,
-            );
-            return match ? [match] : [];
-          },
-        );
-        setSelectedCategories(defaults);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-        setDataStatusMessage("Could not load categories from mock API.");
-      } finally {
-        setCategoriesReady(true);
-      }
-    };
+  // Convert amenity results to map markers
+  const amenityMarkers = useMemo(() => {
+    if (!amenitiesQuery.data) return [];
+    const toilets = (amenitiesQuery.data.public_toilets ?? [])
+      .filter((t: ToiletResult) => t.lat != null && t.lng != null)
+      .map((t: ToiletResult) => ({
+        key: `toilet-${t.toilet_id}`,
+        name: t.address || "Public Toilet",
+        type: "public_toilet" as const,
+        position: [t.lat!, t.lng!] as [number, number],
+      }));
+    const furniture = (amenitiesQuery.data.street_furniture ?? [])
+      .filter((f: FurnitureResult) => f.lat != null && f.lng != null)
+      .map((f: FurnitureResult) => ({
+        key: `furniture-${f.gis_id}`,
+        name: f.asset_type || "Street Furniture",
+        type: f.asset_type === "Drinking Fountain" ? ("drinking_fountain" as const) : ("seat" as const),
+        position: [f.lat!, f.lng!] as [number, number],
+      }));
+    return [...toilets, ...furniture];
+  }, [amenitiesQuery.data]);
 
-    loadCategories();
-    return () => abortController.abort();
-  }, []);
-
-  useEffect(() => {
-    if (!categoriesReady) {
-      return;
-    }
-    if (!selectedCategories.length) {
-      setPlaceMarkers([]);
-      return;
-    }
-
-    const abortController = new AbortController();
-    const loadFilteredPlaces = async () => {
-      try {
-        setDataStatusMessage("");
-        const params = new URLSearchParams();
-        selectedCategories.forEach((category) =>
-          params.append("category", category),
-        );
-        const response = await fetch(
-          `${API_BASE_URL}/api/mock/third-places/filter?${params.toString()}`,
-          { signal: abortController.signal },
-        );
-        if (!response.ok) {
-          throw new Error("Failed to fetch filtered places");
-        }
-        const payload: ThirdPlacesResponse = await response.json();
-        const markers = payload.data
-          .map((row, index) => {
-            const position = extractThirdPlaceCoordinate(row);
-            if (!position) {
-              return null;
-            }
-            const name =
-              row.original_name?.trim() ||
-              row.place_name?.trim() ||
-              row.formatted_address?.trim() ||
-              "Unnamed Place";
-            const category = row.category?.trim() || "Unknown";
-            return {
-              key: `${row.place_id ?? row.google_maps_url ?? name}-${index}`,
-              name,
-              category,
-              position,
-            };
-          })
-          .filter((marker): marker is PlaceMarker => Boolean(marker));
-        setPlaceMarkers(markers);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-        setDataStatusMessage("Could not load places for selected categories.");
-      }
-    };
-
-    loadFilteredPlaces();
-    return () => abortController.abort();
-  }, [categoriesReady, selectedCategories]);
-
-  useEffect(() => {
-    if (!amenitiesEnabled || amenitiesFetched) {
-      return;
-    }
-
-    const abortController = new AbortController();
-    const loadAmenities = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/mock/amenities`, {
-          signal: abortController.signal,
-        });
-        if (!response.ok) {
-          throw new Error("Failed to fetch amenities");
-        }
-        const payload: AmenitiesResponse = await response.json();
-
-        const publicToiletMarkers = payload.public_toilets.data
-          .map((row, index) => {
-            const lat = Number(row.lat ?? "");
-            const lng = Number(row.lon ?? "");
-            if (Number.isNaN(lat) || Number.isNaN(lng)) {
-              return null;
-            }
-            return {
-              key: `toilet-${row.other_info ?? "unknown"}-${lat}-${lng}-${index}`,
-              name: row.other_info || row.address || "Public Toilet",
-              type: "public_toilet" as const,
-              position: [lat, lng] as [number, number],
-            };
-          })
-          .filter(isDefined);
-
-        const fountainMarkers = payload.drinking_fountains.data
-          .map((row, index) => {
-            const position = parseCoordinatePair(row.coordinatelocation ?? "");
-            if (!position) {
-              return null;
-            }
-            return {
-              key: `fountain-${row.gis_id ?? "unknown"}-${position[0]}-${position[1]}-${index}`,
-              name: row.description || "Drinking Fountain",
-              type: "drinking_fountain" as const,
-              position,
-            };
-          })
-          .filter(isDefined);
-
-        setAmenityMarkers([...publicToiletMarkers, ...fountainMarkers]);
-        setAmenitiesFetched(true);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-        setDataStatusMessage("Could not load amenities from mock API.");
-      }
-    };
-
-    loadAmenities();
-    return () => abortController.abort();
-  }, [amenitiesEnabled, amenitiesFetched]);
+  // --- Geocoding -----------------------------------------------------------
 
   useEffect(() => {
     if (!query) {
@@ -357,63 +223,45 @@ const Places = () => {
       return;
     }
 
-    const abortController = new AbortController();
-    const searchLocation = async () => {
+    const controller = new AbortController();
+    const geocode = async () => {
       setStatusMessage(`Searching for "${query}"...`);
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&q=${encodeURIComponent(
-          query,
-        )}`;
-        const response = await fetch(url, { signal: abortController.signal });
-        if (!response.ok) {
-          throw new Error("Nominatim request failed.");
-        }
-
-        const results: NominatimResult[] = await response.json();
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error("Geocoding failed");
+        const results: NominatimResult[] = await res.json();
         if (!results.length) {
           setStatusMessage(`No location found for "${query}".`);
           setResolvedLocation("");
           return;
         }
-
-        const result = results[0];
-        const nextCenter: LatLngExpression = [
-          Number(result.lat),
-          Number(result.lon),
-        ];
-        if (
-          Number.isNaN((nextCenter as [number, number])[0]) ||
-          Number.isNaN((nextCenter as [number, number])[1])
-        ) {
-          throw new Error("Invalid coordinates from geocoding.");
-        }
-
-        setMapCenter(nextCenter);
+        const r = results[0];
+        const lat = Number(r.lat);
+        const lng = Number(r.lon);
+        if (Number.isNaN(lat) || Number.isNaN(lng)) throw new Error("Bad coords");
+        setMapCenter([lat, lng]);
         setMapZoom(15);
-        setMapBounds(parseBounds(result.boundingbox));
-        setResolvedLocation(result.display_name);
+        setMapBounds(parseBounds(r.boundingbox));
+        setResolvedLocation(r.display_name);
         setStatusMessage("");
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         setStatusMessage(`Could not locate "${query}". Please try again.`);
         setResolvedLocation("");
       }
     };
-
-    searchLocation();
-    return () => abortController.abort();
+    geocode();
+    return () => controller.abort();
   }, [query]);
 
-  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const nextQuery = searchInput.trim();
-    if (!nextQuery) {
-      setSearchParams({});
-      return;
-    }
-    setSearchParams({ query: nextQuery });
+  // --- Event handlers ------------------------------------------------------
+
+  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const q = searchInput.trim();
+    if (!q) { setSearchParams({}); return; }
+    setSearchParams({ query: q });
   };
 
   const handleClearSearch = () => {
@@ -421,11 +269,16 @@ const Places = () => {
     setSearchParams({});
   };
 
+  const locationTitle = query || "Melbourne CBD";
+
+  // --- Render --------------------------------------------------------------
+
   return (
     <div className="min-h-screen bg-[#f5f2ea]">
       <Navbar />
       <main className="px-6 pb-16 pt-28 md:px-12 lg:px-16">
         <div className="flex flex-col gap-6 md:flex-row">
+          {/* ---- Sidebar ------------------------------------------------- */}
           <section className="space-y-5 rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:w-[380px] md:shrink-0">
             <h1 className="text-4xl font-bold text-[#18463b]">
               {locationTitle}
@@ -441,7 +294,7 @@ const Places = () => {
               <input
                 type="text"
                 value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
+                onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="E.g., Carlton"
                 className="w-full bg-transparent px-4 py-1.5 text-base text-[#3c4643] outline-none placeholder:text-sm placeholder:text-[#9aa09f]"
               />
@@ -460,21 +313,20 @@ const Places = () => {
               </button>
             </form>
 
+            {/* Amenity toggle */}
             <div className="mt-1 flex items-center justify-between">
               <div className="flex items-center gap-3 px-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#cce6d8] text-xs font-medium text-[#245a46]">
                   WC
                 </div>
-                <div>
-                  <p className="text-sm font-semibold text-[#1f312d]">
-                    Show Public Amenities on Map
-                  </p>
-                </div>
+                <p className="text-sm font-semibold text-[#1f312d]">
+                  Show Public Amenities on Map
+                </p>
               </div>
               <button
                 type="button"
                 aria-label="Toggle amenities"
-                onClick={() => setAmenitiesEnabled((current) => !current)}
+                onClick={() => setAmenitiesEnabled((v) => !v)}
                 className={`h-6 w-11 rounded-full p-1 transition ${
                   amenitiesEnabled ? "bg-[#1f5b45]" : "bg-[#a7b1ad]"
                 }`}
@@ -486,8 +338,8 @@ const Places = () => {
                 />
               </button>
             </div>
-            <br />
 
+            {/* Category filter pills */}
             <section className="rounded-3xl border border-[#e8e4d8] bg-[#f4f1e7] p-4">
               <div className="flex items-center justify-between p-2">
                 <p className="text-sm font-semibold tracking-[0.22em] text-[#183a32]">
@@ -495,7 +347,7 @@ const Places = () => {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setSelectedCategories([])}
+                  onClick={() => setSelectedCategory(undefined)}
                   className="text-sm font-medium text-[#93734f]"
                 >
                   Clear
@@ -504,74 +356,45 @@ const Places = () => {
 
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
-                  key={ALL_CATEGORIES_OPTION}
                   type="button"
-                  onClick={() =>
-                    setSelectedCategories(
-                      allCategoriesSelected ? [] : [...availableCategories],
-                    )
-                  }
+                  onClick={() => setSelectedCategory(undefined)}
                   className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                    allCategoriesSelected
+                    selectedCategory === undefined
                       ? "bg-[#1f5b45] text-white shadow"
                       : "bg-[#e9e5da] text-[#3f4745]"
                   }`}
                 >
                   All Categories
                 </button>
-                {orderedCategories.map((category) => (
+                {allCategories.map((cat) => (
                   <button
-                    key={category}
+                    key={cat}
                     type="button"
                     onClick={() =>
-                      setSelectedCategories((current) =>
-                        current.includes(category)
-                          ? current.filter((item) => item !== category)
-                          : [...current, category],
+                      setSelectedCategory(
+                        selectedCategory === cat ? undefined : cat,
                       )
                     }
                     className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                      selectedCategories.includes(category)
+                      selectedCategory === cat
                         ? "bg-[#1f5b45] text-white shadow"
                         : "bg-[#e9e5da] text-[#3f4745]"
                     }`}
                   >
-                    {formatCategoryLabel(category)}
+                    {formatCategoryLabel(cat)}
                   </button>
                 ))}
               </div>
 
-              <div className="mt-7 p-2">
-                <p className="text-sm font-semibold tracking-[0.22em] text-[#183a32]">
-                  ADVANCED FILTERING
+              {/* Place count */}
+              {placesQuery.data && (
+                <p className="mt-4 px-2 text-xs text-[#6e746b]">
+                  Showing {placeMarkers.length} of {placesQuery.data.total} places
                 </p>
-                <p className="mb-2 py-1 text-sm text-[#6e746b]">
-                  Filter for places that have amenities nearby
-                </p>
-                <label className="mt-4 flex items-center gap-3 text-base text-[#283330]">
-                  <input
-                    type="checkbox"
-                    className="h-6 w-6 appearance-none rounded-md border border-[#cad0cf] bg-[#f4f1e7]"
-                  />
-                  Public Toilets
-                </label>
-                <label className="mt-3 flex items-center gap-3 text-base text-[#283330]">
-                  <input
-                    type="checkbox"
-                    className="h-6 w-6 appearance-none rounded-md border border-[#cad0cf] bg-[#f4f1e7]"
-                  />
-                  Drinking Fountain
-                </label>
-              </div>
-
-              <button
-                type="button"
-                className="mt-6 w-full rounded-full bg-[#1f5b45] px-4 py-3 text-base font-semibold text-white"
-              >
-                Apply Advanced Filters
-              </button>
+              )}
             </section>
 
+            {/* Status messages */}
             {statusMessage && (
               <p className="text-sm text-[#8b5a38]">{statusMessage}</p>
             )}
@@ -580,11 +403,12 @@ const Places = () => {
                 Map centered on {resolvedLocation}
               </p>
             )}
-            {dataStatusMessage && (
-              <p className="text-sm text-[#8b5a38]">{dataStatusMessage}</p>
+            {placesQuery.isFetching && (
+              <p className="text-sm text-[#6e746b]">Loading places...</p>
             )}
           </section>
 
+          {/* ---- Map ----------------------------------------------------- */}
           <div className="relative z-0 overflow-hidden rounded-2xl shadow-md md:flex-1">
             <MapContainer
               center={MELBOURNE_CBD}
@@ -601,6 +425,8 @@ const Places = () => {
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
+
+              {/* Place markers */}
               {placeMarkers.map((place) => (
                 <Marker
                   key={place.key}
@@ -615,24 +441,30 @@ const Places = () => {
                   </Popup>
                 </Marker>
               ))}
+
+              {/* Amenity markers */}
               {amenitiesEnabled &&
-                amenityMarkers.map((amenity) => (
+                amenityMarkers.map((a) => (
                   <Marker
-                    key={amenity.key}
-                    position={amenity.position}
+                    key={a.key}
+                    position={a.position}
                     icon={
-                      amenity.type === "public_toilet"
+                      a.type === "public_toilet"
                         ? toiletPinIcon
-                        : fountainPinIcon
+                        : a.type === "drinking_fountain"
+                          ? fountainPinIcon
+                          : seatPinIcon
                     }
                   >
                     <Popup>
                       <div className="text-sm">
-                        <p className="font-semibold">{amenity.name}</p>
+                        <p className="font-semibold">{a.name}</p>
                         <p>
-                          {amenity.type === "public_toilet"
+                          {a.type === "public_toilet"
                             ? "Public Toilet"
-                            : "Drinking Fountain"}
+                            : a.type === "drinking_fountain"
+                              ? "Drinking Fountain"
+                              : "Seat"}
                         </p>
                       </div>
                     </Popup>
