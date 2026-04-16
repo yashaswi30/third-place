@@ -1,5 +1,4 @@
 
-
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
@@ -78,6 +77,17 @@ const LandingHero = () => {
     }
   };
 
+  const statsSectionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+  if (suburbStats && statsSectionRef.current) {
+    statsSectionRef.current.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
+}, [suburbStats]);
+
   const handleSearch = async () => {
     await fetchSuburbStats(locationQuery);
   };
@@ -92,6 +102,7 @@ const LandingHero = () => {
     navigate(`/places?query=${encodeURIComponent(suburbStats.suburb_name)}`);
   };
   return (
+    <>
     <section ref={heroRef} className="relative h-[120vh] bg-[#f5f2ea]">
       <motion.div
         className="sticky top-0 h-screen overflow-hidden text-white"
@@ -112,7 +123,7 @@ const LandingHero = () => {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_35%,rgba(16,185,129,0.10),transparent_35%),radial-gradient(circle_at_70%_60%,rgba(234,179,8,0.08),transparent_30%)]" />
 
         <div className="relative z-10 flex min-h-[85vh] items-center px-6 md:px-12 lg:px-16">
-          <div className="grid w-full grid-cols-1 gap-10 lg:grid-cols-2 lg:items-center">
+          <div className="w-full">
             {/* LEFT — Search */}
             <div className="max-w-3xl px-0 lg:px-10">
               <h1 className="text-5xl font-bold leading-[0.95] tracking-tight md:text-7xl pt-20">
@@ -227,7 +238,7 @@ const LandingHero = () => {
 
       </div>
 
-          <div className="flex justify-center lg:justify-end px-10 ">
+          {/* <div className="flex justify-center lg:justify-end px-10 ">
             {suburbStats ? (
               <div className="mb-5 w-full max-w-xl rounded-3xl border border-white/15 bg-white/10 p-6 backdrop-blur-xs mt-20">
                 <div className="mb-5 w-full max-w-xl rounded-3xl border border-white/15 bg-white/10 p-6 backdrop-blur-xs">
@@ -265,7 +276,7 @@ const LandingHero = () => {
               ) : (
                 <div />
               )}
-            </div>
+            </div> */}
           </div>
         </div>
 
@@ -276,7 +287,99 @@ const LandingHero = () => {
         <div className="mt-2 text-lg text-white/45">⌄</div>
       </div>
     </motion.div>
+
   </section>
+{suburbStats && (
+  <section
+    ref={statsSectionRef}
+    className="scroll-mt-24 bg-[#eceae5] px-10 py-10 md:px-12 lg:px-16"
+  >
+    <div className="mx-auto max-w-7xl">
+
+   {/* Heading + CTA */}
+<div className="mb-6 flex items-center justify-between">
+  
+  <div>
+    <p className="text-xs uppercase tracking-[0.3em] text-[#c57b4f]">
+      Local Snapshot
+    </p>
+
+    <h2 className="mt-2 text-3xl font-bold text-[#0f3b2f]">
+      What’s in {suburbStats.suburb_name}
+    </h2>
+  </div>
+
+  <button
+    onClick={handleViewPlaces}
+    className="rounded-xl bg-[#f6b332] px-5 py-2.5 font-semibold text-[#0b3d2e] hover:bg-[#ffd166]"
+  >
+    View places in {suburbStats.suburb_name} ›
+  </button>
+
+
+        
+        
+      </div>
+
+      {/* Cards */}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+        {AMENITY_CONFIG.map((item, index) => {
+          const iconBg = [
+            "bg-[#cfeee2]",
+            "bg-[#f4dfcf]",
+            "bg-[#ece8df]",
+            "bg-[#ece8df]",
+            "bg-[#e4edf5]",
+            "bg-[#ece8df]",
+          ];
+
+          const subtitleMap: Record<string, string> = {
+            cafes: "Active establishments",
+            parks: "Local parks & reserves",
+            libraries: "Public libraries",
+            seats: "Public seating",
+            fountains: "Water access points",
+            toilets: "Public facilities",
+          };
+
+          return (
+            <div
+              key={item.key}
+              className="rounded-2xl bg-[#f8f8f8] p-5 shadow-sm"
+            >
+              {/* Top row */}
+              <div className="flex items-center justify-between mb-6">
+                <div
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg ${iconBg[index]}`}
+                >
+                  {item.icon}
+                </div>
+
+                <span className="text-[10px] tracking-[0.25em] text-[#6b7b73] uppercase">
+                  {item.label}
+                </span>
+              </div>
+
+              {/* Number */}
+              <p className="text-3xl font-bold text-[#0f3b2f] leading-none">
+                {suburbStats.amenities[item.key]}
+              </p>
+
+              {/* Subtitle */}
+              <p className="mt-2 text-sm text-[#6b7b73]">
+                {subtitleMap[item.key]}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+   
+
+    </div>
+  </section>
+)}
+ </>
 );
 };
 
