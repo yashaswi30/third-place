@@ -115,9 +115,9 @@ const LandingHero = () => {
                 <h1 className="text-5xl font-bold leading-[0.95] tracking-tight md:text-7xl pt-20">
                   Your suburb
                   <br />
-                  already has <span className="text-[#f6b332]">third</span>
+                  already has <span className="text-[#f6b332]">Third</span>
                   <br />
-                  <span className="text-[#f6b332]">places</span> to
+                  <span className="text-[#f6b332]">Places</span> to
                   <br />
                   connect.
                 </h1>
@@ -205,7 +205,7 @@ const LandingHero = () => {
                           </button>
                         ))}
                       </div>
-
+<div className="flex justify-end">
                       <button
                         onClick={() => {
                           setShowUnsupportedModal(false);
@@ -213,10 +213,11 @@ const LandingHero = () => {
                             `/register-interest?suburb=${encodeURIComponent(locationQuery)}`,
                           );
                         }}
-                        className="mt-6 rounded-xl bg-[#f6b332] px-5 py-3 font-medium text-[#0b3d2e] transition hover:bg-[#ffd166]"
+                        className="mt-6 rounded-xl bg-[#f6b332] px-5 py-3 font-medium  text-[#0b3d2e] transition hover:bg-[#ffd166]"
                       >
                         Register interest in this area
                       </button>
+                      </div>
                     </div>
                   </div>
                 )}
