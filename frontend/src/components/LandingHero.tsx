@@ -22,6 +22,9 @@ const AMENITY_CONFIG = [
   { key: "toilets", label: "Toilets", icon: "🚻" },
 ] as const;
 
+const MELBOURNE_QUERY_REGEX = /^melbourne(?:\s+cbd)?$/i;
+const MELBOURNE_POSTCODE = "3000";
+
 const LandingHero = () => {
   const [locationQuery, setLocationQuery] = useState("");
   const [suburbStats, setSuburbStats] = useState<SuburbStatsResponse | null>(null);
@@ -44,6 +47,9 @@ const LandingHero = () => {
   const fetchSuburbStats = async (query: string) => {
     const normalizedQuery = query.trim();
     if (!normalizedQuery) return;
+    const canonicalQuery = MELBOURNE_QUERY_REGEX.test(normalizedQuery)
+      ? MELBOURNE_POSTCODE
+      : normalizedQuery;
 
     try {
       setLoadingStats(true);
@@ -51,7 +57,7 @@ const LandingHero = () => {
       setSuburbStats(null);
       setShowUnsupportedModal(false);
 
-      const data = await api.suburbStats(normalizedQuery);
+      const data = await api.suburbStats(canonicalQuery);
       setSuburbStats(data);
     } catch {
       setStatsError("No suburb data found for that search.");

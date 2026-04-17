@@ -2,10 +2,10 @@
  * Places page — Explore third places with map + filterable sidebar.
  *
  * Data:
- *   - Place list:     TanStack Query → GET /api/places (paginated, filtered)
- *   - Categories:     TanStack Query → GET /api/categories (theme groups)
+ *   - Place list:     TanStack Query → GET /api/places
+ *   - Categories:     TanStack Query → GET /api/categories
  *   - Amenities:      TanStack Query → GET /api/nearby-amenities (PostGIS)
- *   - Geocoding:      Nominatim (unchanged)
+ *   - Geocoding:      Nominatim
  *
  * Map: react-leaflet with custom colored pin icons
  * Loading: react-loading-skeleton
@@ -50,6 +50,8 @@ const DEFAULT_ZOOM = 15;
 const SEARCH_ZOOM = DEFAULT_ZOOM;
 const AMENITY_RADIUS = 2000; // metres
 const POSTCODE_REGEX = /^\d{4}$/;
+const MELBOURNE_QUERY_REGEX = /^melbourne(?:\s+cbd)?$/i;
+const MELBOURNE_POSTCODE = "3000";
 const LIST_PAGE_SIZE = 20;
 const POPULAR_CATEGORY_ORDER = ["park", "playground", "library"] as const;
 const TAIL_CATEGORY_ORDER = ["government", "other"] as const;
@@ -423,7 +425,10 @@ const Places = () => {
     const searchLocation = async () => {
       setStatusMessage(`Searching for "${query}"...`);
       try {
-        const normalizedQuery = query.toLowerCase();
+        const rawQuery = query.trim().toLowerCase();
+        const normalizedQuery = MELBOURNE_QUERY_REGEX.test(rawQuery)
+          ? MELBOURNE_POSTCODE
+          : rawQuery;
         const isPostcodeSearch = POSTCODE_REGEX.test(normalizedQuery);
         const geocodeQuery = isPostcodeSearch
           ? `${normalizedQuery} victoria australia`
