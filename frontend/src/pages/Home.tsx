@@ -143,8 +143,8 @@ const Home = () => {
           </div>
         </div>
 
-        <div className="relative">
-          <div className="h-[300px] rounded-xl rotate-3 overflow-hidden">
+        <div className="relative sm:max-w-[320px] lg:max-w-none">
+          <div className="h-[260px] sm:h-[320px] lg:h-[300px] rounded-xl rotate-3 overflow-hidden ">
             <img
               src={community}
               className="w-full h-full object-cover"
@@ -152,8 +152,8 @@ const Home = () => {
             />
           </div>
 
-          <div className="absolute bottom-0 left-10 bg-white p-4 rounded-lg shadow-md w-[250px]">
-            <p className="text-sm">
+          <div className="absolute bottom-0 left-10 bg-white p-4 rounded-lg shadow-md sm:w-[250px] lg:bottom-0 lg:left-10 lg:translate-x-0">
+            <p className="text-sm leading-6 text-[#1f312d]">
               &ldquo;Finding the community group changed my experience of this
               city.&rdquo;
             </p>

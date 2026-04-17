@@ -100,7 +100,7 @@ const LandingHero = () => {
         >
           <img
             src={HeroBg}
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover "
             alt=""
           />
 
