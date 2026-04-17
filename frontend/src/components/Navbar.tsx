@@ -25,7 +25,6 @@ const Navbar = () => {
         }`}
       >
         <div className="flex justify-between items-center px-6 md:px-10 py-5">
-          
           {/* LOGO */}
           <NavLink to="/">
             <div className="flex items-center">
@@ -76,8 +75,18 @@ const Navbar = () => {
               Places
             </NavLink>
 
-            <div>Events</div>
-            <div>AI Planner</div>
+            <div
+              title="Coming soon"
+              className="cursor-not-allowed select-none text-white/50"
+            >
+              Events
+            </div>
+            <div
+              title="Coming soon"
+              className="cursor-not-allowed select-none text-white/50"
+            >
+              AI Planner
+            </div>
           </div>
 
           {/* HAMBURGER (MOBILE) */}
@@ -113,8 +122,12 @@ const Navbar = () => {
           <NavLink to="/places" onClick={() => setMenuOpen(false)}>
             Places
           </NavLink>
-          <div>Events</div>
-          <div>AI Planner</div>
+          <div className="cursor-not-allowed select-none text-[#0f3b2f]/40">
+            Events
+          </div>
+          <div className="cursor-not-allowed select-none text-[#0f3b2f]/40">
+            AI Planner
+          </div>
         </div>
       </div>
 
