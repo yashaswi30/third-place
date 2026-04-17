@@ -279,7 +279,7 @@ const Places = () => {
   // Amenity toggle
   const [amenitiesEnabled, setAmenitiesEnabled] = useState(false);
 
-  const locationTitle = query ? `${query} Commons` : "Melbourne CBD Commons";
+  const locationTitle = query ? `${query}` : "Melbourne CBD";
 
   // Current map center as numbers (for amenity query)
   const centerLat =
@@ -615,8 +615,8 @@ const Places = () => {
           {/* Amenities toggle */}
           <div className="mt-4 flex items-center justify-between">
             <div className="flex items-center gap-3 px-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#cce6d8] text-xs font-medium text-[#245a46]">
-                WC
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#cce6d8] text-l font-medium text-[#245a46]">
+                🍀
               </div>
               <p className="text-sm font-semibold text-[#1f312d]">
                 Show Public Amenities
@@ -813,9 +813,7 @@ const Places = () => {
             >
               ← Prev
             </button>
-            <span className="text-sm text-[#7f8a86]">
-              {page} / {totalPages}
-            </span>
+            
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
