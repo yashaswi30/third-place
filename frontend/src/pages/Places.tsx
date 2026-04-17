@@ -181,6 +181,22 @@ const MapViewUpdater = ({
     return () => cancelAnimationFrame(raf);
   }, [map, center, zoom, bounds]);
 
+  useEffect(() => {
+    const container = map.getContainer();
+    const target = container.parentElement ?? container;
+
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [map]);
+
   return null;
 };
 
