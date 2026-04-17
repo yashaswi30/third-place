@@ -165,15 +165,20 @@ const MapViewUpdater = ({
   const map = useMap();
 
   useEffect(() => {
+    // Leaflet can keep stale dimensions after layout changes; force recalculation.
+    map.invalidateSize();
+    const raf = requestAnimationFrame(() => map.invalidateSize());
+
     if (bounds) {
       map.fitBounds(bounds, { padding: [32, 32] });
       // Keep searched localities/postcodes slightly closer than the default view.
       if (map.getZoom() < zoom) {
         map.setView(map.getCenter(), zoom);
       }
-      return;
+      return () => cancelAnimationFrame(raf);
     }
     map.setView(center, zoom);
+    return () => cancelAnimationFrame(raf);
   }, [map, center, zoom, bounds]);
 
   return null;
@@ -567,7 +572,7 @@ const Places = () => {
 
   return (
     <div className="px-6 pb-16 pt-28 md:px-12 lg:px-16">
-      <div className="flex flex-col gap-6 md:flex-row">
+      <div className="flex flex-col gap-6 md:flex-row md:items-stretch">
         {/* Sidebar */}
         <section className="rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:w-[380px] md:shrink-0">
           <h1 className="text-4xl font-bold text-[#315047]">{locationTitle}</h1>
@@ -615,12 +620,17 @@ const Places = () => {
           {/* Amenities toggle */}
           <div className="mt-4 flex items-center justify-between">
             <div className="flex items-center gap-3 px-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#cce6d8] text-l font-medium text-[#245a46]">
-                🍀
+              <div className="flex text-lg h-8 w-8 pr-1.5 items-center justify-center rounded-full bg-[#ffffff] text-l font-medium text-[#245a46]">
+                🚰
               </div>
-              <p className="text-sm font-semibold text-[#1f312d]">
-                Show Public Amenities
-              </p>
+              <div>
+                <p className="text-sm font-semibold text-[#1f312d]">
+                  Show Public Amenities
+                </p>
+                <p className="text-xs text-[#5f6f6a]">
+                  Public toilets, water fountains, seats, etc.
+                </p>
+              </div>
             </div>
             <button
               type="button"
@@ -639,7 +649,7 @@ const Places = () => {
           </div>
 
           {/* Category filter */}
-          <section className="mt-5 rounded-3xl border border-[#e8e4d8] bg-[#f4f1e7] p-4">
+          <section className="mt-7 rounded-3xl border border-[#e8e4d8] bg-[#f4f1e7] p-4">
             <div className="flex items-center justify-between p-2">
               <p className="text-sm font-semibold tracking-[0.22em] text-[#183a32]">
                 FILTER BY CATEGORY
@@ -726,12 +736,13 @@ const Places = () => {
         </section>
 
         {/* Map */}
-        <div className="relative z-0 h-[92vh] min-h-[760px] overflow-hidden rounded-2xl shadow-md md:flex-1">
+        <div className="relative z-0 h-[70vh] min-h-[520px] overflow-hidden rounded-2xl shadow-md md:h-auto md:min-h-0 md:flex-1">
           <MapContainer
             center={MELBOURNE_CBD}
             zoom={DEFAULT_ZOOM}
             scrollWheelZoom
-            className="z-0 h-full w-full"
+            className="absolute inset-0 z-0"
+            style={{ height: "100%", width: "100%" }}
           >
             <MapViewUpdater
               center={mapCenter}
@@ -780,7 +791,7 @@ const Places = () => {
       {/* Places list (horizontal, below map row) */}
       <section className="mt-8 rounded-[28px] bg-[#ecece9] p-5 shadow-sm">
         <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold tracking-[0.22em] text-[#7f8a86]">
+          <p className="text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
             {`${filteredPlaces.length} PLACES FOUND`}
           </p>
         </div>
@@ -813,7 +824,7 @@ const Places = () => {
             >
               ← Prev
             </button>
-            
+
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
