@@ -636,7 +636,7 @@ const Places = () => {
           {/* Amenities toggle */}
           <div className="mt-4 flex items-center justify-between">
             <div className="flex items-center gap-3 px-2">
-              <div className="flex text-lg h-8 w-8 pr-1.5 items-center justify-center rounded-full bg-[#ffffff] text-l font-medium text-[#245a46]">
+              <div className="flex text-lg h-8 w-8 items-center justify-center rounded-full text-l font-medium text-[#245a46]">
                 🚰
               </div>
               <div>
