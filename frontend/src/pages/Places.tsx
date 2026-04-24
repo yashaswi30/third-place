@@ -43,6 +43,13 @@ import {
   getPlaceMarkerColor,
   getSelectedCategoryLegendItems,
 } from "@/pages/placesMarkerColors";
+import {
+  buildAmenityChips,
+  getAmenityTypeIcon,
+  getAmenityTypeLabel,
+  normalizeAmenityType,
+  toggleAmenitySelection,
+} from "@/pages/amenitySelection";
 import type { PlaceSummary, PlacesParams } from "@/types/api";
 
 // ---------------------------------------------------------------------------
@@ -83,10 +90,8 @@ const createPinIcon = (color: string, size: number) =>
     </svg>`,
   });
 
-const toiletPinIcon = createPinIcon("#f2994a", 18);
-const fountainPinIcon = createPinIcon("#2f80ed", 18);
-const seatPinIcon = createPinIcon("#8b5cf6", 16);
 const placePinIconCache = new Map<string, L.DivIcon>();
+const amenityIconCache = new Map<string, L.DivIcon>();
 
 const getPlacePinIcon = (category?: string | null) => {
   const color = getPlaceMarkerColor(category);
@@ -95,6 +100,36 @@ const getPlacePinIcon = (category?: string | null) => {
 
   const icon = createPinIcon(color, 28);
   placePinIconCache.set(color, icon);
+  return icon;
+};
+
+const createAmenityGlyphIcon = (glyph: string) =>
+  L.divIcon({
+    className: "",
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+    popupAnchor: [0, -12],
+    html: `<div style="
+      width:24px;
+      height:24px;
+      border-radius:9999px;
+      background:#f4f1e7;
+      border:1px solid #d9d4c7;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:14px;
+      line-height:1;
+    ">${glyph}</div>`,
+  });
+
+const getAmenityIcon = (type: string) => {
+  const glyph = getAmenityTypeIcon(type);
+  const cachedIcon = amenityIconCache.get(glyph);
+  if (cachedIcon) return cachedIcon;
+
+  const icon = createAmenityGlyphIcon(glyph);
+  amenityIconCache.set(glyph, icon);
   return icon;
 };
 
@@ -311,8 +346,9 @@ const Places = () => {
   );
   const [page, setPage] = useState(1);
 
-  // Amenity toggle
-  const [amenitiesEnabled, setAmenitiesEnabled] = useState(false);
+  const [selectedAmenityTypes, setSelectedAmenityTypes] = useState<string[]>(
+    [],
+  );
 
   const locationTitle = query ? `${query}` : "Melbourne CBD";
 
@@ -427,11 +463,11 @@ const Places = () => {
     return filteredPlaces.slice(start, start + LIST_PAGE_SIZE);
   }, [filteredPlaces, page]);
 
-  // Fetch amenities (only when toggle is ON)
+  // Fetch amenities for current map center (chip filtering is client-side)
   const { data: amenitiesData } = useQuery(
     nearbyAmenitiesOptions(
       { lat: centerLat, lng: centerLng, radius: AMENITY_RADIUS },
-      amenitiesEnabled,
+      true,
     ),
   );
 
@@ -575,7 +611,8 @@ const Places = () => {
       .map((t) => ({
         key: `toilet-${t.toilet_id}`,
         name: t.address ?? "Public Toilet",
-        type: "public_toilet" as const,
+        type: "public_toilet",
+        label: "Public Toilet",
         position: [t.lat!, t.lng!] as [number, number],
       }));
     const furniture = (amenitiesData.street_furniture ?? [])
@@ -583,26 +620,38 @@ const Places = () => {
       .map((f) => ({
         key: `furniture-${f.gis_id}`,
         name: f.asset_type ?? "Street Furniture",
-        type:
-          f.asset_type === "Drinking Fountain"
-            ? ("drinking_fountain" as const)
-            : ("seat" as const),
+        type: normalizeAmenityType(f.asset_type),
+        label: getAmenityTypeLabel(
+          normalizeAmenityType(f.asset_type),
+          f.asset_type ?? undefined,
+        ),
         position: [f.lat!, f.lng!] as [number, number],
       }));
     return [...toilets, ...furniture];
   }, [amenitiesData]);
 
-  const getAmenityIcon = (type: string) => {
-    if (type === "public_toilet") return toiletPinIcon;
-    if (type === "drinking_fountain") return fountainPinIcon;
-    return seatPinIcon;
-  };
+  const amenityChips = useMemo(
+    () =>
+      buildAmenityChips({
+        hasPublicToilets: (amenitiesData?.public_toilets?.length ?? 0) > 0,
+        streetFurnitureTypes: (amenitiesData?.street_furniture ?? []).map(
+          (item) => item.asset_type,
+        ),
+      }),
+    [amenitiesData],
+  );
 
-  const getAmenityLabel = (type: string) => {
-    if (type === "public_toilet") return "Public Toilet";
-    if (type === "drinking_fountain") return "Drinking Fountain";
-    return "Seat";
-  };
+  const selectedAmenityTypeSet = useMemo(
+    () => new Set(selectedAmenityTypes),
+    [selectedAmenityTypes],
+  );
+  const visibleAmenityMarkers = useMemo(
+    () =>
+      amenityMarkers.filter((marker) =>
+        selectedAmenityTypeSet.has(marker.type),
+      ),
+    [amenityMarkers, selectedAmenityTypeSet],
+  );
 
   return (
     <div className="px-6 pb-16 pt-28 md:px-12 lg:px-16">
@@ -651,35 +700,46 @@ const Places = () => {
             </p>
           )}
 
-          {/* Amenities toggle */}
-          <div className="mt-4 flex items-center justify-between">
+          {/* Amenity selection */}
+          <div className="mt-4">
             <div className="flex items-center gap-3 px-2">
-              <div className="flex text-lg h-8 w-8 items-center justify-center rounded-full text-l font-medium text-[#245a46]">
-                🚰
-              </div>
               <div>
-                <p className="text-sm font-semibold text-[#1f312d]">
-                  Show Public Amenities
-                </p>
-                <p className="text-xs text-[#5f6f6a]">
-                  Public toilets, water fountains, seats, etc.
+                <p className="text-sm font-semibold tracking-[0.22em] text-[#183a32]">
+                  SHOW PUBLIC AMENITIES
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              aria-label="Toggle amenities"
-              onClick={() => setAmenitiesEnabled((c) => !c)}
-              className={`h-6 w-11 rounded-full p-1 transition ${
-                amenitiesEnabled ? "bg-[#1f5b45]" : "bg-[#a7b1ad]"
-              }`}
-            >
-              <span
-                className={`block h-4 w-4 rounded-full bg-white transition ${
-                  amenitiesEnabled ? "ml-auto" : "ml-0"
-                }`}
-              />
-            </button>
+
+            {amenityChips.length === 0 ? (
+              <p className="mt-3 px-2 text-xs text-[#7f8a86]">
+                No amenities found around this map center yet.
+              </p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2 px-2">
+                {amenityChips.map((chip) => {
+                  const isSelected = selectedAmenityTypeSet.has(chip.type);
+                  return (
+                    <button
+                      key={chip.type}
+                      type="button"
+                      onClick={() =>
+                        setSelectedAmenityTypes((current) =>
+                          toggleAmenitySelection(current, chip.type),
+                        )
+                      }
+                      className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition hover:shadow-[0_2px_4px_rgba(0,0,0,0.12)] ${
+                        isSelected
+                          ? "border border-[#1f5b45] bg-[#f4f1e7] text-[#1f5b45]"
+                          : "border border-transparent bg-[#f4f1e7] text-[#3f4745]"
+                      }`}
+                    >
+                      <span aria-hidden>{chip.icon}</span>
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Category filter */}
@@ -833,22 +893,21 @@ const Places = () => {
                 </Popup>
               </Marker>
             ))}
-            {/* Amenity markers — colored by type */}
-            {amenitiesEnabled &&
-              amenityMarkers.map((a) => (
-                <Marker
-                  key={a.key}
-                  position={a.position}
-                  icon={getAmenityIcon(a.type)}
-                >
-                  <Popup>
-                    <div className="text-sm">
-                      <p className="font-semibold">{a.name}</p>
-                      <p className="text-gray-500">{getAmenityLabel(a.type)}</p>
-                    </div>
-                  </Popup>
-                </Marker>
-              ))}
+            {/* Amenity markers — icon glyphs filtered by selected types */}
+            {visibleAmenityMarkers.map((a) => (
+              <Marker
+                key={a.key}
+                position={a.position}
+                icon={getAmenityIcon(a.type)}
+              >
+                <Popup>
+                  <div className="text-sm">
+                    <p className="font-semibold">{a.name}</p>
+                    <p className="text-gray-500">{a.label}</p>
+                  </div>
+                </Popup>
+              </Marker>
+            ))}
           </MapContainer>
         </div>
       </div>
