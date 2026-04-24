@@ -40,6 +40,7 @@ import {
   nearbyAmenitiesOptions,
 } from "@/queries/places";
 import {
+  getPlaceCardColors,
   getPlaceMarkerColor,
   getSelectedCategoryLegendItems,
 } from "@/pages/placesMarkerColors";
@@ -134,57 +135,6 @@ const getAmenityIcon = (type: string) => {
 };
 
 // ---------------------------------------------------------------------------
-// Category styling (by theme)
-// ---------------------------------------------------------------------------
-
-const THEME_STYLES: Record<
-  string,
-  { bg: string; text: string; accent: string }
-> = {
-  "Leisure/Recreation": {
-    bg: "bg-[#e8efe8]",
-    text: "text-[#4f6a55]",
-    accent: "bg-[#66bb6a]",
-  },
-  "Place Of Assembly": {
-    bg: "bg-[#e2ebff]",
-    text: "text-[#4063a6]",
-    accent: "bg-[#5f9efe]",
-  },
-  "Community Use": {
-    bg: "bg-[#f9ecdf]",
-    text: "text-[#b4692f]",
-    accent: "bg-[#f39f5a]",
-  },
-  "Cafes and Restaurants": {
-    bg: "bg-[#fff3e0]",
-    text: "text-[#e65100]",
-    accent: "bg-[#ff9800]",
-  },
-  Entertainment: {
-    bg: "bg-[#fce4ec]",
-    text: "text-[#c62828]",
-    accent: "bg-[#ef5350]",
-  },
-  "Place of Worship": {
-    bg: "bg-[#f3e5f5]",
-    text: "text-[#7b1fa2]",
-    accent: "bg-[#ab47bc]",
-  },
-};
-
-function getThemeStyle(themeName: string | null) {
-  if (!themeName) return THEME_STYLES["Leisure/Recreation"];
-  return (
-    THEME_STYLES[themeName] ?? {
-      bg: "bg-[#f4f4f2]",
-      text: "text-[#434a48]",
-      accent: "bg-gray-400",
-    }
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
@@ -273,12 +223,12 @@ function PlaceListSkeleton() {
 // ---------------------------------------------------------------------------
 
 function PlaceCard({ place }: { place: PlaceSummary }) {
-  const style = getThemeStyle(place.theme_name);
+  const categoryColors = getPlaceCardColors(place.category_name);
 
   return (
     <article className="h-full overflow-hidden rounded-2xl border border-[#dfdfdc] bg-[#f7f7f5]">
       <div className="flex h-full items-stretch">
-        <div className={`w-1.5 ${style.accent}`} />
+        <div className="w-1.5" style={{ backgroundColor: categoryColors.accent }} />
         <div className="flex w-full gap-3 p-3.5">
           {/* Rating badge */}
           <div className="h-16 w-16 shrink-0 rounded-xl bg-[#eceae5] flex flex-col items-center justify-center">
@@ -301,7 +251,11 @@ function PlaceCard({ place }: { place: PlaceSummary }) {
                 {place.place_name}
               </h2>
               <span
-                className={`rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap ${style.bg} ${style.text}`}
+                className="whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold"
+                style={{
+                  backgroundColor: categoryColors.labelBg,
+                  color: categoryColors.labelText,
+                }}
               >
                 {place.category_name
                   ? formatCategoryLabel(place.category_name)

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   CATEGORY_MARKER_COLORS,
   DEFAULT_PLACE_MARKER_COLOR,
+  getPlaceCardColors,
   getSelectedCategoryLegendItems,
   getPlaceMarkerColor,
 } from "../placesMarkerColors";
@@ -64,5 +65,11 @@ describe("places marker colors", () => {
       { category: "library", color: CATEGORY_MARKER_COLORS.library },
       { category: "unknown_category", color: DEFAULT_PLACE_MARKER_COLOR },
     ]);
+  });
+
+  it("uses the same mapped category color for card accent and label text", () => {
+    const colors = getPlaceCardColors("park");
+    expect(colors.accent).toBe(CATEGORY_MARKER_COLORS.park);
+    expect(colors.labelText).toBe(CATEGORY_MARKER_COLORS.park);
   });
 });

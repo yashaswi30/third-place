@@ -40,3 +40,29 @@ export const getSelectedCategoryLegendItems = (selectedCategories: string[]) => 
     color: getPlaceMarkerColor(category),
   }));
 };
+
+const hexToRgba = (hexColor: string, alpha: number) => {
+  const normalized = hexColor.replace("#", "");
+  const safeHex =
+    normalized.length === 3
+      ? normalized
+          .split("")
+          .map((char) => `${char}${char}`)
+          .join("")
+      : normalized;
+
+  const red = Number.parseInt(safeHex.slice(0, 2), 16);
+  const green = Number.parseInt(safeHex.slice(2, 4), 16);
+  const blue = Number.parseInt(safeHex.slice(4, 6), 16);
+
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+};
+
+export const getPlaceCardColors = (category?: string | null) => {
+  const mappedColor = getPlaceMarkerColor(category);
+  return {
+    accent: mappedColor,
+    labelText: mappedColor,
+    labelBg: hexToRgba(mappedColor, 0.14),
+  };
+};
