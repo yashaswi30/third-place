@@ -114,23 +114,21 @@ const LandingHero = () => {
 
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_35%,rgba(16,185,129,0.10),transparent_35%),radial-gradient(circle_at_70%_60%,rgba(234,179,8,0.08),transparent_30%)]" />
 
-          <div className="relative z-10 flex min-h-[85vh] items-center px-6 md:px-12 lg:px-16">
-            <div className="w-full">
-              {/* LEFT — Search */}
-              <div className="max-w-3xl px-0 lg:px-10">
-                <h1 className="text-4xl font-bold leading-[0.95] tracking-tight md:text-7xl pt-20">
-                  Your suburb
-                  <br />
-                  already has <span className="text-[#f6b332]">Third</span>
-                  <br />
-                  <span className="text-[#f6b332]">Places</span> to
-                  <br />
-                  connect.
-                </h1>
+          <div className="relative z-6 flex min-h-[85vh] items-center px-3 md:px-12 lg:px-16">
+  <div className="mx-auto w-full max-w-7xl">
+    <div className="max-w-3xl pt-20 md:pt-24 lg:pt-28">
+      <h1 className="text-5xl font-bold tracking-tight text-white md:text-6xl lg:text-7xl">
+        <span className="block">Where home ends,</span>
+        <span className="block">work stops,</span>
+        <span className="block">and connection begins.</span>
+        <span className="mt-4 block text-[#f6b332]">
+          your third place.
+        </span>
+      </h1>
 
                 <p className="mt-6 max-w-2xl text-lg text-white/75 md:text-xl">
                   You just haven't found them yet. Discover free parks, libraries,
-                  community spaces and hidden gems near you.
+                  community spaces and hidden gems in and around Melbourne City.
                 </p>
 
                 <div className="mt-8 flex w-full max-w-xl items-center rounded-2xl bg-white p-2 shadow-xl">
@@ -138,7 +136,7 @@ const LandingHero = () => {
                     <span className="mr-3 text-gray-500">⌖</span>
                     <input
                       type="text"
-                      placeholder="Enter suburb or postcode (e.g. Fitzroy)"
+                      placeholder="Enter Locality or postcode in Melbourne city(e.g. Fitzroy)"
                       className="w-full bg-transparent text-gray-800 outline-none"
                       value={locationQuery}
                       onChange={(e) => setLocationQuery(e.target.value)}
@@ -164,7 +162,7 @@ const LandingHero = () => {
                     <button
                       key={place}
                       onClick={() => handlePopularClick(place)}
-                      className="rounded-full border border-[#f6b332]/30 px-4 py-1 text-white/80 bg-[#f6b332]/20 transition hover:bg-[#f6b332]/40 hover:text-white"
+                      className="rounded-full border border-[#f6b332]/60 px-4 py-1 text-white/80 bg-[#f6b332]/50 transition hover:bg-[#f6b332]/80 hover:text-white"
                     >
                       {place}
                     </button>
@@ -232,10 +230,10 @@ const LandingHero = () => {
           </div>
 
           <div className="absolute bottom-10 left-1/2 z-10 -translate-x-1/2 text-center animate-bounce">
-            <p className="text-[11px] tracking-[0.25em] text-white/45">
+            <p className="text-[11px] tracking-[0.25em] text-white/80">
               SCROLL TO EXPLORE
             </p>
-            <div className="mt-2 text-lg text-white/45">⌄</div>
+            <div className="mt-2 text-lg text-white/80">⌄</div>
           </div>
         </motion.div>
       </section>
