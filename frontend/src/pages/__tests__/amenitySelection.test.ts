@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildAmenityChips,
+  getAmenityTypeRingColor,
   normalizeAmenityType,
   toggleAmenitySelection,
 } from "../amenitySelection";
@@ -42,5 +43,11 @@ describe("amenity selection helpers", () => {
     expect(toggleAmenitySelection(["public_toilet"], "drinking_fountain")).toEqual(
       ["public_toilet", "drinking_fountain"],
     );
+  });
+
+  it("provides high-contrast ring colors for known and fallback amenity types", () => {
+    expect(getAmenityTypeRingColor("public_toilet")).toBe("#8b5a2b");
+    expect(getAmenityTypeRingColor("drinking_fountain")).toBe("#1f5fbf");
+    expect(getAmenityTypeRingColor("unknown_type")).toBe("#4b5563");
   });
 });

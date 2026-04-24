@@ -48,6 +48,7 @@ import {
   buildAmenityChips,
   getAmenityTypeIcon,
   getAmenityTypeLabel,
+  getAmenityTypeRingColor,
   normalizeAmenityType,
   toggleAmenitySelection,
 } from "@/pages/amenitySelection";
@@ -104,33 +105,37 @@ const getPlacePinIcon = (category?: string | null) => {
   return icon;
 };
 
-const createAmenityGlyphIcon = (glyph: string) =>
+const createAmenityGlyphIcon = (glyph: string, ringColor: string) =>
   L.divIcon({
     className: "",
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
-    popupAnchor: [0, -12],
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -14],
     html: `<div style="
-      width:24px;
-      height:24px;
+      width:28px;
+      height:28px;
       border-radius:9999px;
-      background:#f4f1e7;
-      border:1px solid #d9d4c7;
+      background:#ffffff;
+      border:2px solid ${ringColor};
+      box-shadow:0 2px 6px rgba(0,0,0,0.25);
       display:flex;
       align-items:center;
       justify-content:center;
-      font-size:14px;
+      color:#1f2937;
+      font-size:15px;
       line-height:1;
     ">${glyph}</div>`,
   });
 
 const getAmenityIcon = (type: string) => {
   const glyph = getAmenityTypeIcon(type);
-  const cachedIcon = amenityIconCache.get(glyph);
+  const ringColor = getAmenityTypeRingColor(type);
+  const cacheKey = `${glyph}|${ringColor}`;
+  const cachedIcon = amenityIconCache.get(cacheKey);
   if (cachedIcon) return cachedIcon;
 
-  const icon = createAmenityGlyphIcon(glyph);
-  amenityIconCache.set(glyph, icon);
+  const icon = createAmenityGlyphIcon(glyph, ringColor);
+  amenityIconCache.set(cacheKey, icon);
   return icon;
 };
 
@@ -228,7 +233,10 @@ function PlaceCard({ place }: { place: PlaceSummary }) {
   return (
     <article className="h-full overflow-hidden rounded-2xl border border-[#dfdfdc] bg-[#f7f7f5]">
       <div className="flex h-full items-stretch">
-        <div className="w-1.5" style={{ backgroundColor: categoryColors.accent }} />
+        <div
+          className="w-1.5"
+          style={{ backgroundColor: categoryColors.accent }}
+        />
         <div className="flex w-full gap-3 p-3.5">
           {/* Rating badge */}
           <div className="h-16 w-16 shrink-0 rounded-xl bg-[#eceae5] flex flex-col items-center justify-center">
@@ -825,8 +833,8 @@ const Places = () => {
               bounds={mapBounds}
             />
             <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
+              url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
             />
             {/* Place markers — colored by category */}
             {placeMarkers.map((m) => (

@@ -8,6 +8,14 @@ const AMENITY_ICON_BY_TYPE: Record<string, string> = {
   bench_seat: "🪑",
 };
 
+const AMENITY_RING_COLOR_BY_TYPE: Record<string, string> = {
+  public_toilet: "#8b5a2b",
+  drinking_fountain: "#1f5fbf",
+  seat: "#5b6470",
+  bench: "#5b6470",
+  bench_seat: "#5b6470",
+};
+
 const AMENITY_LABEL_BY_TYPE: Record<string, string> = {
   public_toilet: "Public Toilet",
   drinking_fountain: "Drinking Fountain",
@@ -45,6 +53,9 @@ export const getAmenityTypeLabel = (type: string, fallback?: string) => {
 
 export const getAmenityTypeIcon = (type: string) =>
   AMENITY_ICON_BY_TYPE[type] ?? "📍";
+
+export const getAmenityTypeRingColor = (type: string) =>
+  AMENITY_RING_COLOR_BY_TYPE[type] ?? "#4b5563";
 
 export const buildAmenityChips = ({
   hasPublicToilets,
