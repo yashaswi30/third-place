@@ -39,6 +39,10 @@ import {
   mapPlacesOptions,
   nearbyAmenitiesOptions,
 } from "@/queries/places";
+import {
+  getPlaceMarkerColor,
+  getSelectedCategoryLegendItems,
+} from "@/pages/placesMarkerColors";
 import type { PlaceSummary, PlacesParams } from "@/types/api";
 
 // ---------------------------------------------------------------------------
@@ -79,10 +83,20 @@ const createPinIcon = (color: string, size: number) =>
     </svg>`,
   });
 
-const placePinIcon = createPinIcon("#1f5b45", 28);
 const toiletPinIcon = createPinIcon("#f2994a", 18);
 const fountainPinIcon = createPinIcon("#2f80ed", 18);
 const seatPinIcon = createPinIcon("#8b5cf6", 16);
+const placePinIconCache = new Map<string, L.DivIcon>();
+
+const getPlacePinIcon = (category?: string | null) => {
+  const color = getPlaceMarkerColor(category);
+  const cachedIcon = placePinIconCache.get(color);
+  if (cachedIcon) return cachedIcon;
+
+  const icon = createPinIcon(color, 28);
+  placePinIconCache.set(color, icon);
+  return icon;
+};
 
 // ---------------------------------------------------------------------------
 // Category styling (by theme)
@@ -363,6 +377,10 @@ const Places = () => {
   );
   const selectedCategorySet = useMemo(
     () => new Set(selectedCategories),
+    [selectedCategories],
+  );
+  const selectedCategoryLegendItems = useMemo(
+    () => getSelectedCategoryLegendItems(selectedCategories),
     [selectedCategories],
   );
   const allCategoriesSelected = useMemo(
@@ -749,6 +767,33 @@ const Places = () => {
               </div>
             </div>
           </section>
+
+          <section className="mt-4 rounded-3xl border border-[#e8e4d8] bg-[#f4f1e7] p-4">
+            <p className="px-2 text-sm font-semibold tracking-[0.22em] text-[#183a32]">
+              MAP MARKER LEGEND
+            </p>
+            {selectedCategoryLegendItems.length === 0 ? (
+              <p className="mt-3 px-2 text-sm text-[#7f8a86] italic">
+                No categories selected.
+              </p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {selectedCategoryLegendItems.map((item) => (
+                  <span
+                    key={item.category}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#e9e5da] px-3 py-1.5 text-xs font-medium text-[#3f4745]"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                      aria-hidden
+                    />
+                    {formatCategoryLabel(item.category)}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
         </section>
 
         {/* Map */}
@@ -769,9 +814,13 @@ const Places = () => {
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            {/* Place markers — custom green pins */}
+            {/* Place markers — colored by category */}
             {placeMarkers.map((m) => (
-              <Marker key={m.id} position={m.position} icon={placePinIcon}>
+              <Marker
+                key={m.id}
+                position={m.position}
+                icon={getPlacePinIcon(m.category)}
+              >
                 <Popup>
                   <div className="text-sm">
                     <p className="font-semibold">{m.name}</p>
