@@ -18,10 +18,8 @@ const Home = () => {
           <div>
             
 
-            <h2 className="max-w-md text-5xl font-bold leading-[0.95] text-[#0f3b2f] md:text-6xl">
-              What is a
-              <br />
-              Third Place?
+            <h2 className="max-w-md whitespace-nowrap text-5xl font-bold leading-[0.95] text-[#0f3b2f] md:text-6xl">
+              What is a Third Place?
             </h2>
             <p className="mb-3 text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
               The Philosophy
@@ -109,9 +107,8 @@ const Home = () => {
       <div className="px-10 mt-20 grid grid-cols-2 gap-10">
         <div>
           <h2 className="text-5xl font-bold leading-[0.95] mb-3">
-            Creating the{" "}
-            <span className="text-green-700">Hearth</span> of the Modern
-            Neighborhood.
+            Creating the <span className="text-green-700">Hearth</span> of the
+            Modern Neighborhood.
           </h2>
 
           <div className="mt-6 space-y-6">
