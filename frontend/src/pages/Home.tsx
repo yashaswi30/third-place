@@ -16,15 +16,16 @@ const Home = () => {
       <section className="bg-[#f5f2ea] px-6 py-20 md:px-12 lg:px-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:items-start">
           <div>
-            <p className="mb-3 text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
-              The Philosophy
-            </p>
+            
 
             <h2 className="max-w-md text-5xl font-bold leading-[0.95] text-[#0f3b2f] md:text-6xl">
               What is a
               <br />
               Third Place?
             </h2>
+            <p className="mb-3 text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
+              The Philosophy
+            </p>
           </div>
 
           <div className="md:pl-8">

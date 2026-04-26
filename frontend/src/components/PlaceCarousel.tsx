@@ -54,9 +54,9 @@ export default function PlaceCarousel() {
   return (
     <section className="px-6 md:px-10 mt-10">
       <div className="flex items-center justify-between ">
-        <h2 className=" text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
-          POPULAR THIRD PLACES IN MELBOURNE CBD
-        </h2>
+        <h2 className="max-w text-5xl font-bold leading-[0.95] text-[#0f3b2f] md:text-6xl">
+              Where are people going?
+            </h2>
         <div className="flex gap-2">
           <button
             onClick={scrollLeft}
@@ -76,9 +76,10 @@ export default function PlaceCarousel() {
         
       </div>
       <div className="pb-10">
-<h2 className="max-w text-5xl font-bold leading-[0.95] text-[#0f3b2f] md:text-6xl">
-              Where are people going?
-            </h2></div>
+        <h2 className=" text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f] mt-5">
+          POPULAR THIRD PLACES IN MELBOURNE CBD
+        </h2>
+</div>
       <div
         id="places-carousel"
         className="flex gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 no-scrollbar"

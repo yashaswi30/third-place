@@ -117,18 +117,17 @@ const LandingHero = () => {
           <div className="relative z-6 flex min-h-[85vh] items-center px-3 md:px-12 lg:px-16">
   <div className="mx-auto w-full max-w-7xl">
     <div className="max-w-3xl pt-20 md:pt-24 lg:pt-28">
-      <h1 className="text-5xl font-bold tracking-tight text-white md:text-6xl lg:text-7xl">
-        <span className="block">Where home ends,</span>
-        <span className="block">work stops,</span>
-        <span className="block">and connection begins.</span>
-        <span className="mt-4 block text-[#f6b332]">
-          your third place.
-        </span>
-      </h1>
+      <h1 className="text-5xl font-bold leading-[0.95] tracking-tight md:text-7xl pt-10">
+Your             
+                 <span className="text-[#f6b332]"> Third</span>
+                
+                <span className="text-[#f6b332]"> Places</span>
+                <br />
+                are closer <br/> than you think.
+              </h1>
 
                 <p className="mt-6 max-w-2xl text-lg text-white/75 md:text-xl">
-                  You just haven't found them yet. Discover free parks, libraries,
-                  community spaces and hidden gems in and around Melbourne City.
+                  Beyond home. Beyond work. Your city has more to offer. Discover the parks, cafés, libraries and community spaces where Melbourne comes alive.
                 </p>
 
                 <div className="mt-8 flex w-full max-w-xl items-center rounded-2xl bg-white p-2 shadow-xl">
@@ -136,7 +135,7 @@ const LandingHero = () => {
                     <span className="mr-3 text-gray-500">⌖</span>
                     <input
                       type="text"
-                      placeholder="Enter Locality or postcode in Melbourne city(e.g. Fitzroy)"
+                      placeholder="Enter Locality or postcode in Melbourne city (e.g. Fitzroy)"
                       className="w-full bg-transparent text-gray-800 outline-none"
                       value={locationQuery}
                       onChange={(e) => setLocationQuery(e.target.value)}
