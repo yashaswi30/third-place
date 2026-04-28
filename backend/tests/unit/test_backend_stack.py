@@ -5,12 +5,15 @@ contains the expected Lambda function and API Gateway resources.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import aws_cdk as cdk
 import aws_cdk.assertions as assertions
 
 from backend.backend_stack import BackendStack
 
 
+@lru_cache(maxsize=None)
 def _synth_template(stage: str = "test") -> assertions.Template:
     """Synthesize the BackendStack and return the assertion template."""
     app = cdk.App(context={"stage": stage})
@@ -21,7 +24,7 @@ def _synth_template(stage: str = "test") -> assertions.Template:
 class TestBackendStack:
     def test_lambda_function_created(self):
         template = _synth_template()
-        template.resource_count_is("AWS::Lambda::Function", 1)
+        template.resource_count_is("AWS::Lambda::Function", 2)
 
     def test_lambda_runtime_is_python311(self):
         template = _synth_template()
@@ -29,7 +32,14 @@ class TestBackendStack:
             "AWS::Lambda::Function",
             {
                 "Runtime": "python3.11",
-                "Handler": "main.handler",
+                "Handler": "main_core.handler",
+            },
+        )
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "Runtime": "python3.11",
+                "Handler": "main_spatial.handler",
             },
         )
 
@@ -59,7 +69,7 @@ class TestBackendStack:
                 "Environment": {
                     "Variables": assertions.Match.object_like(
                         {
-                            "POWERTOOLS_SERVICE_NAME": "third-places-dev",
+                            "POWERTOOLS_SERVICE_NAME": "third-places-core-dev",
                             "DATABASE_SCHEMA": "third_places",
                             "ENV": "dev",
                         }
@@ -125,6 +135,27 @@ class TestBackendStack:
         template.has_resource_properties(
             "AWS::Lambda::Function",
             {
-                "FunctionName": "third-places-api-staging",
+                "FunctionName": "third-places-core-staging",
             },
+        )
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "FunctionName": "third-places-spatial-staging",
+            },
+        )
+
+    def test_epic3_mood_routes_created(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/mood-tags"},
+        )
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/places/{place_id}/mood-tags"},
+        )
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "POST /api/places/{place_id}/mood-tags"},
         )
