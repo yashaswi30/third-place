@@ -393,7 +393,7 @@ function SelectedPlaceCard({
       </div>
 
       {/* Right details */}
-      <div className="relative flex min-w-0 flex-1 flex-col p-4">
+      <div className="relative flex min-w-0 flex-col p-4">
         <button
           type="button"
           onClick={onClose}
@@ -415,11 +415,11 @@ function SelectedPlaceCard({
         </div>
 
         {place.place_description ? (
-          <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[#4a504f]">
+          <p className="mt-1 line-clamp-3 text-sm text-[#4a504f]">
             {place.place_description}
           </p>
         ) : (
-          <p className="mt-3 text-sm italic text-[#7f8a86]">
+          <p className=" text-sm italic text-[#7f8a86]">
             No description available for this place yet.
           </p>
         )}
@@ -830,13 +830,14 @@ const Places = () => {
 </div>
         </section>
 
-        <section className="relative z-0 h-[70vh] min-h-[520px] flex-1 overflow-hidden rounded-2xl shadow-md md:h-auto md:min-h-0">
+        <section className="relative z-0 h-[70vh] min-h-[520px] flex-1 overflow-hidden rounded-2xl shadow-md md:h-auto md:min-h-0 flex justify-end">
           <MapFilterOverlay
             selectedCategories={selectedCategories}
             setSelectedCategories={setSelectedCategories}
             amenityChips={amenityChips}
             selectedAmenityTypes={selectedAmenityTypes}
             setSelectedAmenityTypes={setSelectedAmenityTypes}
+            
           />
 
           <MapContainer

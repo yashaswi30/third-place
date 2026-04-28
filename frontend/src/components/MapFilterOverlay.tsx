@@ -122,7 +122,7 @@ export function MapFilterOverlay({
 
   return (
     <div className="pointer-events-none absolute left-4 right-4 top-4 z-[1000]">
-      <div className="pointer-events-auto flex max-w-full flex-wrap gap-2">
+      <div className="pointer-events-auto flex max-w-full flex-wrap justify-end gap-2">
         {CATEGORY_GROUP_ORDER.map((groupKey) => {
           const group = CATEGORY_GROUPS[groupKey];
 const groupCategories = group.categories as readonly string[];
@@ -136,7 +136,7 @@ const selectedCount = groupCategories.filter((category) =>
             openDropdown.group === groupKey;
 
           return (
-            <div key={groupKey} className="relative">
+            <div key={groupKey} className="flex justify-end">
               <button
                 type="button"
                 onClick={() =>

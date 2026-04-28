@@ -34,7 +34,7 @@ const Navbar = () => {
                   scrolled ? "text-green-900" : "text-white"
                 }`}
               >
-                Third Places
+                My Third Place
               </h1>
             </div>
           </NavLink>
@@ -45,7 +45,7 @@ const Navbar = () => {
               scrolled ? "text-gray-700" : "text-white"
             }`}
           >
-            <NavLink
+            {/* <NavLink
               to="/"
               className={({ isActive }) =>
                 `pb-1 ${
@@ -58,7 +58,7 @@ const Navbar = () => {
               }
             >
               Home
-            </NavLink>
+            </NavLink> */}
 
             <NavLink
               to="/places"
@@ -116,9 +116,6 @@ const Navbar = () => {
 
         {/* Links */}
         <div className="flex flex-col gap-6 px-6 text-lg text-[#0f3b2f]">
-          <NavLink to="/" onClick={() => setMenuOpen(false)}>
-            Home
-          </NavLink>
           <NavLink to="/places" onClick={() => setMenuOpen(false)}>
             Places
           </NavLink>
