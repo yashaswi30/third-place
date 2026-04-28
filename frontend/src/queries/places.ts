@@ -97,3 +97,31 @@ export const suburbStatsOptions = (query: string) =>
     enabled: query.length > 0,
     staleTime: 300_000, // Stats stable for 5 minutes
   });
+
+
+
+
+import type { PlaceDetail } from "@/types/api";
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+
+export const placeDetailOption = (placeId: string | null) => ({
+  queryKey: ["place-detail", placeId],
+  enabled: Boolean(placeId),
+  queryFn: async (): Promise<PlaceDetail> => {
+    if (!placeId) {
+      throw new Error("Missing place id");
+    }
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/places/${encodeURIComponent(placeId)}`,
+    );
+
+    if (!response.ok) {
+      throw new Error(`Failed to load place detail: ${response.status}`);
+    }
+
+    return response.json();
+  },
+});

@@ -20,3 +20,170 @@
 .animate-slow-spin {
   animation: slow-spin 15s linear infinite;
 }
+.amenity-marker-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.amenity-map-pin {
+  position: relative;
+  width: 34px;
+  height: 40px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+
+.amenity-map-pin-body {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--ring-color);
+  border-radius: 999px;
+  background: #dff3e8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.amenity-map-pin-tail {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  z-index: 1;
+  width: 13px;
+  height: 13px;
+  transform: translateX(-50%) rotate(45deg);
+  border-right: 3px solid var(--ring-color);
+  border-bottom: 3px solid var(--ring-color);
+  border-radius: 0 0 3px 0;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.amenity-map-pin-glyph {
+  position: relative;
+  z-index: 3;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.place-marker-wrapper {
+  background: transparent !important;
+  border: none !important;
+}
+
+.leaflet-marker-icon.place-marker-wrapper {
+  overflow: visible !important;
+}
+
+.leaflet-marker-icon.place-marker-wrapper:hover {
+  z-index: 9999 !important;
+}
+
+.place-marker {
+  position: relative;
+  width: 36px;
+  height: 42px;
+  /* filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.28)); */
+}
+
+.place-marker-body {
+  position: absolute;
+  left: 50%;
+  bottom: 9px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  transform: translateX(-50%);
+  /* border: 3px solid var(--marker-border); */
+  border-radius: 999px;
+  background: var(--marker-fill);
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 3px 7px rgba(0, 0, 0, 0.26);
+  transition:
+    width 160ms ease,
+    height 160ms ease,
+    bottom 160ms ease,
+    /* box-shadow 160ms ease; */
+}
+
+.place-marker-inner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--marker-border);
+  transition:
+    width 160ms ease,
+    height 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.place-marker-tail {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  transform: translateX(-50%) rotate(45deg) scale(0.25);
+  border-right: 3px solid var(--marker-border);
+  border-bottom: 3px solid var(--marker-border);
+  background: var(--marker-fill);
+  opacity: 0;
+  box-shadow:
+    2px 2px 0 0 #ffffff,
+    2px 3px 6px rgba(0, 0, 0, 0.2);
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    bottom 160ms ease;
+}
+
+.place-marker:hover .place-marker-body {
+  bottom: 14px;
+  width: 29px;
+  height: 29px;
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 5px 12px rgba(0, 0, 0, 0.3);
+}
+
+.place-marker:hover .place-marker-inner {
+  width: 8px;
+  height: 8px;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--marker-border);
+}
+
+.place-marker:hover .place-marker-tail {
+  bottom: 9px;
+  opacity: 1;
+  transform: translateX(-50%) rotate(45deg) scale(1);
+}
+
+
+
+.place-detail-popup .leaflet-popup-content-wrapper {
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.place-detail-popup .leaflet-popup-content {
+  margin: 0 !important;
+  width: 520px !important;
+}
+
+.place-detail-popup .leaflet-popup-tip-container {
+  display: none !important;
+}

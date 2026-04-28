@@ -261,3 +261,4 @@ export interface SuburbStatsResponse {
   postcode: string;
   amenities: SuburbAmenities;
 }
+
