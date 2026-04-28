@@ -8,6 +8,7 @@
 import { apiClient } from "./api-client";
 import type {
   AmenityParams,
+  EventItem,
   LocalityResponse,
   NearbyAmenitiesResponse,
   PaginatedResponse,
@@ -68,6 +69,10 @@ export const api = {
     apiClient
       .get("api/suburb-stats", { searchParams: { query } })
       .json<SuburbStatsResponse>(),
+
+  /** Public events from CSV-backed mock API. */
+  events: () =>
+    apiClient.get("api/events").json<EventItem[]>(),
 
   /** Register interest for an unsupported suburb. */
   waitlist: (body: WaitlistRequest) =>

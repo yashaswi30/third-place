@@ -155,6 +155,46 @@ export interface NearbyAmenitiesResponse {
 }
 
 // ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+
+/** A single scheduled session attached to an event. */
+export interface EventSession {
+  session_start: string;
+  session_end: string | null;
+}
+
+/** Venue payload nested inside an event item. */
+export interface EventVenue {
+  venue_id: number;
+  venue_name: string | null;
+  venue_address: string | null;
+  venue_lat: number | null;
+  venue_lng: number | null;
+  locality_id: number | null;
+}
+
+/** Joined event payload returned by GET /api/events. */
+export interface EventItem {
+  event_id: number;
+  place_id: string | null;
+  category_name: string | null;
+  name: string;
+  url: string | null;
+  description: string | null;
+  datetime_summary: string | null;
+  is_free: boolean | null;
+  price_min: number | null;
+  price_max: number | null;
+  is_cancelled: boolean | null;
+  is_sold_out: boolean | null;
+  restrictions: string | null;
+  image_url: string | null;
+  venue: EventVenue | null;
+  sessions: EventSession[];
+}
+
+// ---------------------------------------------------------------------------
 // Waitlist
 // ---------------------------------------------------------------------------
 
