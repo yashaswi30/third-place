@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import EventCard from "@/components/EventCard";
+import EventDetailsModal from "@/components/EventDetailsModal";
 import { eventsOptions } from "@/queries/events";
+import type { EventItem } from "@/types/api";
 
 const formatFeaturedDateTime = (value: string | null | undefined) => {
   if (!value) return "Date TBC";
@@ -23,6 +25,7 @@ const Events = () => {
   } = useQuery(eventsOptions());
   const featuredEvents = useMemo(() => events.slice(0, 3), [events]);
   const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const normalizedFeaturedIndex =
     featuredEvents.length === 0 ? 0 : featuredIndex % featuredEvents.length;
   const activeFeaturedEvent = featuredEvents[normalizedFeaturedIndex] ?? null;
@@ -66,6 +69,9 @@ const Events = () => {
           <p className="text-xs text-white/90">{featuredTime}</p>
           <button
             type="button"
+            onClick={() => {
+              if (activeFeaturedEvent) setSelectedEvent(activeFeaturedEvent);
+            }}
             className="mt-5 rounded-full bg-white px-6 py-2 text-xs font-semibold text-[#1f312d]"
           >
             See Details
@@ -117,7 +123,11 @@ const Events = () => {
       ) : (
         <section className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {events.map((event) => (
-            <EventCard key={event.event_id} event={event} />
+            <EventCard
+              key={event.event_id}
+              event={event}
+              onSeeDetails={(clickedEvent) => setSelectedEvent(clickedEvent)}
+            />
           ))}
         </section>
       )}
@@ -129,6 +139,13 @@ const Events = () => {
         <span className="text-lg leading-none">+</span>
         Create Event
       </button>
+
+      <EventDetailsModal
+        key={selectedEvent?.event_id ?? "event-details-modal"}
+        event={selectedEvent}
+        isOpen={selectedEvent !== null}
+        onClose={() => setSelectedEvent(null)}
+      />
     </div>
   );
 };

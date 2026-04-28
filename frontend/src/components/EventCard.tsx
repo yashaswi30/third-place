@@ -15,9 +15,10 @@ const formatSessionDate = (value: string | null | undefined) => {
 
 type EventCardProps = {
   event: EventItem;
+  onSeeDetails: (event: EventItem) => void;
 };
 
-const EventCard = ({ event }: EventCardProps) => {
+const EventCard = ({ event, onSeeDetails }: EventCardProps) => {
   const firstSession = event.sessions[0];
   const categoryLabel = event.category_name
     ? event.category_name.split(",")[0].trim().toUpperCase()
@@ -59,6 +60,7 @@ const EventCard = ({ event }: EventCardProps) => {
         <div className="mt-auto pt-4">
           <button
             type="button"
+            onClick={() => onSeeDetails(event)}
             className="mx-auto block rounded-full bg-[#136a45] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#0f5a3b]"
           >
             See Details
