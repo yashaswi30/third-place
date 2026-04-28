@@ -2,10 +2,11 @@
 Configuration loader.
 
 Resolution order for DATABASE_URL:
-  1. AWS Secrets Manager (production) — reads from DATABASE_SECRET_ARN env var.
-  2. Environment variable (local dev) — reads DATABASE_URL from .env via dotenv.
+  1. AWS Secrets Manager (production) — reads from DATABASE_SECRET_ID env var.
+  2. AWS Secrets Manager legacy fallback — reads from DATABASE_SECRET_ARN env var.
+  3. Environment variable (local dev) — reads DATABASE_URL from .env via dotenv.
 
-On Lambda:  CDK injects DATABASE_SECRET_ARN; boto3 fetches the secret at cold start.
+On Lambda:  CDK injects DATABASE_SECRET_ID; boto3 fetches the secret at cold start.
 Locally:    python-dotenv loads DATABASE_URL from the .env file; Secrets Manager is skipped.
 
 The secret value is cached at module level so it is only fetched once per
@@ -28,14 +29,17 @@ def _resolve_database_url() -> str:
     Uses ``lru_cache`` to ensure the secret is fetched at most once
     per Lambda execution environment.
     """
-    secret_arn = os.environ.get("DATABASE_SECRET_ARN")
+    secret_id = os.environ.get("DATABASE_SECRET_ID") or os.environ.get("DATABASE_SECRET_ARN")
 
-    if secret_arn:
+    if secret_id:
         # Production path — read from Secrets Manager.
         import boto3  # Lazy import: boto3 is pre-installed on Lambda.
 
-        client = boto3.client("secretsmanager", region_name=os.environ.get("AWS_REGION", "ap-southeast-4"))
-        response = client.get_secret_value(SecretId=secret_arn)
+        client = boto3.client(
+            "secretsmanager",
+            region_name=os.environ.get("AWS_REGION", "ap-southeast-4"),
+        )
+        response = client.get_secret_value(SecretId=secret_id)
         secret = response["SecretString"]
 
         # Support both plain string and JSON-encoded secrets.
@@ -53,7 +57,7 @@ def _resolve_database_url() -> str:
     if not db_url:
         raise RuntimeError(
             "DATABASE_URL is not set. Provide it via .env file or "
-            "set DATABASE_SECRET_ARN for Secrets Manager resolution."
+            "set DATABASE_SECRET_ID for Secrets Manager resolution."
         )
     return db_url
 

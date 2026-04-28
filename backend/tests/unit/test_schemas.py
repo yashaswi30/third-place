@@ -21,6 +21,7 @@ from schemas.place import (
     PlaceSummary,
     PopularPlace,
 )
+from schemas.mood import MoodTagOption, MoodTagSubmitRequest, MoodTagSummary
 from schemas.locality import LocalityResponse
 from schemas.category import CategoryItem, ThemeGroup
 from schemas.amenity import FurnitureResult, NearbyAmenitiesResponse, ToiletResult
@@ -46,10 +47,16 @@ class TestPlaceSummary:
             "status": "OPERATIONAL",
             "locality_name": "Melbourne",
             "place_first_photo_ref": "photo_ref_123",
+            "place_description": "A quiet public library.",
+            "today_hours": "9AM-5PM",
+            "mood_tags": [{"tag_name": "quiet", "mood_emoji": None, "count": 2}],
         }
         summary = PlaceSummary(**data)
         assert summary.place_id == "ChIJ_001"
         assert summary.place_rating == "4.5"
+        assert summary.place_description == "A quiet public library."
+        assert summary.today_hours == "9AM-5PM"
+        assert summary.mood_tags[0].tag_name == "quiet"
 
     def test_optional_fields_default_to_none(self):
         summary = PlaceSummary(place_id="ChIJ_002")
@@ -99,6 +106,47 @@ class TestPlaceDetail:
         assert d["place_id"] == "ChIJ_006"
         assert d["place_name"] is None
         assert d["hours"] is None
+        assert d["mood_tags"] == []
+
+
+# =========================================================================
+# Mood schemas
+# =========================================================================
+
+class TestMoodSchemas:
+    def test_mood_tag_option_serialises(self):
+        option = MoodTagOption(mood_id=1, mood_name="quiet", mood_emoji=None)
+        assert option.model_dump() == {
+            "mood_id": 1,
+            "mood_name": "quiet",
+            "mood_emoji": None,
+        }
+
+    def test_submit_request_normalises_tag_name(self):
+        req = MoodTagSubmitRequest(
+            tag_name=" Quiet ",
+            confirmed_present=True,
+            user_lat=-37.81,
+            user_lng=144.96,
+        )
+        assert req.tag_name == "quiet"
+
+    def test_submit_request_requires_presence_confirmation(self):
+        with pytest.raises(Exception):
+            MoodTagSubmitRequest(
+                tag_name="quiet",
+                confirmed_present=False,
+                user_lat=-37.81,
+                user_lng=144.96,
+            )
+
+    def test_mood_summary_uses_positive_count(self):
+        summary = MoodTagSummary(tag_name="social", count=3)
+        assert summary.count == 3
+
+    def test_mood_summary_rejects_negative_count(self):
+        with pytest.raises(Exception):
+            MoodTagSummary(tag_name="social", count=-1)
 
 
 # =========================================================================

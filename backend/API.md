@@ -1,4 +1,4 @@
-# Third Places — API Reference (Iteration 1)
+# Third Places — API Reference
 
 Frontend handoff document for the Third Places backend API.
 
@@ -31,8 +31,16 @@ Frontend handoff document for the Third Places backend API.
 
 | Method | Path | Query Parameters | Description |
 | ------ | ---- | ---------------- | ----------- |
-| GET | `/api/places` | `locality` (string) — filter by locality name<br>`category` (string) — filter by category slug<br>`theme` (string) — filter by theme name<br>`status` (string) — filter by business status<br>`search` (string) — search by place name<br>`page` (int, default `1`) — page number<br>`size` (int, default `20`, max `100`) — items per page | List all places with optional filtering and pagination. |
-| GET | `/api/places/{place_id}` | — | Get a single place with full details including opening hours and nearby amenities. |
+| GET | `/api/places` | `locality` (string) — filter by locality name<br>`category` (string) — filter by category slug<br>`theme` (string) — filter by theme name<br>`status` (string) — filter by business status<br>`search` (string) — search by place name<br>`mood` (string) — comma-separated mood tags active today in Melbourne time<br>`page` (int, default `1`) — page number<br>`size` (int, default `20`, max `100`) — items per page | List all places with optional filtering, pagination, summary opening hours, and active mood tags. |
+| GET | `/api/places/{place_id}` | — | Get a single place with full details including opening hours, nearby amenities, and active mood tags. |
+| GET | `/api/places/{place_id}/mood-tags` | — | Get today's active mood tag counts for one place. |
+| POST | `/api/places/{place_id}/mood-tags` | JSON body | Submit a mood tag for a place after presence confirmation and geolocation validation. |
+
+### Mood Tags
+
+| Method | Path | Query Parameters | Description |
+| ------ | ---- | ---------------- | ----------- |
+| GET | `/api/mood-tags` | — | Returns predefined mood tag options for Epic 3. |
 
 ### Localities
 
@@ -113,7 +121,21 @@ Frontend handoff document for the Third Places backend API.
       "place_rating": "4.4",
       "status": "OPERATIONAL",
       "locality_name": "Melbourne",
-      "place_first_photo_ref": "..."
+      "place_first_photo_ref": "...",
+      "place_description": "Large public garden near the CBD.",
+      "hours": {
+        "mon": "Open 24 hours",
+        "tue": "Open 24 hours",
+        "wed": "Open 24 hours",
+        "thu": "Open 24 hours",
+        "fri": "Open 24 hours",
+        "sat": "Open 24 hours",
+        "sun": "Open 24 hours"
+      },
+      "today_hours": "Open 24 hours",
+      "mood_tags": [
+        { "tag_name": "quiet", "mood_emoji": null, "count": 4 }
+      ]
     }
   ],
   "total": 39,
@@ -182,9 +204,62 @@ Frontend handoff document for the Third Places backend API.
         "distance_m": 78
       }
     ]
-  }
+  },
+  "mood_tags": [
+    { "tag_name": "quiet", "mood_emoji": null, "count": 4 },
+    { "tag_name": "studious", "mood_emoji": null, "count": 2 }
+  ]
 }
 ```
+
+### Mood Tag Options
+
+`GET /api/mood-tags`
+
+```json
+[
+  { "mood_id": 1, "mood_name": "quiet", "mood_emoji": null },
+  { "mood_id": 2, "mood_name": "lively", "mood_emoji": null },
+  { "mood_id": 3, "mood_name": "cozy", "mood_emoji": null }
+]
+```
+
+### Place Mood Tags
+
+`GET /api/places/ChIJgf0RD7FC1moRiEMpaluRHaQ/mood-tags`
+
+```json
+[
+  { "tag_name": "quiet", "mood_emoji": null, "count": 5 },
+  { "tag_name": "cozy", "mood_emoji": null, "count": 3 }
+]
+```
+
+### Submit Place Mood Tag
+
+`POST /api/places/ChIJgf0RD7FC1moRiEMpaluRHaQ/mood-tags`
+
+```json
+{
+  "tag_name": "quiet",
+  "confirmed_present": true,
+  "user_lat": -37.8098,
+  "user_lng": 144.9652
+}
+```
+
+```json
+{
+  "success": true,
+  "message": "Mood tag submitted successfully.",
+  "place_id": "ChIJgf0RD7FC1moRiEMpaluRHaQ",
+  "tag_name": "quiet",
+  "count": 6,
+  "distance_m": 42.4
+}
+```
+
+Mood submissions are accepted only when the submitted coordinates are within 200 metres of the selected place. Active mood tags are filtered by the current `Australia/Melbourne` calendar date.
 
 ### Localities
 

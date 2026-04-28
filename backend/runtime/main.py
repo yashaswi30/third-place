@@ -18,7 +18,7 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, CORSConfig
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-from api import amenities, categories, localities, places, suburb_stats, waitlist
+from api import amenities, categories, localities, mood_tags, places, suburb_stats, waitlist
 
 # ---------------------------------------------------------------------------
 # Resolver setup
@@ -41,6 +41,7 @@ tracer = Tracer()
 places.register(app)
 localities.register(app)
 categories.register(app)
+mood_tags.register(app)
 amenities.register(app)
 suburb_stats.register(app)
 waitlist.register(app)
