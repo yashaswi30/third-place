@@ -75,12 +75,20 @@ const Navbar = () => {
               Places
             </NavLink>
 
-            <div
-              title="Coming soon"
-              className="cursor-not-allowed select-none text-white/50"
+            <NavLink
+              to="/events"
+              className={({ isActive }) =>
+                `pb-1 ${
+                  isActive
+                    ? scrolled
+                      ? "border-b-2 border-gray-700"
+                      : "border-b-2 border-white"
+                    : "border-b-2 border-transparent"
+                }`
+              }
             >
               Events
-            </div>
+            </NavLink>
             <div
               title="Coming soon"
               className="cursor-not-allowed select-none text-white/50"
@@ -119,9 +127,9 @@ const Navbar = () => {
           <NavLink to="/places" onClick={() => setMenuOpen(false)}>
             Places
           </NavLink>
-          <div className="cursor-not-allowed select-none text-[#0f3b2f]/40">
+          <NavLink to="/events" onClick={() => setMenuOpen(false)}>
             Events
-          </div>
+          </NavLink>
           <div className="cursor-not-allowed select-none text-[#0f3b2f]/40">
             AI Planner
           </div>

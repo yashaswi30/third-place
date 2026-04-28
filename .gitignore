@@ -46,3 +46,6 @@ samconfig.toml
 .idea/
 *.swp
 *.swo
+
+# ---- Local worktrees ------------------------------------------------------
+.worktrees/

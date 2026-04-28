@@ -153,6 +153,7 @@ The deploy output will print the API Gateway endpoint URL. Use `--context stage=
 
 | Variable                   | Description                        | Local         | Production      |
 | -------------------------- | ---------------------------------- | ------------- | --------------- |
+| `DATABASE_SECRET_ID`       | AWS Secrets Manager secret name/id | —             | CDK context     |
 | `DATABASE_URL`             | PostgreSQL connection string       | `.env` file   | Secrets Manager |
 | `DATABASE_SCHEMA`          | Database schema name               | `third_places`| `third_places`  |
 | `LLM_API_KEY`              | API key for the LLM service        | `.env` file   | Secrets Manager |
@@ -160,7 +161,7 @@ The deploy output will print the API Gateway endpoint URL. Use `--context stage=
 | `POWERTOOLS_SERVICE_NAME`  | Service name for structured logs   | `.env` file   | Auto-configured |
 | `POWERTOOLS_LOG_LEVEL`     | Log level (DEBUG, INFO, etc.)      | `.env` file   | Auto-configured |
 
-> **Production:** Environment variables are injected via AWS Secrets Manager. The CDK stack creates the secret and passes it to the Lambda function. The `.env` file is only used for local development.
+> **Production:** Database credentials are read from the existing AWS Secrets Manager secret named `third-places/database-url-prod` by default. CDK injects that stable secret name as `DATABASE_SECRET_ID` and grants the Lambda functions read access. Override the name with `--context databaseSecretName=<secret-name>` if a separate environment-specific secret is created later. The `.env` file is only used for local development.
 
 ---
 
@@ -171,8 +172,11 @@ The deploy output will print the API Gateway endpoint URL. Use `--context stage=
 | GET    | `/`                        | Root — API status message                              |
 | GET    | `/health`                  | Health check                                           |
 | GET    | `/api/popular-places`      | Popular places for homepage carousel                   |
-| GET    | `/api/places`              | List places with filtering and pagination              |
-| GET    | `/api/places/{place_id}`   | Place details with hours and nearby amenities          |
+| GET    | `/api/places`              | List places with filtering, pagination, summary hours, and active mood tags |
+| GET    | `/api/places/{place_id}`   | Place details with hours, nearby amenities, and active mood tags |
+| GET    | `/api/mood-tags`           | Predefined mood tag options                            |
+| GET    | `/api/places/{place_id}/mood-tags` | Today's active mood tag counts for a place      |
+| POST   | `/api/places/{place_id}/mood-tags` | Submit a mood tag after geolocation validation |
 | GET    | `/api/localities`          | All covered localities with place counts               |
 | GET    | `/api/categories`          | All categories grouped by theme                        |
 | GET    | `/api/nearby-amenities`    | Nearby street furniture and toilets (PostGIS)          |
