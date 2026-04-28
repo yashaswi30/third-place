@@ -24,6 +24,14 @@ ALTER TABLE third_places.place_mood
     ADD COLUMN IF NOT EXISTS mood_date DATE,
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW();
 
+UPDATE third_places.place_mood
+SET mood_date = (NOW() AT TIME ZONE 'Australia/Melbourne')::DATE
+WHERE mood_date IS NULL;
+
+ALTER TABLE third_places.place_mood
+    ALTER COLUMN mood_date SET DEFAULT ((NOW() AT TIME ZONE 'Australia/Melbourne')::DATE),
+    ALTER COLUMN mood_date SET NOT NULL;
+
 DO $$
 BEGIN
     IF NOT EXISTS (

@@ -129,7 +129,7 @@ The following tables contain PostGIS `geometry` columns for spatial queries:
 Mood tags use the existing `third_places.mood_tag` and `third_places.place_mood` tables, plus the additive `third_places.place_mood_vote` history table.
 
 - `mood_tag` stores predefined options such as `quiet`, `lively`, `cozy`, `studious`, `social`, and `relaxing`.
-- `place_mood` stores the current Melbourne-day aggregate count for each `(place_id, mood_id)` pair.
+- `place_mood` stores the current Melbourne-day aggregate count for each `(place_id, mood_id)` pair. The `mood_date` column is required and defaults to the current `Australia/Melbourne` calendar date.
 - `place_mood_vote` stores every accepted submission with user coordinates, calculated distance, Melbourne calendar date, and timestamp.
 
 Apply the additive schema update with:

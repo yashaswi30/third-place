@@ -14,9 +14,15 @@ from backend.backend_stack import BackendStack
 
 
 @lru_cache(maxsize=None)
-def _synth_template(stage: str = "test") -> assertions.Template:
+def _synth_template(
+    stage: str = "test",
+    database_secret_name: str | None = None,
+) -> assertions.Template:
     """Synthesize the BackendStack and return the assertion template."""
-    app = cdk.App(context={"stage": stage})
+    context = {"stage": stage}
+    if database_secret_name:
+        context["databaseSecretName"] = database_secret_name
+    app = cdk.App(context=context)
     stack = BackendStack(app, f"TestStack-{stage}")
     return assertions.Template.from_stack(stack)
 
@@ -77,6 +83,36 @@ class TestBackendStack:
                 },
             },
         )
+
+    def test_lambda_uses_existing_shared_database_secret_by_default(self):
+        template = _synth_template(stage="dev")
+        resources = template.to_json()["Resources"]
+        lambda_envs = [
+            resource["Properties"]["Environment"]["Variables"]
+            for resource in resources.values()
+            if resource["Type"] == "AWS::Lambda::Function"
+        ]
+
+        assert len(lambda_envs) == 2
+        for variables in lambda_envs:
+            assert variables["DATABASE_SECRET_ID"] == "third-places/database-url-prod"
+            assert "DATABASE_SECRET_ARN" not in variables
+            assert "DATABASE_URL" not in variables
+
+    def test_database_secret_name_context_overrides_default_secret_id(self):
+        template = _synth_template(
+            stage="dev",
+            database_secret_name="third-places/custom-database-url",
+        )
+        resources = template.to_json()["Resources"]
+        lambda_envs = [
+            resource["Properties"]["Environment"]["Variables"]
+            for resource in resources.values()
+            if resource["Type"] == "AWS::Lambda::Function"
+        ]
+
+        for variables in lambda_envs:
+            assert variables["DATABASE_SECRET_ID"] == "third-places/custom-database-url"
 
     def test_prod_log_level_is_info(self):
         template = _synth_template(stage="prod")

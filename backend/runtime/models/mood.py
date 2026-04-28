@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 
 from config import DATABASE_SCHEMA
 from database import Base
@@ -36,7 +36,11 @@ class PlaceMood(Base):
     place_id = Column(String, ForeignKey(f"{DATABASE_SCHEMA}.place.place_id"), nullable=False)
     mood_id = Column(Integer, ForeignKey(f"{DATABASE_SCHEMA}.mood_tag.mood_id"), nullable=False)
     vote_count = Column(Integer, nullable=False, default=0)
-    mood_date = Column(Date)
+    mood_date = Column(
+        Date,
+        nullable=False,
+        server_default=text("((NOW() AT TIME ZONE 'Australia/Melbourne')::DATE)"),
+    )
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     mood = relationship("MoodTag", lazy="joined")

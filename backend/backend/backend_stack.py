@@ -146,9 +146,10 @@ class BackendStack(Stack):
         # ------------------------------------------------------------------
         # Secrets Manager — database connection string
         # ------------------------------------------------------------------
+        default_database_secret_name = "third-places/database-url-prod"
         database_secret_name = (
             self.node.try_get_context("databaseSecretName")
-            or f"third-places/database-url-{stage}"
+            or default_database_secret_name
         )
         db_secret = secretsmanager.Secret.from_secret_name_v2(
             self,
@@ -158,7 +159,7 @@ class BackendStack(Stack):
 
         # Shared environment variables (no plaintext credentials).
         shared_env = {
-            "DATABASE_SECRET_ARN": db_secret.secret_arn,
+            "DATABASE_SECRET_ID": database_secret_name,
             "DATABASE_SCHEMA": "third_places",
             "ENV": stage,
         }
