@@ -6,7 +6,7 @@ import {
   getPlaceCardColors,
   getSelectedCategoryLegendItems,
   getPlaceMarkerColor,
-} from "../placesMarkerColors";
+} from "../../components/placesMarkerColors";
 
 describe("places marker colors", () => {
   const sidebarCategoryNames = [
