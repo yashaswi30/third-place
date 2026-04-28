@@ -15,32 +15,29 @@ const formatFeaturedDateTime = (value: string | null | undefined) => {
 };
 
 const Events = () => {
-  const { data: events = [], isPending, isError, error } = useQuery(eventsOptions());
+  const {
+    data: events = [],
+    isPending,
+    isError,
+    error,
+  } = useQuery(eventsOptions());
   const featuredEvents = useMemo(() => events.slice(0, 3), [events]);
   const [featuredIndex, setFeaturedIndex] = useState(0);
-  const activeFeaturedEvent = featuredEvents[featuredIndex] ?? null;
+  const normalizedFeaturedIndex =
+    featuredEvents.length === 0 ? 0 : featuredIndex % featuredEvents.length;
+  const activeFeaturedEvent = featuredEvents[normalizedFeaturedIndex] ?? null;
   const featuredSession = activeFeaturedEvent?.sessions?.[0];
   const featuredTime = activeFeaturedEvent
-    ? activeFeaturedEvent.datetime_summary ??
-      formatFeaturedDateTime(featuredSession?.session_start)
+    ? (activeFeaturedEvent.datetime_summary ??
+      formatFeaturedDateTime(featuredSession?.session_start))
     : "Coming Soon";
-
-  useEffect(() => {
-    if (featuredEvents.length === 0) {
-      setFeaturedIndex(0);
-      return;
-    }
-    if (featuredIndex >= featuredEvents.length) {
-      setFeaturedIndex(0);
-    }
-  }, [featuredEvents.length, featuredIndex]);
 
   useEffect(() => {
     if (featuredEvents.length <= 1) return;
 
     const timer = setInterval(() => {
       setFeaturedIndex((current) => (current + 1) % featuredEvents.length);
-    }, 2000);
+    }, 3000);
 
     return () => clearInterval(timer);
   }, [featuredEvents.length]);
@@ -60,13 +57,13 @@ const Events = () => {
               : undefined
           }
         >
-          <p className="text-xs text-white/90">{featuredTime}</p>
-          <p className="mt-1 text-[10px] font-semibold tracking-[0.18em] text-white/90">
-            FEATURED EVENT:
+          <p className="mt-1 text-sm font-semibold tracking-[0.18em] text-white/90">
+            FEATURED EVENT
           </p>
-          <h1 className="mx-auto mt-2 max-w-2xl text-2xl leading-[1.08] font-bold text-white md:text-3xl lg:text-4xl">
+          <h2 className="mx-auto my-2 max-w-2xl text-xl leading-[1.08] font-bold text-white md:text-2xl lg:text-3xl">
             {activeFeaturedEvent?.name ?? "Upcoming Events"}
-          </h1>
+          </h2>
+          <p className="text-xs text-white/90">{featuredTime}</p>
           <button
             type="button"
             className="mt-5 rounded-full bg-white px-6 py-2 text-xs font-semibold text-[#1f312d]"
@@ -75,7 +72,7 @@ const Events = () => {
           </button>
 
           {featuredEvents.length > 0 && (
-            <div className="mt-6 flex items-center justify-center gap-2">
+            <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center justify-center gap-2">
               {featuredEvents.map((event, idx) => (
                 <button
                   key={event.event_id}
@@ -83,7 +80,7 @@ const Events = () => {
                   aria-label={`featured-event-dot-${idx + 1}`}
                   onClick={() => setFeaturedIndex(idx)}
                   className={`h-1.5 w-1.5 rounded-full transition ${
-                    idx === featuredIndex ? "bg-white" : "bg-white/40"
+                    idx === normalizedFeaturedIndex ? "bg-white" : "bg-white/40"
                   }`}
                 />
               ))}

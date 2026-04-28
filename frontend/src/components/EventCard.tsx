@@ -24,7 +24,10 @@ const EventCard = ({ event }: EventCardProps) => {
     : "EVENT";
 
   return (
-    <article className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#e0ddd5] bg-[#f7f7f5] shadow-sm">
+    <article className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#e0ddd5] bg-[#f7f7f5] shadow-sm">
+      <span className="absolute top-3 left-3 z-10 rounded-full bg-[#e3efe8] px-2 py-0.5 text-[9px] font-semibold tracking-[0.12em] text-[#2e5b4a]">
+        {categoryLabel}
+      </span>
       <div className="relative h-32 w-full overflow-hidden bg-[#d9d3c6]">
         {event.image_url ? (
           <img
@@ -37,9 +40,6 @@ const EventCard = ({ event }: EventCardProps) => {
             Event Image
           </div>
         )}
-        <span className="absolute bottom-2 left-2 rounded-full bg-[#e3efe8] px-2 py-0.5 text-[9px] font-semibold tracking-[0.12em] text-[#2e5b4a]">
-          {categoryLabel}
-        </span>
       </div>
 
       <div className="flex flex-1 flex-col p-3">
@@ -59,7 +59,7 @@ const EventCard = ({ event }: EventCardProps) => {
         <div className="mt-auto pt-4">
           <button
             type="button"
-            className="mx-auto block rounded-lg bg-[#136a45] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#0f5a3b]"
+            className="mx-auto block rounded-full bg-[#136a45] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#0f5a3b]"
           >
             See Details
           </button>
