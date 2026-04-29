@@ -242,7 +242,6 @@ Frontend handoff document for the Third Places backend API.
 ```json
 {
   "tag_name": "quiet",
-  "confirmed_present": true,
   "user_lat": -37.8098,
   "user_lng": 144.9652
 }
@@ -259,7 +258,7 @@ Frontend handoff document for the Third Places backend API.
 }
 ```
 
-Mood submissions are accepted only when the submitted coordinates are within 200 metres of the selected place. Active mood tags are filtered by the current `Australia/Melbourne` calendar date.
+Mood submissions are accepted only when the submitted coordinates are within 200 metres of the selected place. The legacy optional `confirmed_present` field is still accepted and must be `true` when supplied, but frontend clients do not need to send it. Active mood tags are filtered by the current `Australia/Melbourne` calendar date.
 
 ### Localities
 

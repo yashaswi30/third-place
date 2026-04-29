@@ -172,3 +172,35 @@ class TestSubmitMoodTag:
         assert body["distance_m"] == 42.4
         assert session.execute.call_count == 3
         session.commit.assert_called_once()
+
+    def test_accepts_frontend_documented_submission_body(self, _patch_db, handler):
+        session = _patch_db
+        _query_chain(session, make_place(place_id="P1"), make_mood_tag(mood_id=4))
+
+        distance_result = MagicMock()
+        distance_result.scalar_one_or_none.return_value = 42.4
+        aggregate_result = MagicMock()
+        aggregate_result.scalar_one.return_value = 6
+        session.execute.side_effect = [distance_result, MagicMock(), aggregate_result]
+
+        event = build_apigw_v2_event(
+            path="/api/places/P1/mood-tags",
+            method="POST",
+            body=json.dumps(
+                {
+                    "tag_name": "quiet",
+                    "user_lat": -37.81,
+                    "user_lng": 144.96,
+                }
+            ),
+        )
+        result = handler(event, FakeLambdaContext())
+
+        body = json.loads(result["body"])
+        assert result["statusCode"] == 200
+        assert body["success"] is True
+        assert body["tag_name"] == "quiet"
+        assert body["count"] == 6
+        assert body["distance_m"] == 42.4
+        assert session.execute.call_count == 3
+        session.commit.assert_called_once()

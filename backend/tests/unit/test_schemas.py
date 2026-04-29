@@ -131,6 +131,14 @@ class TestMoodSchemas:
         )
         assert req.tag_name == "quiet"
 
+    def test_submit_request_defaults_presence_confirmation(self):
+        req = MoodTagSubmitRequest(
+            tag_name="quiet",
+            user_lat=-37.81,
+            user_lng=144.96,
+        )
+        assert req.confirmed_present is True
+
     def test_submit_request_requires_presence_confirmation(self):
         with pytest.raises(Exception):
             MoodTagSubmitRequest(

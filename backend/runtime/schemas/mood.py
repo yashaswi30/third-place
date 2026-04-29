@@ -27,7 +27,7 @@ class MoodTagSubmitRequest(BaseModel):
     """Request body for submitting a place mood tag."""
 
     tag_name: str = Field(min_length=1, max_length=40)
-    confirmed_present: bool
+    confirmed_present: bool = True
     user_lat: float = Field(ge=-90, le=90)
     user_lng: float = Field(ge=-180, le=180)
 
