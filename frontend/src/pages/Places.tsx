@@ -6,9 +6,8 @@
  *   - Amenities:  TanStack Query → GET /api/nearby-amenities
  *   - Geocoding:  Nominatim
  */
-
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState, } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
 import L from "leaflet";
@@ -38,8 +37,9 @@ import {
   mapPlacesOptions,
   nearbyAmenitiesOptions,
   placeDetailOption,
+  moodTagsOptions
 } from "@/queries/places";
-import type { PlaceDetail, PlaceSummary, PlacesParams } from "@/types/api";
+import type { PlaceDetail, PlaceSummary, PlacesParams, MoodOption } from "@/types/api";
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -88,6 +88,7 @@ const getPlaceImageUrl = (photoRef?: string | null) => {
 
 const placePinIconCache = new Map<string, L.DivIcon>();
 const amenityIconCache = new Map<string, L.DivIcon>();
+
 
 const getPlacePinIcon = (category?: string | null) => {
   const cacheKey = category ?? "default";
@@ -372,7 +373,7 @@ function SelectedPlaceCard({
 
   const imageUrl = getPlaceImageUrl(place.place_first_photo_ref);
   const todayHours = getTodayHours(place.hours);
-  const knowMoreUrl = place.place_website || place.place_google_maps_url;
+  const navigate = useNavigate();
 
  return (
   <div className="w-[520px] overflow-hidden rounded-3xl bg-[#fffdf6] shadow-2xl ring-1 ring-black/10">
@@ -444,19 +445,15 @@ function SelectedPlaceCard({
             </p>
           )}
         </div>
-
+<div className="flex justify-end">
         <button
-          type="button"
-          disabled={!knowMoreUrl}
-          onClick={() => {
-            if (knowMoreUrl) {
-              window.open(knowMoreUrl, "_blank", "noopener,noreferrer");
-            }
-          }}
-          className="mt-auto rounded-full bg-[#1f5b45] px-4 py-2.5 text-sm font-bold text-white shadow transition hover:bg-[#194c3a] disabled:cursor-not-allowed disabled:bg-[#9aa09f]"
-        >
-          Know more
-        </button>
+  type="button"
+  onClick={() => navigate(`/places/${place.place_id}`)}
+  className="px-5 h-10 rounded-full bg-[#1f5b45] text-sm font-semibold text-white transition hover:bg-[#174534]"
+>
+  Know more 🡢
+</button>
+</div>
       </div>
     </div>
   </div>
@@ -476,6 +473,9 @@ const Places = () => {
     null,
   );
 
+  const [selectedMoodTags, setSelectedMoodTags] = useState<string[]>([]);
+
+const { data: moodOptions = [] } = useQuery(moodTagsOptions());
 
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
 
@@ -518,8 +518,10 @@ const Places = () => {
     () => ({
       search: query || undefined,
       category: selectedCategoryParam,
+          mood: selectedMoodTags.length ? selectedMoodTags.join(",") : undefined,
+
     }),
-    [query, selectedCategoryParam],
+    [query, selectedCategoryParam, selectedMoodTags],
   );
 
   const {
@@ -529,7 +531,7 @@ const Places = () => {
     error,
   } = useQuery({
     ...mapPlacesOptions(mapFilterParams),
-    enabled: !noCategoriesSelected,
+    enabled: !noCategoriesSelected || selectedMoodTags.length > 0,
   });
 
   const {
@@ -747,6 +749,7 @@ const Places = () => {
     [amenityMarkers, selectedAmenityTypeSet],
   );
 
+
   return (
     <div className="px-3 pt-25 md:px-6 lg:px-6">
 <div className="flex flex-col gap-6 md:h-[calc(100vh-8rem)] md:flex-row md:items-stretch">        
@@ -837,6 +840,9 @@ const Places = () => {
             amenityChips={amenityChips}
             selectedAmenityTypes={selectedAmenityTypes}
             setSelectedAmenityTypes={setSelectedAmenityTypes}
+            moodOptions={moodOptions}
+  selectedMoodTags={selectedMoodTags}
+  setSelectedMoodTags={setSelectedMoodTags}
             
           />
 

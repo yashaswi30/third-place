@@ -7,7 +7,7 @@
 
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { AmenityParams, PlaceSummary, PlacesParams } from "@/types/api";
+import type { AmenityParams, PlaceSummary, PlacesParams, MoodOption } from "@/types/api";
 
 const MAP_PAGE_SIZE = 100;
 
@@ -15,6 +15,12 @@ const MAP_PAGE_SIZE = 100;
 // Places
 // ---------------------------------------------------------------------------
 
+export const moodTagsOptions = () =>
+  queryOptions({
+    queryKey: ["mood-tags"] as const,
+    queryFn: () => api.moodTags(),
+    staleTime: Infinity,
+  });
 export const popularPlacesOptions = (limit = 6) =>
   queryOptions({
     queryKey: ["popular-places", limit] as const,
@@ -125,3 +131,4 @@ export const placeDetailOption = (placeId: string | null) => ({
     return response.json();
   },
 });
+

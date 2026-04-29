@@ -19,9 +19,15 @@ import {
   toggleAmenitySelection,
 } from "./amenitySelection";
 
+type MoodOption = {
+  mood_id: number;
+  mood_name: string;
+};
+
 type OpenDropdown =
   | { type: "category"; group: string }
-  | { type: "amenity"; group: string }
+  | { type: "amenity" }
+ | { type: "mood"; group: "moods" }
   | null;
 
 type MapFilterOverlayProps = {
@@ -31,6 +37,10 @@ type MapFilterOverlayProps = {
   amenityChips: AmenityChip[];
   selectedAmenityTypes: string[];
   setSelectedAmenityTypes: Dispatch<SetStateAction<string[]>>;
+
+   moodOptions: MoodOption[];
+  selectedMoodTags: string[];
+  setSelectedMoodTags: Dispatch<SetStateAction<string[]>>;
 };
 
 const AMENITY_GROUPS = {
@@ -90,12 +100,26 @@ const toggleCategorySelection = (
   return [...currentSelection, targetCategory];
 };
 
+const toggleMoodSelection = (
+  currentSelection: string[],
+  targetMood: string,
+) => {
+  if (currentSelection.includes(targetMood)) {
+    return currentSelection.filter((mood) => mood !== targetMood);
+  }
+
+  return [...currentSelection, targetMood];
+};
+
 export function MapFilterOverlay({
   selectedCategories,
   setSelectedCategories,
   amenityChips,
   selectedAmenityTypes,
   setSelectedAmenityTypes,
+   moodOptions,
+  selectedMoodTags,
+  setSelectedMoodTags,
 }: MapFilterOverlayProps) {
   const [openDropdown, setOpenDropdown] = useState<OpenDropdown>(null);
 
@@ -107,6 +131,11 @@ export function MapFilterOverlay({
   const selectedAmenityTypeSet = useMemo(
     () => new Set(selectedAmenityTypes),
     [selectedAmenityTypes],
+  );
+
+  const selectedMoodTagSet = useMemo(
+    () => new Set(selectedMoodTags),
+    [selectedMoodTags],
   );
 
   const groupedAmenities = useMemo(() => {
@@ -236,114 +265,173 @@ const selectedCount = groupCategories.filter((category) =>
           );
         })}
 
+                <div className="relative">
+          <button
+            type="button"
+            onClick={() =>
+              setOpenDropdown(
+                openDropdown?.type === "mood" ? null : { type: "mood", group: "moods" },
+              )
+            }
+            className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-md backdrop-blur-md transition ${
+              selectedMoodTags.length > 0
+                ? "border-[#1f5b45] bg-[#f4f1e7] text-[#1f5b45]"
+                : "border-white/80 bg-white/90 text-[#42504b] hover:border-[#1f5b45]/40 hover:text-[#1f5b45]"
+            }`}
+          >
+            <span>🙂</span>
+            Moods
+
+            {selectedMoodTags.length > 0 && (
+              <span className="rounded-full bg-[#1f5b45] px-1.5 py-0.5 text-[10px] text-white">
+                {selectedMoodTags.length}
+              </span>
+            )}
+
+            <span className="text-xs">▾</span>
+          </button>
+
+          {openDropdown?.type === "mood" && (
+            <div className="absolute left-0 top-12 z-[1100] w-64 rounded-2xl border border-[#e5e1d4] bg-[#fffdf6] p-3 shadow-xl">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#24463b]">
+                  Moods
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedMoodTags([])}
+                  className="text-xs font-semibold text-[#9a7b52] hover:text-[#1f5b45]"
+                >
+                  Clear
+                </button>
+              </div>
+
+              <div className="space-y-1">
+                {moodOptions.map((mood) => {
+                  const checked = selectedMoodTagSet.has(mood.mood_name);
+
+                  return (
+                    <button
+                      key={mood.mood_id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedMoodTags((current) =>
+                          toggleMoodSelection(current, mood.mood_name),
+                        )
+                      }
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition ${
+                        checked
+                          ? "bg-[#eef7f1] text-[#1f5b45]"
+                          : "text-[#3f4745] hover:bg-[#f4f1e7]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                  
+
+                        <span className="capitalize">{mood.mood_name}</span>
+                      </span>
+
+                      {checked && <span className="text-xs font-bold">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+<div className="relative">
+  <button
+    type="button"
+    onClick={() =>
+      setOpenDropdown(openDropdown?.type === "amenity" ? null : { type: "amenity" })
+    }
+    className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-md backdrop-blur-md transition ${
+      selectedAmenityTypes.length > 0
+        ? "border-[#1f5b45] bg-[#f4f1e7] text-[#1f5b45]"
+        : "border-white/80 bg-white/90 text-[#42504b] hover:border-[#1f5b45]/40 hover:text-[#1f5b45]"
+    }`}
+  >
+    <span>🪑</span>
+    Amenities
+
+    {selectedAmenityTypes.length > 0 && (
+      <span className="rounded-full bg-[#1f5b45] px-1.5 py-0.5 text-[10px] text-white">
+        {selectedAmenityTypes.length}
+      </span>
+    )}
+
+    <span className="text-xs">▾</span>
+  </button>
+
+  {openDropdown?.type === "amenity" && (
+    <div className="absolute left-0 top-12 z-[1100] max-h-[28rem] w-80 overflow-y-auto rounded-2xl border border-[#e5e1d4] bg-[#fffdf6] p-3 shadow-xl">
+      <div className="mb-3 flex items-center justify-between">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#24463b]">
+          Amenities
+        </p>
+
+        <button
+          type="button"
+          onClick={() => setSelectedAmenityTypes([])}
+          className="text-xs font-semibold text-[#9a7b52] hover:text-[#1f5b45]"
+        >
+          Clear
+        </button>
+      </div>
+
+      <div className="space-y-4">
         {AMENITY_GROUP_ORDER.map((groupKey) => {
           const group = AMENITY_GROUPS[groupKey];
           const chips = groupedAmenities[groupKey] ?? [];
 
           if (chips.length === 0) return null;
 
-          const selectedCount = chips.filter((chip) =>
-            selectedAmenityTypeSet.has(chip.type),
-          ).length;
-
-          const isOpen =
-            openDropdown?.type === "amenity" &&
-            openDropdown.group === groupKey;
-
           return (
-            <div key={groupKey} className="relative">
-              <button
-                type="button"
-                onClick={() =>
-                  setOpenDropdown(
-                    isOpen ? null : { type: "amenity", group: groupKey },
-                  )
-                }
-                className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-md backdrop-blur-md transition ${
-                  selectedCount > 0
-                    ? "border-[#1f5b45] bg-[#f4f1e7] text-[#1f5b45]"
-                    : "border-white/80 bg-white/90 text-[#42504b] hover:border-[#1f5b45]/40 hover:text-[#1f5b45]"
-                }`}
-              >
-                <span>{chips[0]?.icon ?? "✨"}</span>
-
+            <div key={groupKey}>
+              <p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-[#7b816f]">
                 {group.label}
+              </p>
 
-                {selectedCount > 0 && (
-                  <span className="rounded-full bg-[#1f5b45] px-1.5 py-0.5 text-[10px] text-white">
-                    {selectedCount}
-                  </span>
-                )}
+              <div className="space-y-1">
+                {chips.map((chip) => {
+                  const checked = selectedAmenityTypeSet.has(chip.type);
 
-                <span className="text-xs">▾</span>
-              </button>
-
-              {isOpen && (
-                <div className="absolute left-0 top-12 z-[1100] w-64 rounded-2xl border border-[#e5e1d4] bg-[#fffdf6] p-3 shadow-xl">
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#24463b]">
-                      {group.label}
-                    </p>
-
+                  return (
                     <button
+                      key={chip.type}
                       type="button"
                       onClick={() =>
                         setSelectedAmenityTypes((current) =>
-                          current.filter(
-                            (type) => !chips.some((chip) => chip.type === type),
-                          ),
+                          current.includes(chip.type)
+                            ? current.filter((type) => type !== chip.type)
+                            : [...current, chip.type],
                         )
                       }
-                      className="text-xs font-semibold text-[#9a7b52] hover:text-[#1f5b45]"
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition ${
+                        checked
+                          ? "bg-[#eef7f1] text-[#1f5b45]"
+                          : "text-[#3f4745] hover:bg-[#f4f1e7]"
+                      }`}
                     >
-                      Clear
+                      <span className="flex items-center gap-2">
+                        <span>{chip.icon ?? "✨"}</span>
+                        <span>{chip.label}</span>
+                      </span>
+
+                      {checked && <span className="text-xs font-bold">✓</span>}
                     </button>
-                  </div>
-
-                  <div className="space-y-1">
-                    {chips.map((chip) => {
-                      const checked = selectedAmenityTypeSet.has(chip.type);
-
-                      return (
-                        <button
-                          key={chip.type}
-                          type="button"
-                          onClick={() =>
-                            setSelectedAmenityTypes((current) =>
-                              toggleAmenitySelection(current, chip.type),
-                            )
-                          }
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition ${
-                            checked
-                              ? "bg-[#eef7f1] text-[#1f5b45]"
-                              : "text-[#3f4745] hover:bg-[#f4f1e7]"
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <span
-                              className="flex h-6 w-6 items-center justify-center rounded-full border bg-white text-sm shadow-sm"
-                              style={{
-                                borderColor: getAmenityTypeRingColor(chip.type),
-                              }}
-                            >
-                              {getAmenityTypeIcon(chip.type)}
-                            </span>
-
-                            {getAmenityTypeLabel(chip.type, chip.label)}
-                          </span>
-
-                          {checked && (
-                            <span className="text-xs font-bold">✓</span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                  );
+                })}
+              </div>
             </div>
           );
         })}
+      </div>
+    </div>
+  )}
+</div>
       </div>
     </div>
   );

@@ -60,7 +60,6 @@ def mood_summary_from_rows(rows: list[object]) -> list[MoodTagSummary]:
     return [
         MoodTagSummary(
             tag_name=row_value(row, "mood_name"),
-            mood_emoji=row_value(row, "mood_emoji"),
             count=int(row_value(row, "count") or 0),
         )
         for row in rows
@@ -81,7 +80,6 @@ def fetch_active_mood_summaries(
         SELECT
             pm.place_id,
             mt.mood_name,
-            mt.mood_emoji,
             pm.vote_count AS count
         FROM {schema}.place_mood pm
         JOIN {schema}.mood_tag mt ON mt.mood_id = pm.mood_id
@@ -101,7 +99,6 @@ def fetch_active_mood_summaries(
         grouped.setdefault(row_value(row, "place_id"), []).append(
             MoodTagSummary(
                 tag_name=row_value(row, "mood_name"),
-                mood_emoji=row_value(row, "mood_emoji"),
                 count=int(row_value(row, "count") or 0),
             )
         )

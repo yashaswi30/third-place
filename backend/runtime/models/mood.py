@@ -23,7 +23,6 @@ class MoodTag(Base):
 
     mood_id = Column(Integer, primary_key=True, autoincrement=True)
     mood_name = Column(String, nullable=False, unique=True)
-    mood_emoji = Column(String)
 
 
 class PlaceMood(Base):

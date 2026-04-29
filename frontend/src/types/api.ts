@@ -75,6 +75,12 @@ export interface NearbyAmenities {
   street_furniture: NearbyFurniture[];
 }
 
+export interface MoodTagSummary {
+  tag_name: string;
+  mood_emoji: string | null;
+  count: number;
+}
+
 /** Full place representation returned by the detail endpoint. */
 export interface PlaceDetail {
   place_id: string;
@@ -96,6 +102,7 @@ export interface PlaceDetail {
   postcode: string | null;
   hours: PlaceHours | null;
   nearby_amenities: NearbyAmenities | null;
+  mood_tags: MoodTagSummary[];
 }
 
 // ---------------------------------------------------------------------------
@@ -261,4 +268,13 @@ export interface SuburbStatsResponse {
   postcode: string;
   amenities: SuburbAmenities;
 }
+
+export type MoodOption = {
+  mood_id: number;
+  mood_name: string;
+  mood_emoji: string | null;
+};
+
+
+
 

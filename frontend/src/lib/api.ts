@@ -20,6 +20,7 @@ import type {
   ThemeGroup,
   WaitlistRequest,
   WaitlistResponse,
+  MoodOption
 } from "@/types/api";
 
 /** Remove undefined values from an object so Ky doesn't send "key=undefined". */
@@ -79,4 +80,10 @@ export const api = {
     apiClient
       .post("api/waitlist", { json: body })
       .json<WaitlistResponse>(),
+
+    /** All mood tags for Epic 3 filtering/submission. */
+ moodTags: () =>
+  apiClient.get("api/mood-tags").json<MoodOption[]>(),
+
 };
+
