@@ -90,9 +90,6 @@ municipality ──1:M──▶ locality ────┘
 business_status ──1:M──▶ place
 
 waitlist (standalone — user demand signals)
-
-mood_tag ──1:M──▶ place_mood ◀──M:1── place
-       └──1:M──▶ place_mood_vote ◀──M:1── place
 ```
 
 ### Table Reference
@@ -105,9 +102,6 @@ mood_tag ──1:M──▶ place_mood ◀──M:1── place
 | `municipality`     | `municipality_id` | Municipal council area                             |
 | `locality`         | `locality_id`  | Suburb/locality within a municipality                 |
 | `place`            | `place_id` (str) | Individual third place with coordinates + metadata |
-| `mood_tag`         | `mood_id`      | Predefined Epic 3 mood options                       |
-| `place_mood`       | `place_mood_id` | Current Melbourne-day mood aggregate per place/tag  |
-| `place_mood_vote`  | `vote_id`      | Immutable mood submission history                    |
 | `furniture_model`  | `model_id`     | Catalogue entry for street furniture types            |
 | `street_furniture` | `gis_id`       | Individual furniture item (seat, BBQ, fountain, etc.) |
 | `public_toilet`    | `toilet_id`    | Public toilet with accessibility metadata             |
@@ -123,20 +117,6 @@ The following tables contain PostGIS `geometry` columns for spatial queries:
 | `public_toilet`    | `coords` | ST_DWithin radius search for nearby items  |
 
 > These columns are **not** mapped to ORM attributes. Spatial lookups are handled via raw SQL with `ST_DWithin`, `ST_X`, `ST_Y`, and `ST_Transform`.
-
-### Epic 3 Mood Tables
-
-Mood tags use the existing `third_places.mood_tag` and `third_places.place_mood` tables, plus the additive `third_places.place_mood_vote` history table.
-
-- `mood_tag` stores predefined options such as `quiet`, `lively`, `cozy`, `studious`, `social`, and `relaxing`.
-- `place_mood` stores the current Melbourne-day aggregate count for each `(place_id, mood_id)` pair. The `mood_date` column is required and defaults to the current `Australia/Melbourne` calendar date.
-- `place_mood_vote` stores every accepted submission with user coordinates, calculated distance, Melbourne calendar date, and timestamp.
-
-Apply the additive schema update with:
-
-```bash
-psql "$DATABASE_URL" -f database/scripts/iteration2_epic3_mood.sql
-```
 
 ---
 
