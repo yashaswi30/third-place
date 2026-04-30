@@ -14,9 +14,14 @@ from urllib.parse import unquote
 from aws_lambda_powertools import Logger
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver
 from aws_lambda_powertools.event_handler.exceptions import NotFoundError
-from sqlalchemy import cast, func, Numeric, or_, text
+from sqlalchemy import cast, Numeric, or_, text
 
-from api.mood_tags import fetch_active_mood_summaries, melbourne_today, parse_mood_filter
+from api.mood_tags import (
+    api_moods_to_db,
+    fetch_active_mood_summaries,
+    melbourne_today,
+    parse_mood_filter,
+)
 from config import DATABASE_SCHEMA
 from database import SessionLocal
 from models.locality import Locality
@@ -217,12 +222,17 @@ def register(app: APIGatewayHttpResolver) -> None:
                     )
                 )
             if moods:
+                db_mood_names = api_moods_to_db(moods)
                 query = (
                     query.join(PlaceMood, PlaceMood.place_id == Place.place_id)
                     .join(MoodTag, MoodTag.mood_id == PlaceMood.mood_id)
                     .filter(PlaceMood.mood_date == melbourne_today())
                     .filter(PlaceMood.vote_count > 0)
-                    .filter(func.lower(MoodTag.mood_name).in_(moods))
+                    .filter(
+                        MoodTag.mood_name.in_(db_mood_names)
+                        if len(db_mood_names) == len(moods)
+                        else text("1 = 0")
+                    )
                     .distinct()
                 )
 

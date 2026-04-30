@@ -47,14 +47,23 @@ def _query_chain(session: MagicMock, *first_results: object | None) -> None:
 
 
 class TestMoodTagOptions:
+    def test_normalises_database_mood_names_to_frontend_contract(self):
+        from api.mood_tags import api_mood_to_db, db_mood_to_api
+
+        assert db_mood_to_api("Quiet") == "quiet"
+        assert db_mood_to_api("Cosy") == "cozy"
+        assert api_mood_to_db("quiet") == "Quiet"
+        assert api_mood_to_db(" cozy ") == "Cosy"
+        assert api_mood_to_db("chaotic") is None
+
     def test_returns_predefined_mood_tag_options(self, _patch_db, handler):
         session = _patch_db
         query = MagicMock()
         session.query.return_value = query
         query.order_by.return_value = query
         query.all.return_value = [
-            make_mood_tag(mood_id=1, mood_name="quiet"),
-            make_mood_tag(mood_id=2, mood_name="social"),
+            make_mood_tag(mood_id=1, mood_name="Quiet"),
+            make_mood_tag(mood_id=2, mood_name="Cosy"),
         ]
 
         event = build_apigw_v2_event(path="/api/mood-tags")
@@ -64,7 +73,7 @@ class TestMoodTagOptions:
         assert result["statusCode"] == 200
         assert body == [
             {"mood_id": 1, "mood_name": "quiet", "mood_emoji": None},
-            {"mood_id": 2, "mood_name": "social", "mood_emoji": None},
+            {"mood_id": 2, "mood_name": "cozy", "mood_emoji": None},
         ]
 
 
@@ -73,8 +82,8 @@ class TestPlaceMoodTags:
         session = _patch_db
         _query_chain(session, make_place(place_id="P1"))
         session.execute.return_value.fetchall.return_value = [
-            SimpleNamespace(place_id="P1", mood_name="quiet", mood_emoji=None, count=5),
-            SimpleNamespace(place_id="P1", mood_name="cozy", mood_emoji=None, count=3),
+            SimpleNamespace(place_id="P1", mood_name="Quiet", count=5),
+            SimpleNamespace(place_id="P1", mood_name="Cosy", count=3),
         ]
 
         event = build_apigw_v2_event(path="/api/places/P1/mood-tags")
@@ -140,15 +149,15 @@ class TestSubmitMoodTag:
         assert result["statusCode"] == 403
         session.commit.assert_not_called()
 
-    def test_records_vote_and_updates_daily_aggregate(self, _patch_db, handler):
+    def test_updates_daily_aggregate_without_vote_history_table(self, _patch_db, handler):
         session = _patch_db
-        _query_chain(session, make_place(place_id="P1"), make_mood_tag(mood_id=4))
+        _query_chain(session, make_place(place_id="P1"), make_mood_tag(mood_id=2, mood_name="Quiet"))
 
         distance_result = MagicMock()
         distance_result.scalar_one_or_none.return_value = 42.4
         aggregate_result = MagicMock()
         aggregate_result.scalar_one.return_value = 6
-        session.execute.side_effect = [distance_result, MagicMock(), aggregate_result]
+        session.execute.side_effect = [distance_result, aggregate_result]
 
         event = build_apigw_v2_event(
             path="/api/places/P1/mood-tags",
@@ -170,25 +179,27 @@ class TestSubmitMoodTag:
         assert body["tag_name"] == "quiet"
         assert body["count"] == 6
         assert body["distance_m"] == 42.4
-        assert session.execute.call_count == 3
+        assert session.execute.call_count == 2
+        executed_sql = "\n".join(str(call.args[0]) for call in session.execute.call_args_list)
+        assert "place_mood_vote" not in executed_sql
         session.commit.assert_called_once()
 
     def test_accepts_frontend_documented_submission_body(self, _patch_db, handler):
         session = _patch_db
-        _query_chain(session, make_place(place_id="P1"), make_mood_tag(mood_id=4))
+        _query_chain(session, make_place(place_id="P1"), make_mood_tag(mood_id=3, mood_name="Cosy"))
 
         distance_result = MagicMock()
         distance_result.scalar_one_or_none.return_value = 42.4
         aggregate_result = MagicMock()
         aggregate_result.scalar_one.return_value = 6
-        session.execute.side_effect = [distance_result, MagicMock(), aggregate_result]
+        session.execute.side_effect = [distance_result, aggregate_result]
 
         event = build_apigw_v2_event(
             path="/api/places/P1/mood-tags",
             method="POST",
             body=json.dumps(
                 {
-                    "tag_name": "quiet",
+                    "tag_name": "cozy",
                     "user_lat": -37.81,
                     "user_lng": 144.96,
                 }
@@ -199,8 +210,8 @@ class TestSubmitMoodTag:
         body = json.loads(result["body"])
         assert result["statusCode"] == 200
         assert body["success"] is True
-        assert body["tag_name"] == "quiet"
+        assert body["tag_name"] == "cozy"
         assert body["count"] == 6
         assert body["distance_m"] == 42.4
-        assert session.execute.call_count == 3
+        assert session.execute.call_count == 2
         session.commit.assert_called_once()
