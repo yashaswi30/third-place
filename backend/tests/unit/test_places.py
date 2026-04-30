@@ -11,6 +11,7 @@ Mocks the database layer to test business logic:
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -194,18 +195,18 @@ class TestListPlaces:
         mock_query.count.return_value = 1
         mock_query.all.return_value = [make_place(place_id="P1")]
         session.execute.return_value.fetchall.return_value = [
-            MagicMock(place_id="P1", mood_name="quiet", mood_emoji=None, count=2)
+            SimpleNamespace(place_id="P1", mood_name="Cosy", count=2)
         ]
 
         event = build_apigw_v2_event(
             path="/api/places",
-            query_params={"mood": "quiet"},
+            query_params={"mood": "cozy"},
         )
         result = handler(event, FakeLambdaContext())
 
         body = json.loads(result["body"])
         assert result["statusCode"] == 200
-        assert body["items"][0]["mood_tags"][0]["tag_name"] == "quiet"
+        assert body["items"][0]["mood_tags"][0]["tag_name"] == "cozy"
         mock_query.distinct.assert_called()
 
     def test_page_clamped_to_minimum_1(self, _patch_db, handler):

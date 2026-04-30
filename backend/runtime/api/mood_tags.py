@@ -16,7 +16,7 @@ from aws_lambda_powertools import Logger
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver
 from aws_lambda_powertools.event_handler.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from pydantic import ValidationError
-from sqlalchemy import bindparam, func, text
+from sqlalchemy import bindparam, text
 
 from config import DATABASE_SCHEMA
 from database import SessionLocal
@@ -33,6 +33,19 @@ logger = Logger(child=True)
 
 MELBOURNE_TZ = ZoneInfo("Australia/Melbourne")
 MOOD_SUBMISSION_RADIUS_M = 200.0
+API_TO_DB_MOOD_NAME = {
+    "lively": "Lively",
+    "quiet": "Quiet",
+    "cozy": "Cosy",
+    "studious": "Studious",
+    "outdoorsy": "Outdoorsy",
+    "social": "Social",
+    "creative": "Creative",
+    "relaxed": "Relaxed",
+}
+DB_TO_API_MOOD_NAME = {
+    db_name.lower(): api_name for api_name, db_name in API_TO_DB_MOOD_NAME.items()
+}
 
 
 def melbourne_today(now: datetime | None = None) -> date:
@@ -55,12 +68,33 @@ def row_value(row: object, key: str):
     raise AttributeError(key)
 
 
+def normalize_api_mood_name(value: str) -> str:
+    """Normalize mood names exposed by the frontend API contract."""
+    return value.strip().lower()
+
+
+def db_mood_to_api(value: str) -> str:
+    """Convert a database mood name to the stable frontend API name."""
+    normalized = value.strip().lower()
+    return DB_TO_API_MOOD_NAME.get(normalized, normalized)
+
+
+def api_mood_to_db(value: str) -> str | None:
+    """Convert a frontend API mood name to the production database name."""
+    return API_TO_DB_MOOD_NAME.get(normalize_api_mood_name(value))
+
+
+def api_moods_to_db(values: list[str]) -> list[str]:
+    """Convert recognized frontend mood filters to database mood names."""
+    return [db_name for value in values if (db_name := api_mood_to_db(value)) is not None]
+
+
 def mood_summary_from_rows(rows: list[object]) -> list[MoodTagSummary]:
     """Convert raw aggregate rows into API mood summaries."""
     return [
         MoodTagSummary(
-            tag_name=row_value(row, "mood_name"),
-            mood_emoji=row_value(row, "mood_emoji"),
+            tag_name=db_mood_to_api(row_value(row, "mood_name")),
+            mood_emoji=None,
             count=int(row_value(row, "count") or 0),
         )
         for row in rows
@@ -81,7 +115,6 @@ def fetch_active_mood_summaries(
         SELECT
             pm.place_id,
             mt.mood_name,
-            mt.mood_emoji,
             pm.vote_count AS count
         FROM {schema}.place_mood pm
         JOIN {schema}.mood_tag mt ON mt.mood_id = pm.mood_id
@@ -100,8 +133,8 @@ def fetch_active_mood_summaries(
     for row in rows:
         grouped.setdefault(row_value(row, "place_id"), []).append(
             MoodTagSummary(
-                tag_name=row_value(row, "mood_name"),
-                mood_emoji=row_value(row, "mood_emoji"),
+                tag_name=db_mood_to_api(row_value(row, "mood_name")),
+                mood_emoji=None,
                 count=int(row_value(row, "count") or 0),
             )
         )
@@ -112,7 +145,7 @@ def parse_mood_filter(value: str | None) -> list[str]:
     """Parse comma-separated mood query values into canonical names."""
     if not value:
         return []
-    return [part.strip().lower() for part in value.split(",") if part.strip()]
+    return [normalize_api_mood_name(part) for part in value.split(",") if part.strip()]
 
 
 def register(app: APIGatewayHttpResolver) -> None:
@@ -123,8 +156,15 @@ def register(app: APIGatewayHttpResolver) -> None:
         """Return all predefined mood tag options."""
         session = SessionLocal()
         try:
-            tags = session.query(MoodTag).order_by(MoodTag.mood_name).all()
-            return [MoodTagOption.model_validate(tag).model_dump() for tag in tags]
+            tags = session.query(MoodTag).order_by(MoodTag.mood_id).all()
+            return [
+                MoodTagOption(
+                    mood_id=tag.mood_id,
+                    mood_name=db_mood_to_api(tag.mood_name),
+                    mood_emoji=None,
+                ).model_dump()
+                for tag in tags
+            ]
         finally:
             session.close()
 
@@ -156,11 +196,11 @@ def register(app: APIGatewayHttpResolver) -> None:
             if not place:
                 raise NotFoundError(f"Place with id {place_id} not found")
 
-            mood = (
-                session.query(MoodTag)
-                .filter(func.lower(MoodTag.mood_name) == request.tag_name)
-                .first()
-            )
+            db_mood_name = api_mood_to_db(request.tag_name)
+            if db_mood_name is None:
+                raise BadRequestError(f"Invalid mood tag: {request.tag_name}")
+
+            mood = session.query(MoodTag).filter(MoodTag.mood_name == db_mood_name).first()
             if not mood:
                 raise BadRequestError(f"Invalid mood tag: {request.tag_name}")
 
@@ -171,14 +211,6 @@ def register(app: APIGatewayHttpResolver) -> None:
                 raise ForbiddenError("You must be at the place to submit a mood tag.")
 
             today = melbourne_today()
-            _insert_mood_vote(
-                session=session,
-                place_id=place_id,
-                mood_id=mood.mood_id,
-                request=request,
-                distance_m=distance_m,
-                melbourne_date=today,
-            )
             count = _upsert_daily_mood_aggregate(
                 session=session,
                 place_id=place_id,
@@ -191,7 +223,7 @@ def register(app: APIGatewayHttpResolver) -> None:
                 success=True,
                 message="Mood tag submitted successfully.",
                 place_id=place_id,
-                tag_name=request.tag_name,
+                tag_name=db_mood_to_api(mood.mood_name),
                 count=count,
                 distance_m=round(distance_m, 1),
             ).model_dump()
@@ -216,51 +248,6 @@ def _distance_to_place_m(session, place_id: str, user_lat: float, user_lng: floa
         {"place_id": place_id, "user_lat": user_lat, "user_lng": user_lng},
     ).scalar_one_or_none()
     return float(distance) if distance is not None else None
-
-
-def _insert_mood_vote(
-    *,
-    session,
-    place_id: str,
-    mood_id: int,
-    request: MoodTagSubmitRequest,
-    distance_m: float,
-    melbourne_date: date,
-) -> None:
-    """Persist the immutable mood submission record."""
-    schema = DATABASE_SCHEMA
-    insert_sql = text(f"""
-        INSERT INTO {schema}.place_mood_vote (
-            place_id,
-            mood_id,
-            confirmed_present,
-            user_lat,
-            user_lng,
-            distance_m,
-            melbourne_date
-        )
-        VALUES (
-            :place_id,
-            :mood_id,
-            :confirmed_present,
-            :user_lat,
-            :user_lng,
-            :distance_m,
-            :melbourne_date
-        )
-    """)
-    session.execute(
-        insert_sql,
-        {
-            "place_id": place_id,
-            "mood_id": mood_id,
-            "confirmed_present": request.confirmed_present,
-            "user_lat": request.user_lat,
-            "user_lng": request.user_lng,
-            "distance_m": distance_m,
-            "melbourne_date": melbourne_date,
-        },
-    )
 
 
 def _upsert_daily_mood_aggregate(

@@ -218,11 +218,18 @@ Frontend handoff document for the Third Places backend API.
 
 ```json
 [
-  { "mood_id": 1, "mood_name": "quiet", "mood_emoji": null },
-  { "mood_id": 2, "mood_name": "lively", "mood_emoji": null },
-  { "mood_id": 3, "mood_name": "cozy", "mood_emoji": null }
+  { "mood_id": 1, "mood_name": "lively", "mood_emoji": null },
+  { "mood_id": 2, "mood_name": "quiet", "mood_emoji": null },
+  { "mood_id": 3, "mood_name": "cozy", "mood_emoji": null },
+  { "mood_id": 4, "mood_name": "studious", "mood_emoji": null },
+  { "mood_id": 5, "mood_name": "outdoorsy", "mood_emoji": null },
+  { "mood_id": 6, "mood_name": "social", "mood_emoji": null },
+  { "mood_id": 7, "mood_name": "creative", "mood_emoji": null },
+  { "mood_id": 8, "mood_name": "relaxed", "mood_emoji": null }
 ]
 ```
+
+Use `mood_name` as the frontend value. Mood names are exposed in lowercase API form even if the database stores display-cased names. The `mood_emoji` field is retained for frontend compatibility and is currently always `null`.
 
 ### Place Mood Tags
 
