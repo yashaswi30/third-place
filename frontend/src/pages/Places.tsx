@@ -374,6 +374,20 @@ function SelectedPlaceCard({
   const imageUrl = getPlaceImageUrl(place.place_first_photo_ref);
   const todayHours = getTodayHours(place.hours);
   const navigate = useNavigate();
+  
+  const moodEmojiMap: Record<string, string> = {
+  cosy: "🧸",
+  creative: "🎨",
+  lively: "⚡",
+  outdoorsy: "🌿",
+  quiet: "🤫",
+  relaxed: "😌",
+  social: "🫶",
+  studious: "📚",
+};
+
+const getMoodEmoji = (tagName: string) =>
+  moodEmojiMap[tagName.toLowerCase()] ?? "🙂";
 
  return (
   <div className="w-[520px] overflow-hidden rounded-3xl bg-[#fffdf6] shadow-2xl ring-1 ring-black/10">
@@ -409,14 +423,35 @@ function SelectedPlaceCard({
           </h2>
 
           {place.category_name && (
-            <p className="mt-1 text-sm font-semibold text-[#1f5b45]">
+            <p className=" text-10 font-semibold text-[#797979]">
               {formatCategoryLabel(place.category_name)}
             </p>
           )}
         </div>
+        <div className="">
+
+  {place.mood_tags?.length ? (
+    <div className="flex flex-wrap gap-2">
+      {place.mood_tags.map((tag) => (
+        <div
+          key={tag.tag_name}
+          className="flex items-center gap-2 rounded-full bg-[#f4f1e7] px-3 py-2 text-sm font-semibold text-[#24463b]"
+        >
+          <span>{getMoodEmoji(tag.tag_name)}</span>
+          <span className="capitalize">{tag.tag_name}</span>
+          <span className="rounded-full bg-[#1f5b45] px-2 py-0.5 text-xs text-white">
+            {tag.count}
+          </span>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <p className="text-sm text-[#7c857f]">No mood tags yet.</p>
+  )}
+</div>
 
         {place.place_description ? (
-          <p className="mt-1 line-clamp-3 text-sm text-[#4a504f]">
+          <p className="line-clamp-3 text-sm text-[#4a504f]">
             {place.place_description}
           </p>
         ) : (
@@ -425,7 +460,7 @@ function SelectedPlaceCard({
           </p>
         )}
 
-        <div className="mt-4 space-y-2 text-sm text-[#4a504f]">
+        <div className="space-y-2 text-sm text-[#4a504f]">
           <p>
             <span className="font-semibold text-[#24463b]">Hours:</span>{" "}
             {todayHours}
@@ -748,6 +783,9 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
       ),
     [amenityMarkers, selectedAmenityTypeSet],
   );
+
+
+
 
 
   return (

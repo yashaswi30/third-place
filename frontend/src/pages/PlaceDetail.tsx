@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { placeDetailOptions } from "@/queries/places";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { moodTagsOptions, placeDetailOptions } from "@/queries/places";
 import Navbar from "@/components/Navbar";
+
 
 type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
@@ -53,9 +54,82 @@ export default function PlaceDetail() {
 
   const todayKey = useMemo(() => getTodayKey(), []);
 
+
+  const queryClient = useQueryClient();
+
+const [selectedMoodToSubmit, setSelectedMoodToSubmit] = useState("");
+const [isSubmittingMood, setIsSubmittingMood] = useState(false);
+const [moodSubmitMessage, setMoodSubmitMessage] = useState("");
+const [isMoodPickerOpen, setIsMoodPickerOpen] = useState(false);
+const { data: moodOptions = [] } = useQuery(moodTagsOptions());
+const [hasVisitedPlace, setHasVisitedPlace] = useState(false);
+
+const handleAddMoodTag = async () => {
+  if (!place?.place_id) return;
+
+  if (!selectedMoodToSubmit) {
+    setMoodSubmitMessage("Please choose a mood tag first.");
+    return;
+  }
+
+  setMoodSubmitMessage("");
+  setIsSubmittingMood(true);
+
+  try {
+    const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+      });
+    });
+
+    const response = await fetch(
+      `${import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"}/api/places/${encodeURIComponent(place.place_id)}/mood-tags`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tag_name: selectedMoodToSubmit,
+          user_lat: position.coords.latitude,
+          user_lng: position.coords.longitude,
+        }),
+      },
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data?.message || "Failed to submit mood tag.");
+    }
+
+    setMoodSubmitMessage("Mood tag added successfully.");
+    setSelectedMoodToSubmit("");
+
+    await queryClient.invalidateQueries({
+      queryKey: ["places", "detail", place.place_id],
+    });
+
+    await queryClient.invalidateQueries({
+      queryKey: ["places"],
+    });
+  } catch (error) {
+    if (error instanceof GeolocationPositionError) {
+      setMoodSubmitMessage("Location access is required to add a mood tag.");
+    } else if (error instanceof Error) {
+      setMoodSubmitMessage(error.message);
+    } else {
+      setMoodSubmitMessage("Failed to submit mood tag.");
+    }
+  } finally {
+    setIsSubmittingMood(false);
+  }
+};
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#f6f2e9] text-[#24463b]">
+      <div className="min-h-screen bg-[#f5f2ea] text-[#24463b]">
         <Navbar />
         <main className="mx-auto max-w-7xl px-6 py-10">
           <p className="text-lg font-semibold">Loading place details...</p>
@@ -66,7 +140,7 @@ export default function PlaceDetail() {
 
   if (isError || !place) {
     return (
-      <div className="min-h-screen bg-[#f6f2e9] text-[#24463b]">
+      <div className="min-h-screen bg-[#f5f2ea] text-[#24463b]">
         <Navbar  />
         <main className="mx-auto max-w-7xl px-6 py-10">
           <button
@@ -88,326 +162,301 @@ export default function PlaceDetail() {
       : "/placeholder-place.jpg";
 
   return (
-    <div className="min-h-screen bg-[#f6f2e9] text-[#24463b]">
-      <Navbar  />
-
-      <main className="mx-auto max-w-7xl px-6 py-8">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="mb-6 inline-flex items-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#24463b] shadow-sm ring-1 ring-[#e4dccb] transition hover:bg-[#fbf8f1]"
-        >
-          ← Back
-        </button>
-
-        {/* Top section */}
-        <section className="grid gap-5 lg:grid-cols-[1.9fr_0.95fr]">
-          {/* Hero */}
-          <div className="overflow-hidden rounded-[2rem] bg-white shadow-sm ring-1 ring-[#e7decd]">
-            <div className="relative h-[430px]">
-              <img
-                src={photoUrl}
-                alt={place.place_name ?? "Place"}
-                className="h-full w-full object-cover"
-              />
-
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
-
-              <div className="absolute left-0 right-0 bottom-0 p-8">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  {place.category_name && (
-                    <span className="rounded-full bg-[#f2be98] px-3 py-1 text-xs font-bold uppercase tracking-[0.08em] text-white">
-                      {place.category_name}
-                    </span>
-                  )}
-
-                  {place.theme_name && (
-                    <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm">
-                      {place.theme_name}
-                    </span>
-                  )}
-                </div>
-
-                <h1 className="max-w-3xl text-4xl font-bold leading-tight text-white md:text-5xl">
-                  {place.place_name ?? "Unnamed place"}
-                </h1>
-
-                <p className="mt-3 max-w-2xl text-base leading-7 text-white/85 md:text-lg">
-                  {place.place_description ||
-                    "No description available for this place yet."}
-                </p>
-
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex flex-wrap items-center gap-3 text-sm text-white/90">
-                    <span>{place.place_address ?? "Address unavailable"}</span>
-                    {place.status && (
-                      <span className="rounded-full bg-white/15 px-3 py-1 font-semibold backdrop-blur-sm">
-                        {formatStatus(place.status)}
-                      </span>
-                    )}
-                  </div>
-
-                  {place.place_google_maps_url && (
-                    <a
-                      href={place.place_google_maps_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 font-semibold text-[#24463b] transition hover:bg-[#f7f2e8]"
-                    >
-                      Open in Maps →
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right stat cards */}
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-2">
-  {/* Rating card */}
-  <div className="relative rounded-[2rem] bg-[#f8f5ee] p-7 shadow-sm ring-1 ring-[#e6dece] lg:col-span-2">
-    <div className="absolute right-6 top-4 text-[5.5rem] font-bold leading-none text-[#d8ddd6]">
-      {place.place_rating ? Math.round(Number(place.place_rating)) : "—"}
-    </div>
-
-    <div className="relative z-10">
-      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#dcebdc] text-2xl">
-        ★
+    <div className="p-23 bg-[#f5f2ea]">
+      <div className="mb-3">
+  <button
+    type="button"
+    onClick={() => navigate(-1)}
+    className="inline-flex items-center gap-2 rounded-full border border-[#ddd5c7] bg-white px-4 py-2 text-sm font-semibold text-[#24463b] shadow-sm transition hover:bg-[#f8f5ee]"
+  >
+    <span className="text-base">←</span>
+    <span>Back</span>
+  </button>
+</div>
+ <section className="grid gap-5 lg:grid-cols-12 ">
+  <Navbar />
+  {/* Main feature card */}
+  <div className="rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-[#e7decd] lg:col-span-8">
+    <div className="flex flex-col gap-5 md:flex-row">
+      <div className="w-full md:w-[180px] shrink-0">
+        <img
+          src={photoUrl}
+          alt={place.place_name ?? "Place"}
+          className="h-[220px] w-full rounded-[1.5rem] object-cover"
+        />
       </div>
 
-      <p className="text-2xl font-bold text-[#143f34]">Community Rating</p>
+      <div className="flex flex-1 flex-col">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          {place.category_name && (
+            <span className="rounded-full bg-[#dcebdc] px-3 py-1 text-xs font-semibold text-[#2c5a46]">
+              {place.category_name}
+            </span>
+          )}
 
-      <div className="mt-6 flex items-end justify-between gap-4">
-        <div>
-          <p className="text-6xl font-bold leading-none text-[#143f34]">
-            {place.place_rating ?? "—"}
-          </p>
+          {place.theme_name && (
+            <span className="rounded-full bg-[#f1eee5] px-3 py-1 text-xs font-semibold text-[#6c756f]">
+              {place.theme_name}
+            </span>
+          )}
 
-          <div className="mt-4 flex gap-1 text-[#d8a06f]">
-            <span>★</span>
-            <span>★</span>
-            <span>★</span>
-            <span>★</span>
-            <span>★</span>
-          </div>
+          {(place.place_rating || place.place_total_reviews) && (
+            <span className="ml-auto text-sm font-semibold text-[#4b5b54]">
+              ⭐ {place.place_rating ?? "—"}{" "}
+              <span className="text-[#7e877f]">
+                ({place.place_total_reviews ?? "0"})
+              </span>
+            </span>
+          )}
         </div>
 
-        <div className="text-right">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#9aa19c]">
-            Reviews
-          </p>
-          <p className="mt-2 text-4xl font-bold text-[#143f34]">
-            {place.place_total_reviews ?? "0"}
-          </p>
+        <h1 className="text-3xl font-bold text-[#24463b]">
+          {place.place_name ?? "Unnamed place"}
+        </h1>
+
+        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-[#55635d]">
+          {place.place_description ||
+            "No description available for this place yet."}
+        </p>
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          {place.place_google_maps_url && (
+            <a
+              href={place.place_google_maps_url}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full bg-[#0e5a43] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0a4634]"
+            >
+              Get Directions
+            </a>
+          )}
+
+          {place.place_website && (
+            <a
+              href={place.place_website}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full border border-[#d6d0c1] bg-white px-5 py-3 text-sm font-semibold text-[#24463b] transition hover:bg-[#faf7f0]"
+            >
+              Visit Website
+            </a>
+          )}
         </div>
       </div>
     </div>
   </div>
 
-  {/* Hours card */}
-  <div className="relative rounded-[2rem] bg-[#5f7b5f] p-7 text-white shadow-sm">
+  {/* Right top cards */}
+  <div className="space-y-5 lg:col-span-4">
+    {/* Operational status */}
+    <div className="rounded-[2rem] bg-[#d7ecc9] p-6 shadow-sm ring-1 ring-[#d4e4c9]">
+   
 
-    <div className="relative z-10">
-      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-white/20 text-2xl backdrop-blur-sm">
-        🕒
+  <p className="text-sm text-[#5b735b]">
+    Operational status
+  </p>
+
+  <p className="mt-3 text-s font-bold text-[#1f4f3a]">
+    {place.status ?? "Unknown"}
+  </p>
+
+  <div className="mt-4 max-h-[140px] overflow-y-auto pr-2">
+    {[
+      ["Monday", place.hours?.mon],
+      ["Tuesday", place.hours?.tue],
+      ["Wednesday", place.hours?.wed],
+      ["Thursday", place.hours?.thu],
+      ["Friday", place.hours?.fri],
+      ["Saturday", place.hours?.sat],
+      ["Sunday", place.hours?.sun],
+    ].map(([day, value]) => (
+      <div
+        key={day}
+        className="flex items-center justify-between border-b border-[#c5d9b3] py-2 text-sm text-[#365847]"
+      >
+        <span className="font-medium">{day}</span>
+        <span>{value || "Not available"}</span>
       </div>
-
-      <p className="max-w-[10rem] text-lg font-bold leading-tight">
-        {place.hours?.[todayKey] ?? "Not available"}
-      </p>
-
-      <p className="mt-5 text-sm font-semibold uppercase tracking-[0.16em] text-white/75">
-        Today&apos;s Hours
-      </p>
+    ))}
+</div>
     </div>
-  </div>
 
-  {/* Suburb card */}
-  <div className="relative rounded-[2rem] bg-[#efbf9c] p-7 text-[#5b3825] shadow-sm">
   
+  </div>
 
-    <div className="relative z-10">
-      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-white/30 text-2xl">
-        📍
+  {/* Nearby amenities */}
+<div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#0e5a43] via-[#17684f] to-[#2d7a63] p-8 shadow-sm ring-1 ring-[#d8d9cc] lg:col-span-7">
+  <div className="pointer-events-none absolute -left-16 -top-16 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
+  <div className="pointer-events-none absolute bottom-0 right-0 h-56 w-56 rounded-full bg-[#d7c27a]/15 blur-3xl" />
+
+  <div className="relative z-10">
+    <p className="text-2xl font-semibold text-white">Nearby Amenities</p>
+    <p className="mt-1 text-sm text-[#e7dfbf]">
+      Helpful facilities around this place
+    </p>
+
+    <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      {place.nearby_amenities?.public_toilets?.length ? (
+        <div className="rounded-[1.5rem] border border-white/15 bg-white/10 p-5 text-center backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/35 text-2xl text-white">
+            🚻
+          </div>
+          <p className="text-base font-semibold text-white">Public Toilets</p>
+          <p className="mt-1 text-sm text-white/70">
+            {place.nearby_amenities.public_toilets.length} nearby
+          </p>
+        </div>
+      ) : null}
+
+      {place.nearby_amenities?.street_furniture?.length ? (
+        <div className="rounded-[1.5rem] border border-white/15 bg-white/10 p-5 text-center backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/35 text-2xl text-white">
+            🪑
+          </div>
+          <p className="text-base font-semibold text-white">Street Furniture</p>
+          <p className="mt-1 text-sm text-white/70">
+            {place.nearby_amenities.street_furniture.length} nearby
+          </p>
+        </div>
+      ) : null}
+
+      <div className="rounded-[1.5rem] border border-white/15 bg-white/10 p-5 text-center backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/35 text-2xl text-white">
+          🌳
+        </div>
+        <p className="text-base font-semibold text-white">Green Space</p>
       </div>
 
-      <p className="max-w-[10rem] text-lg font-bold leading-tight">
-        {place.locality_name ?? "Unknown"}
-      </p>
-
-      <p className="mt-5 text-sm font-semibold uppercase tracking-[0.16em] text-[#8b5d44]">
-        Suburb
-      </p>
-
-      <p className="mt-2 text-2xl font-semibold">{place.postcode ?? ""}</p>
+      <div className="rounded-[1.5rem] border border-white/15 bg-white/10 p-5 text-center backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/35 text-2xl text-white">
+          📍
+        </div>
+        <p className="text-base font-semibold text-white">
+          {place.locality_name ?? "Suburb"}
+        </p>
+      </div>
     </div>
   </div>
 </div>
-        </section>
 
-        <section className="mt-10 grid gap-6 lg:grid-cols-[1.1fr_1fr]">
-  {/* Left column */}
-  <div className="space-y-6">
-    {/* Mood tags */}
-    <div className="rounded-[2rem] bg-white p-7 shadow-sm ring-1 ring-[#e7decd]">
-      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#9a7b52]">
-        Place vibe
-      </p>
-      <h2 className="mt-3 text-2xl font-bold">Mood tags</h2>
+  {/* Instead of map: Visit & contribute */}
+<div className="rounded-[2rem] bg-white p-6 shadow-sm ring-1 ring-[#e7decd] lg:col-span-5">
 
-      {place.mood_tags?.length ? (
-        <div className="mt-6 flex flex-wrap gap-4">
-          {place.mood_tags.map((tag) => (
-            <div
-              key={tag.tag_name}
-              className="flex min-w-[190px] items-center justify-between rounded-[1.5rem] bg-[#fbf8f1] px-4 py-4 ring-1 ring-[#ece3d3]"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm ring-1 ring-[#ece3d3]">
-                  {getMoodEmoji(tag.tag_name)}
-                </div>
+  <div className="">
+    <p className="text-sm font-semibold uppercase tracking-[0.1em] text-[#8c8f86]">
+      Current mood
+    </p>
 
-                <div>
-                  <p className="text-base font-bold capitalize text-[#24463b]">
-                    {tag.tag_name}
-                  </p>
-                  <p className="text-xs uppercase tracking-[0.1em] text-[#8a918d]">
-                    mood
-                  </p>
-                </div>
-              </div>
-
-              <div className="text-right">
-                <p className="text-2xl font-bold text-[#24463b]">
-                  {tag.count}
-                </p>
-                <p className="text-xs uppercase tracking-[0.08em] text-[#8a918d]">
-                  votes
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-6 rounded-[1.5rem] border border-dashed border-[#ded5c5] bg-[#fbf8f1] px-6 py-8 text-center">
-          <p className="font-semibold text-[#5b6460]">No mood tags yet</p>
-          <p className="mt-2 text-sm text-[#8a918d]">
-            Be the first to share how this place feels.
-          </p>
-        </div>
-      )}
-    </div>
-
-    {/* Opening hours directly under mood tags */}
-    <div className="rounded-[2rem] bg-white p-7 shadow-sm ring-1 ring-[#e7decd]">
-      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#9a7b52]">
-        Opening hours
-      </p>
-
-      <div className="mt-5 overflow-hidden rounded-[1.5rem] bg-[#fbf8f1] ring-1 ring-[#eee5d5]">
-        {dayLabels.map((dayKey, index) => (
+    {place.mood_tags?.length ? (
+      <div className="mt-3 flex flex-wrap gap-2">
+        {place.mood_tags.map((tag) => (
           <div
-            key={dayKey}
-            className={`flex items-center justify-between px-5 py-4 ${
-              dayKey === todayKey ? "bg-[#edf4ee]" : ""
-            } ${index !== dayLabels.length - 1 ? "border-b border-[#ece3d3]" : ""}`}
+            key={tag.tag_name}
+            className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#24463b] ring-1 ring-[#e6dccb]"
           >
-            <span className="font-semibold text-[#24463b]">
-              {weekdayLabels[dayKey]}
-            </span>
-            <span className="text-[#5f6a65]">
-              {place.hours?.[dayKey] ?? "Not available"}
+            <span className="text-base">{tag.mood_emoji ?? getMoodEmoji(tag.tag_name)}</span>
+            <span className="capitalize">{tag.tag_name}</span>
+            <span className="rounded-full bg-[#1f5b45] px-2 py-0.5 text-xs text-white">
+              {tag.count}
             </span>
           </div>
         ))}
       </div>
-    </div>
+    ) : (
+      <p className="mt-2 text-sm text-[#6d7671]">No mood tags yet.</p>
+    )}
   </div>
 
-  {/* Right column */}
-  <div className="rounded-[2rem] bg-white p-7 shadow-sm ring-1 ring-[#e7decd]">
-    <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#9a7b52]">
-      Nearby amenities
+  <div className="mt-5">
+    <p className="mb-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#8a7a5c]">
+      Add your mood
     </p>
 
-    <div className="mt-5 space-y-6">
-      <div>
-        <h3 className="text-lg font-bold">Public toilets</h3>
+    <div className="space-y-3">
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setIsMoodPickerOpen((open) => !open)}
+          className="flex w-full items-center justify-between rounded-[1.25rem] border border-[#ddd5c7] bg-[#fbf8f1] px-4 py-3 text-left transition hover:bg-white"
+        >
+          <span className="flex items-center gap-3">
+            {selectedMoodToSubmit ? (
+              <>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-xl ring-1 ring-[#ece3d3]">
+                  {getMoodEmoji(selectedMoodToSubmit)}
+                </span>
+                <span className="font-medium capitalize text-[#24463b]">
+                  {selectedMoodToSubmit}
+                </span>
+              </>
+            ) : (
+              <span className="text-sm text-[#7b847e]">Choose a mood tag</span>
+            )}
+          </span>
 
-        {place.nearby_amenities?.public_toilets?.length ? (
-          <div className="mt-3 space-y-3">
-            {place.nearby_amenities.public_toilets
-              .slice(0, 3)
-              .map((toilet) => (
-                <div
-                  key={toilet.toilet_id}
-                  className="rounded-[1.25rem] bg-[#fbf8f1] p-4"
-                >
-                  <p className="font-semibold text-[#24463b]">
-                    {toilet.address ?? "Public toilet"}
-                  </p>
-                  <p className="mt-1 text-sm text-[#6b726d]">
-                    {toilet.distance_m != null
-                      ? `${toilet.distance_m} m away`
-                      : "Distance unavailable"}
-                  </p>
+          <span className="text-xs text-[#7b847e]">▾</span>
+        </button>
 
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {toilet.wheelchair && (
-                      <span className="rounded-full bg-[#e8efe8] px-3 py-1 text-xs font-semibold text-[#1f5b45]">
-                        Wheelchair accessible
-                      </span>
-                    )}
-                    {toilet.baby_facil && (
-                      <span className="rounded-full bg-[#f0ebde] px-3 py-1 text-xs font-semibold text-[#7a6847]">
-                        Baby facilities
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-          </div>
-        ) : (
-          <p className="mt-2 text-sm text-[#6b726d]">
-            No nearby public toilets found.
-          </p>
-        )}
-      </div>
+        {isMoodPickerOpen && (
+          <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-20 max-h-72 overflow-y-auto rounded-[1.25rem] border border-[#e2d8c8] bg-white p-2 shadow-xl">
+            {moodOptions.map((mood) => (
+              <button
+                key={mood.mood_id}
+                type="button"
+                onClick={() => {
+                  setSelectedMoodToSubmit(mood.mood_name);
+                  setIsMoodPickerOpen(false);
+                }}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${
+                  selectedMoodToSubmit === mood.mood_name
+                    ? "bg-[#edf4ee]"
+                    : "hover:bg-[#f8f5ee]"
+                }`}
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f8f5ee] text-xl ring-1 ring-[#ece3d3]">
+                  {getMoodEmoji(mood.mood_name)}
+                </span>
 
-      <div>
-        <h3 className="text-lg font-bold">Street furniture</h3>
-
-        {place.nearby_amenities?.street_furniture?.length ? (
-          <div className="mt-3 space-y-3">
-            {place.nearby_amenities.street_furniture
-              .slice(0, 3)
-              .map((item) => (
-                <div
-                  key={item.gis_id}
-                  className="rounded-[1.25rem] bg-[#fbf8f1] p-4"
-                >
+                <div>
                   <p className="font-semibold capitalize text-[#24463b]">
-                    {item.asset_type ?? "Street furniture"}
+                    {mood.mood_name}
                   </p>
-                  <p className="mt-1 text-sm text-[#6b726d]">
-                    {item.distance_m != null
-                      ? `${item.distance_m} m away`
-                      : "Distance unavailable"}
+                  <p className="text-xs uppercase tracking-[0.08em] text-[#8a918d]">
+                    mood tag
                   </p>
                 </div>
-              ))}
+              </button>
+            ))}
           </div>
-        ) : (
-          <p className="mt-2 text-sm text-[#6b726d]">
-            No nearby street furniture found.
-          </p>
         )}
       </div>
+
+      <label className="flex items-center gap-3 rounded-xl bg-[#fbf8f1] px-4 py-3 text-sm text-[#4f5a56] ring-1 ring-[#ece3d3]">
+        <input
+          type="checkbox"
+          checked={hasVisitedPlace}
+          onChange={(event) => setHasVisitedPlace(event.target.checked)}
+          className="h-4 w-4 accent-[#1f5b45]"
+        />
+        <span>I have been to this place</span>
+      </label>
+
+      <button
+        type="button"
+        onClick={handleAddMoodTag}
+        disabled={isSubmittingMood || !selectedMoodToSubmit || !hasVisitedPlace}
+        className="w-full rounded-full bg-[#0e5a43] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0a4634] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isSubmittingMood ? "Adding..." : "Add mood"}
+      </button>
+
+      {moodSubmitMessage && (
+        <p className="text-sm text-[#5f6a65]">{moodSubmitMessage}</p>
+      )}
     </div>
   </div>
+</div>
 </section>
-
-      </main>
-    </div>
+</div>
   );
 }
