@@ -178,7 +178,7 @@ const handleAddMoodTag = async () => {
   {/* Main feature card */}
   <div className="rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-[#e7decd] lg:col-span-8">
     <div className="flex flex-col gap-5 md:flex-row">
-      <div className="w-full md:w-[180px] shrink-0">
+      <div className="w-full md:w-[240px] shrink-0">
         <img
           src={photoUrl}
           alt={place.place_name ?? "Place"}
@@ -252,13 +252,33 @@ const handleAddMoodTag = async () => {
     <div className="rounded-[2rem] bg-[#d7ecc9] p-6 shadow-sm ring-1 ring-[#d4e4c9]">
    
 
-  <p className="text-sm text-[#5b735b]">
-    Operational status
-  </p>
+  <div className="mb-6 flex items-start justify-between gap-4">
+  <div className="flex items-center gap-2">
+    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/70 text-lg shadow-sm">
+      🕒
+    </span>
 
-  <p className="mt-3 text-s font-bold text-[#1f4f3a]">
+    <div>
+      <p className="text-sm font-medium text-[#3f6b58]">
+        Operational status
+      </p>
+
+      <p className="mt-1 text-xs text-[#5f7a6d]">
+        Current opening information
+      </p>
+    </div>
+  </div>
+
+  <span
+    className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold tracking-wide ${
+      place.status === "OPERATIONAL"
+        ? "bg-[#1f5b45] text-white"
+        : "bg-[#f4f1e7] text-[#7a5f3e]"
+    }`}
+  >
     {place.status ?? "Unknown"}
-  </p>
+  </span>
+</div>
 
   <div className="mt-4 max-h-[140px] overflow-y-auto pr-2">
     {[

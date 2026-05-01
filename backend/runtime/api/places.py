@@ -226,7 +226,7 @@ def register(app: APIGatewayHttpResolver) -> None:
                 query = (
                     query.join(PlaceMood, PlaceMood.place_id == Place.place_id)
                     .join(MoodTag, MoodTag.mood_id == PlaceMood.mood_id)
-                    .filter(PlaceMood.mood_date == melbourne_today())
+                    .filter(PlaceMood.mood_date <= melbourne_today())
                     .filter(PlaceMood.vote_count > 0)
                     .filter(
                         MoodTag.mood_name.in_(db_mood_names)

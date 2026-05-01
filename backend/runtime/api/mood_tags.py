@@ -119,14 +119,13 @@ def fetch_active_mood_summaries(
         FROM {schema}.place_mood pm
         JOIN {schema}.mood_tag mt ON mt.mood_id = pm.mood_id
         WHERE pm.place_id IN :place_ids
-          AND pm.mood_date = :mood_date
           AND pm.vote_count > 0
         ORDER BY pm.vote_count DESC, mt.mood_name
     """).bindparams(bindparam("place_ids", expanding=True))
 
     rows = session.execute(
         sql,
-        {"place_ids": place_ids, "mood_date": current_date or melbourne_today()},
+        {"place_ids": place_ids},
     ).fetchall()
 
     grouped: dict[str, list[MoodTagSummary]] = {place_id: [] for place_id in place_ids}

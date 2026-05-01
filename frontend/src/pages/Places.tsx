@@ -53,7 +53,7 @@ const MELBOURNE_QUERY_REGEX = /^melbourne(?:\s+cbd)?$/i;
 const MELBOURNE_POSTCODE = "3000";
 const LIST_PAGE_SIZE = 20;
 
-const DEFAULT_SELECTED_CATEGORIES = ["park", "playground", "library"];
+const DEFAULT_SELECTED_CATEGORIES = ["park", "playground", "library", "cafe"];
 
 type NominatimResult = {
   lat: string;
@@ -284,14 +284,13 @@ function PlaceCard({ place }: { place: PlaceSummary }) {
 
         <div className="flex w-full gap-3 p-3.5">
           <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl bg-[#eceae5]">
-            {place.place_rating ? (
+            {place.place_first_photo_ref ? (
               <>
-                <span className="text-lg font-bold text-[#0f3b2f]">
-                  {place.place_rating}
-                </span>
-                <span className="text-[9px] uppercase tracking-wider text-[#7f8a86]">
-                  rating
-                </span>
+                <img
+    src={`${place.place_first_photo_ref}`}
+    className="h-40 w-full rounded-2xl object-cover"
+  />
+                
               </>
             ) : (
               <span className="text-2xl">📍</span>
@@ -528,7 +527,7 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
 
   const [page, setPage] = useState(1);
   const [hasInitializedAmenitySelection, setHasInitializedAmenitySelection] =
-    useState(false);
+    useState(true);
 
   const locationTitle = query ? query : "Melbourne CBD";
 

@@ -138,6 +138,8 @@ export function MapFilterOverlay({
     [selectedMoodTags],
   );
 
+  const moodEmojiMap: Record<string, string> = { cosy: "🧸", creative: "🎨", lively: "⚡", outdoorsy: "🌿", quiet: "🤫", relaxed: "😌", social: "🫶", studious: "📚", };
+
   const groupedAmenities = useMemo(() => {
     return amenityChips.reduce<Record<string, AmenityChip[]>>((acc, chip) => {
       const groupKey = getAmenityGroupKey(chip.type);
@@ -165,7 +167,7 @@ const selectedCount = groupCategories.filter((category) =>
             openDropdown.group === groupKey;
 
           return (
-            <div key={groupKey} className="flex justify-end">
+            <div key={groupKey} className=" relative flex justify-end">
               <button
                 type="button"
                 onClick={() =>
@@ -199,7 +201,7 @@ const selectedCount = groupCategories.filter((category) =>
               </button>
 
               {isOpen && (
-                <div className="absolute left-0 top-12 z-[1100] w-64 rounded-2xl border border-[#e5e1d4] bg-[#fffdf6] p-3 shadow-xl">
+                <div className="absolute top-12 z-[1100] w-64 rounded-2xl border border-[#e5e1d4] bg-[#fffdf6] p-3 shadow-xl">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#24463b]">
                       {group.label}
@@ -273,7 +275,7 @@ const selectedCount = groupCategories.filter((category) =>
                 openDropdown?.type === "mood" ? null : { type: "mood", group: "moods" },
               )
             }
-            className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-md backdrop-blur-md transition ${
+            className={`flex items-center  gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-md backdrop-blur-md transition ${
               selectedMoodTags.length > 0
                 ? "border-[#1f5b45] bg-[#f4f1e7] text-[#1f5b45]"
                 : "border-white/80 bg-white/90 text-[#42504b] hover:border-[#1f5b45]/40 hover:text-[#1f5b45]"
@@ -329,7 +331,8 @@ const selectedCount = groupCategories.filter((category) =>
                       <span className="flex items-center gap-2">
                   
 
-                        <span className="capitalize">{mood.mood_name}</span>
+                        <span>{moodEmojiMap[mood.mood_name.toLowerCase()] ?? "🙂"}</span>
+    <span className="capitalize">{mood.mood_name}</span>
                       </span>
 
                       {checked && <span className="text-xs font-bold">✓</span>}
@@ -366,7 +369,7 @@ const selectedCount = groupCategories.filter((category) =>
   </button>
 
   {openDropdown?.type === "amenity" && (
-    <div className="absolute left-0 top-12 z-[1100] max-h-[28rem] w-80 overflow-y-auto rounded-2xl border border-[#e5e1d4] bg-[#fffdf6] p-3 shadow-xl">
+    <div className="absolute right-0 top-12 z-[1100] max-h-[28rem] w-80 overflow-y-auto rounded-2xl border border-[#e5e1d4] bg-[#fffdf6] p-3 shadow-xl">
       <div className="mb-3 flex items-center justify-between">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#24463b]">
           Amenities
