@@ -181,16 +181,21 @@ export interface EventVenue {
   locality_id: number | null;
 }
 
-/** Joined event payload returned by GET /api/events. */
+/** Event payload returned by public/community event endpoints. */
 export interface EventItem {
   event_id: number;
   place_id: string | null;
+  source?: "public" | "community" | null;
   category_name: string | null;
   name: string;
+  event_title?: string | null;
+  event_location?: string | null;
   url: string | null;
   description: string | null;
   datetime_summary: string | null;
   is_free: boolean | null;
+  price?: number | null;
+  is_all_ages?: boolean | null;
   price_min: number | null;
   price_max: number | null;
   is_cancelled: boolean | null;
@@ -199,6 +204,21 @@ export interface EventItem {
   image_url: string | null;
   venue: EventVenue | null;
   sessions: EventSession[];
+}
+
+export interface CreateCommunityEventRequest {
+  title: string;
+  location: string;
+  category_name: string;
+  description: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  is_free: boolean;
+  price: number | null;
+  all_ages: boolean;
+  restriction_text: string | null;
+  image_url?: string | null;
 }
 
 // ---------------------------------------------------------------------------

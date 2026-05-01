@@ -8,6 +8,7 @@
 import { apiClient } from "./api-client";
 import type {
   AmenityParams,
+  CreateCommunityEventRequest,
   EventItem,
   LocalityResponse,
   NearbyAmenitiesResponse,
@@ -72,8 +73,16 @@ export const api = {
       .json<SuburbStatsResponse>(),
 
   /** Public events from CSV-backed mock API. */
-  events: () =>
-    apiClient.get("api/events").json<EventItem[]>(),
+  publicEvents: () =>
+    apiClient.get("api/public-events").json<EventItem[]>(),
+
+  /** User-created community events from CSV-backed mock API. */
+  communityEvents: () =>
+    apiClient.get("api/community-events").json<EventItem[]>(),
+
+  /** Create a community event row in CSV-backed mock API. */
+  createCommunityEvent: (body: CreateCommunityEventRequest) =>
+    apiClient.post("api/community-events", { json: body }).json<EventItem>(),
 
   /** Register interest for an unsupported suburb. */
   waitlist: (body: WaitlistRequest) =>

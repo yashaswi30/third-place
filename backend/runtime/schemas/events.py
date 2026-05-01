@@ -1,4 +1,4 @@
-"""Pydantic response schemas for the events endpoint."""
+"""Pydantic schemas for events endpoints."""
 
 from __future__ import annotations
 
@@ -36,18 +36,23 @@ class EventVenue(BaseModel):
 
 
 class EventItem(BaseModel):
-    """Joined event payload returned by GET /api/events."""
+    """Event payload returned by public/community events APIs."""
 
     event_id: int
     place_id: str | None = None
+    source: str | None = None
 
     category_name: str | None = None
     name: str
+    event_title: str | None = None
+    event_location: str | None = None
     url: str | None = None
     description: str | None = None
     datetime_summary: str | None = None
 
     is_free: bool | None = None
+    price: float | None = None
+    is_all_ages: bool | None = None
     price_min: float | None = None
     price_max: float | None = None
     is_cancelled: bool | None = None
@@ -58,3 +63,20 @@ class EventItem(BaseModel):
 
     venue: EventVenue | None = None
     sessions: list[EventSession] = Field(default_factory=list)
+
+
+class CreateCommunityEventRequest(BaseModel):
+    """Payload for creating a community event."""
+
+    title: str
+    location: str
+    category_name: str
+    description: str
+    event_date: str
+    start_time: str
+    end_time: str
+    is_free: bool
+    price: float | None = None
+    all_ages: bool
+    restriction_text: str | None = None
+    image_url: str | None = None
