@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CATEGORY_MARKER_COLORS,
+  CATEGORY_GROUPS,
   DEFAULT_PLACE_MARKER_COLOR,
-  getPlaceCardColors,
-  getSelectedCategoryLegendItems,
+  getPlaceMarkerBorderColor,
   getPlaceMarkerColor,
 } from "../../components/placesMarkerColors";
 
@@ -33,14 +32,15 @@ describe("places marker colors", () => {
   ] as const;
 
   it("returns mapped category color for known category", () => {
-    expect(getPlaceMarkerColor("park")).toBe(CATEGORY_MARKER_COLORS.park);
-    expect(getPlaceMarkerColor("library")).toBe(CATEGORY_MARKER_COLORS.library);
+    expect(getPlaceMarkerColor("park")).toBe(CATEGORY_GROUPS.parks_and_recreation.color);
+    expect(getPlaceMarkerColor("library")).toBe(CATEGORY_GROUPS.culture_and_learning.color);
   });
 
-  it("covers all current sidebar categories with explicit color keys", () => {
-    const missing = sidebarCategoryNames.filter(
-      (category) => !(category in CATEGORY_MARKER_COLORS),
+  it("covers all current sidebar categories with a category group", () => {
+    const groupedCategories = Object.values(CATEGORY_GROUPS).flatMap(
+      (group) => group.categories,
     );
+    const missing = sidebarCategoryNames.filter((category) => !groupedCategories.includes(category));
     expect(missing).toEqual([]);
   });
 
@@ -52,24 +52,12 @@ describe("places marker colors", () => {
     expect(getPlaceMarkerColor(null)).toBe(DEFAULT_PLACE_MARKER_COLOR);
   });
 
-  it("builds legend items from selected categories with deduplicated order", () => {
-    expect(
-      getSelectedCategoryLegendItems([
-        "park",
-        "library",
-        "park",
-        "unknown_category",
-      ]),
-    ).toEqual([
-      { category: "park", color: CATEGORY_MARKER_COLORS.park },
-      { category: "library", color: CATEGORY_MARKER_COLORS.library },
-      { category: "unknown_category", color: DEFAULT_PLACE_MARKER_COLOR },
-    ]);
-  });
-
-  it("uses the same mapped category color for card accent and label text", () => {
-    const colors = getPlaceCardColors("park");
-    expect(colors.accent).toBe(CATEGORY_MARKER_COLORS.park);
-    expect(colors.labelText).toBe(CATEGORY_MARKER_COLORS.park);
+  it("returns mapped border colors for known categories", () => {
+    expect(getPlaceMarkerBorderColor("park")).toBe(
+      CATEGORY_GROUPS.parks_and_recreation.borderColor,
+    );
+    expect(getPlaceMarkerBorderColor("library")).toBe(
+      CATEGORY_GROUPS.culture_and_learning.borderColor,
+    );
   });
 });
