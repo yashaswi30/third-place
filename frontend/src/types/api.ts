@@ -208,7 +208,10 @@ export interface EventItem {
 
 export interface CreateCommunityEventRequest {
   title: string;
-  location: string;
+  location_name: string;
+  location_type: "place" | "venue";
+  place_id: string | null;
+  venue_id: number | null;
   category_name: string;
   description: string;
   event_date: string;
@@ -219,6 +222,15 @@ export interface CreateCommunityEventRequest {
   all_ages: boolean;
   restriction_text: string | null;
   image_url?: string | null;
+}
+
+export interface EventLocationOption {
+  id: string;
+  label: string;
+  location_type: "place" | "venue";
+  place_id: string | null;
+  venue_id: number | null;
+  address: string | null;
 }
 
 // ---------------------------------------------------------------------------

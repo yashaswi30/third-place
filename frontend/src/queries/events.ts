@@ -12,3 +12,11 @@ export const communityEventsOptions = () =>
     queryKey: ["community-events"] as const,
     queryFn: api.communityEvents,
   });
+
+export const eventLocationOptions = () =>
+  queryOptions({
+    queryKey: ["event-location-options"] as const,
+    queryFn: api.eventLocationOptions,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 30 * 60 * 1000,
+  });

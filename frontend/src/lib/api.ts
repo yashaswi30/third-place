@@ -10,6 +10,7 @@ import type {
   AmenityParams,
   CreateCommunityEventRequest,
   EventItem,
+  EventLocationOption,
   LocalityResponse,
   NearbyAmenitiesResponse,
   PaginatedResponse,
@@ -83,6 +84,10 @@ export const api = {
   /** Create a community event row in CSV-backed mock API. */
   createCommunityEvent: (body: CreateCommunityEventRequest) =>
     apiClient.post("api/community-events", { json: body }).json<EventItem>(),
+
+  /** Searchable location options for create-event form. */
+  eventLocationOptions: () =>
+    apiClient.get("api/event-location-options").json<EventLocationOption[]>(),
 
   /** Register interest for an unsupported suburb. */
   waitlist: (body: WaitlistRequest) =>

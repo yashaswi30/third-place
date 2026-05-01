@@ -69,7 +69,10 @@ class CreateCommunityEventRequest(BaseModel):
     """Payload for creating a community event."""
 
     title: str
-    location: str
+    location_name: str
+    location_type: str
+    place_id: str | None = None
+    venue_id: int | None = None
     category_name: str
     description: str
     event_date: str
@@ -80,3 +83,14 @@ class CreateCommunityEventRequest(BaseModel):
     all_ages: bool
     restriction_text: str | None = None
     image_url: str | None = None
+
+
+class EventLocationOption(BaseModel):
+    """Selectable event location option for create-event form."""
+
+    id: str
+    label: str
+    location_type: str
+    place_id: str | None = None
+    venue_id: int | None = None
+    address: str | None = None

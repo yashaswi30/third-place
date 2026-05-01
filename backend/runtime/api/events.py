@@ -12,7 +12,13 @@ from aws_lambda_powertools import Logger
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response
 from pydantic import ValidationError
 
-from schemas.events import CreateCommunityEventRequest, EventItem, EventSession, EventVenue
+from schemas.events import (
+    CreateCommunityEventRequest,
+    EventItem,
+    EventLocationOption,
+    EventSession,
+    EventVenue,
+)
 
 logger = Logger(child=True)
 
@@ -20,6 +26,7 @@ EVENTS_CSV_GLOB = "public_event_*.csv"
 SESSIONS_CSV = "event_session_2026-04-27_to_2026-05-27.csv"
 VENUES_CSV = "ef_venue.csv"
 PLACE_VENUE_MAP_CSV = "place_venue_map.csv"
+PLACES_CSV = "cleaned_third_place.csv"
 COMMUNITY_EVENTS_CSV = "community_event.csv"
 COMMUNITY_EVENT_HEADERS = [
     "event_id",
@@ -143,6 +150,44 @@ def _read_csv_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+def _load_venue_lookup() -> tuple[dict[int, dict], dict[str, int], list[dict]]:
+    rows = _read_csv_rows(_resolve_csv_path(VENUES_CSV))
+    venues_by_id: dict[int, dict] = {}
+    venue_id_by_name: dict[str, int] = {}
+    for row in rows:
+        venue_id = _parse_int(row.get("venue_id"))
+        if venue_id is None:
+            logger.warning("Skipping malformed venue row", extra={"row": _row_fragment(row)})
+            continue
+        venue_payload = EventVenue(
+            venue_id=venue_id,
+            venue_name=row.get("venue_name"),
+            venue_address=row.get("venue_address"),
+            venue_lat=_parse_float(row.get("venue_lat")),
+            venue_lng=_parse_float(row.get("venue_lng")),
+            locality_id=_parse_int(row.get("locality_id")),
+        ).model_dump(mode="json")
+        venues_by_id[venue_id] = venue_payload
+        venue_name = (row.get("venue_name") or "").strip().lower()
+        if venue_name:
+            venue_id_by_name[venue_name] = venue_id
+    return venues_by_id, venue_id_by_name, rows
+
+
+def _load_place_lookup() -> tuple[dict[str, dict[str, str | None]], list[dict[str, str]]]:
+    rows = _read_csv_rows(_resolve_csv_path(PLACES_CSV))
+    places_by_id: dict[str, dict[str, str | None]] = {}
+    for row in rows:
+        place_id = (row.get("place_id") or "").strip()
+        if not place_id:
+            continue
+        places_by_id[place_id] = {
+            "name": (row.get("original_name") or "").strip() or None,
+            "address": (row.get("formatted_address") or "").strip() or None,
+        }
+    return places_by_id, rows
+
+
 def _row_fragment(row: dict[str, str], max_fields: int = 4) -> dict[str, str]:
     fragment: dict[str, str] = {}
     for key in (
@@ -192,7 +237,11 @@ def _generate_unique_event_id(existing_ids: set[int]) -> int:
     raise RuntimeError("Unable to generate unique 7-digit event ID")
 
 
-def _map_community_row_to_event_item(row: dict[str, str]) -> dict | None:
+def _map_community_row_to_event_item(
+    row: dict[str, str],
+    venues_by_id: dict[int, dict],
+    places_by_id: dict[str, dict[str, str | None]],
+) -> dict | None:
     event_id = _parse_int(row.get("event_id"))
     if event_id is None:
         return None
@@ -211,14 +260,38 @@ def _map_community_row_to_event_item(row: dict[str, str]) -> dict | None:
     restrictions = (row.get("restrictions") or "").strip() or None
     is_all_ages = restrictions == "All ages"
 
+    raw_place_id = (row.get("place_id") or "").strip()
+    venue_id = _parse_int(row.get("venue_id"))
+    mapped_place = places_by_id.get(raw_place_id) if raw_place_id else None
+    mapped_venue = venues_by_id.get(venue_id) if venue_id is not None else None
+    location_label = (
+        (mapped_place or {}).get("name")
+        or (mapped_venue or {}).get("venue_name")
+        or (row.get("location_name") or "").strip()
+        or None
+    )
+    location_address = (
+        (mapped_place or {}).get("address")
+        or (mapped_venue or {}).get("venue_address")
+        or None
+    )
+    venue_payload = None
+    if mapped_venue:
+        venue_payload = mapped_venue
+    elif location_label:
+        venue_payload = EventVenue(venue_id=0, venue_name=location_label, venue_address=location_address).model_dump(
+            mode="json"
+        )
+
     try:
         return EventItem(
             event_id=event_id,
             source="community",
+            place_id=raw_place_id or None,
             category_name=(row.get("category_name") or "").strip() or None,
             name=title,
             event_title=title,
-            event_location=(row.get("venue_id") or "").strip() or None,
+            event_location=location_label,
             description=(row.get("event_desc") or "").strip() or None,
             datetime_summary=(row.get("datetime_summary") or "").strip() or None,
             is_free=is_free,
@@ -226,10 +299,7 @@ def _map_community_row_to_event_item(row: dict[str, str]) -> dict | None:
             is_all_ages=is_all_ages,
             restrictions=restrictions if restrictions != "All ages" else None,
             image_url=(row.get("image_url") or "").strip() or None,
-            venue=EventVenue(
-                venue_id=0,
-                venue_name=(row.get("venue_id") or "").strip() or None,
-            ),
+            venue=venue_payload,
             sessions=[
                 EventSession(
                     session_start=session_start_dt,
@@ -249,8 +319,8 @@ def register(app: APIGatewayHttpResolver) -> None:
         try:
             events_rows = _read_csv_rows(_resolve_latest_csv_path(EVENTS_CSV_GLOB))
             sessions_rows = _read_csv_rows(_resolve_csv_path(SESSIONS_CSV))
-            venues_rows = _read_csv_rows(_resolve_csv_path(VENUES_CSV))
             place_map_rows = _read_csv_rows(_resolve_csv_path(PLACE_VENUE_MAP_CSV))
+            venues_by_id, venue_id_by_name, _ = _load_venue_lookup()
         except (FileNotFoundError, OSError, UnicodeDecodeError, csv.Error):
             logger.exception("Failed to load events data from CSV files")
             return Response(
@@ -258,28 +328,6 @@ def register(app: APIGatewayHttpResolver) -> None:
                 content_type="application/json",
                 body=json.dumps({"message": "Unable to load events data."}),
             )
-
-        venues_by_id: dict[int, dict] = {}
-        venue_id_by_name: dict[str, int] = {}
-        for row in venues_rows:
-            venue_id = _parse_int(row.get("venue_id"))
-            if venue_id is None:
-                logger.warning(
-                    "Skipping malformed venue row",
-                    extra={"row": _row_fragment(row)},
-                )
-                continue
-            venues_by_id[venue_id] = EventVenue(
-                venue_id=venue_id,
-                venue_name=row.get("venue_name"),
-                venue_address=row.get("venue_address"),
-                venue_lat=_parse_float(row.get("venue_lat")),
-                venue_lng=_parse_float(row.get("venue_lng")),
-                locality_id=_parse_int(row.get("locality_id")),
-            ).model_dump(mode="json")
-            venue_name = (row.get("venue_name") or "").strip().lower()
-            if venue_name:
-                venue_id_by_name[venue_name] = venue_id
 
         place_id_by_venue_id: dict[int, str] = {}
         for row in place_map_rows:
@@ -406,6 +454,8 @@ def register(app: APIGatewayHttpResolver) -> None:
         try:
             csv_path = _resolve_csv_path(COMMUNITY_EVENTS_CSV)
             community_rows = _read_csv_rows(csv_path)
+            venues_by_id, _, _ = _load_venue_lookup()
+            places_by_id, _ = _load_place_lookup()
         except FileNotFoundError:
             return []
         except (OSError, UnicodeDecodeError, csv.Error):
@@ -418,10 +468,59 @@ def register(app: APIGatewayHttpResolver) -> None:
 
         payload: list[dict] = []
         for row in community_rows:
-            mapped = _map_community_row_to_event_item(row)
+            mapped = _map_community_row_to_event_item(row, venues_by_id, places_by_id)
             if mapped is not None:
                 payload.append(mapped)
         return payload
+
+    @app.get("/api/event-location-options")
+    def list_event_location_options() -> list[dict] | Response:
+        try:
+            venues_by_id, _, venue_rows = _load_venue_lookup()
+            places_by_id, place_rows = _load_place_lookup()
+        except (FileNotFoundError, OSError, UnicodeDecodeError, csv.Error):
+            logger.exception("Failed to load location options")
+            return Response(
+                status_code=500,
+                content_type="application/json",
+                body=json.dumps({"message": "Unable to load event locations."}),
+            )
+
+        options: list[dict] = []
+        for row in place_rows:
+            place_id = (row.get("place_id") or "").strip()
+            place_name = (row.get("original_name") or "").strip()
+            if not place_id or not place_name:
+                continue
+            options.append(
+                EventLocationOption(
+                    id=f"place:{place_id}",
+                    label=place_name,
+                    location_type="place",
+                    place_id=place_id,
+                    address=(row.get("formatted_address") or "").strip() or None,
+                ).model_dump(mode="json")
+            )
+
+        for row in venue_rows:
+            venue_id = _parse_int(row.get("venue_id"))
+            if venue_id is None:
+                continue
+            venue_name = venues_by_id.get(venue_id, {}).get("venue_name") or ""
+            if not venue_name:
+                continue
+            options.append(
+                EventLocationOption(
+                    id=f"venue:{venue_id}",
+                    label=str(venue_name),
+                    location_type="venue",
+                    venue_id=venue_id,
+                    address=venues_by_id.get(venue_id, {}).get("venue_address"),
+                ).model_dump(mode="json")
+            )
+
+        options.sort(key=lambda option: ((option.get("label") or "").lower(), option.get("location_type") or ""))
+        return options
 
     @app.post("/api/community-events")
     def create_community_event() -> dict | Response:
@@ -432,6 +531,31 @@ def register(app: APIGatewayHttpResolver) -> None:
                 status_code=400,
                 content_type="application/json",
                 body=json.dumps({"message": "Invalid request payload.", "errors": error.errors()}),
+            )
+
+        if request.location_type not in {"place", "venue"}:
+            return Response(
+                status_code=400,
+                content_type="application/json",
+                body=json.dumps({"message": "Invalid location type."}),
+            )
+        if not request.location_name.strip():
+            return Response(
+                status_code=400,
+                content_type="application/json",
+                body=json.dumps({"message": "location_name is required."}),
+            )
+        if request.location_type == "place" and not (request.place_id or "").strip():
+            return Response(
+                status_code=400,
+                content_type="application/json",
+                body=json.dumps({"message": "place_id is required for place locations."}),
+            )
+        if request.location_type == "venue" and request.venue_id is None:
+            return Response(
+                status_code=400,
+                content_type="application/json",
+                body=json.dumps({"message": "venue_id is required for venue locations."}),
             )
 
         if request.is_free and request.price is not None:
@@ -523,8 +647,8 @@ def register(app: APIGatewayHttpResolver) -> None:
 
         created_row = {
             "event_id": str(event_id),
-            "venue_id": request.location.strip(),
-            "place_id": "",
+            "venue_id": str(request.venue_id) if request.location_type == "venue" else "",
+            "place_id": (request.place_id or "").strip() if request.location_type == "place" else "",
             "category_name": request.category_name.strip(),
             "event_title": request.title.strip(),
             "event_desc": normalized_description,
@@ -552,7 +676,14 @@ def register(app: APIGatewayHttpResolver) -> None:
                 body=json.dumps({"message": "Unable to save community event."}),
             )
 
-        mapped = _map_community_row_to_event_item(created_row)
+        try:
+            venues_by_id, _, _ = _load_venue_lookup()
+            places_by_id, _ = _load_place_lookup()
+        except (FileNotFoundError, OSError, UnicodeDecodeError, csv.Error):
+            venues_by_id = {}
+            places_by_id = {}
+        created_row["location_name"] = request.location_name.strip()
+        mapped = _map_community_row_to_event_item(created_row, venues_by_id, places_by_id)
         if mapped is None:
             return Response(
                 status_code=500,

@@ -1,3 +1,5 @@
 event_id,venue_id,place_id,category_name,event_title,event_desc,datetime_summary,session_start,session_end,is_free,price,restrictions,image_url,ingested_at
 2496305,Park,,Sports & Outdoors,Salsa dance for beginners,"Let's dance!","Sat 2 May 2026, 9:00 AM - 10:00 AM",2026-05-02 09:00:00,2026-05-02 10:00:00,True,,All ages,,2026-05-01 13:14:55
 8700644,Library,,Performing Arts,Movie Night - Fight Club,,"Sun 3 May 2026, 6:00 PM - 8:00 PM",2026-05-03 18:00:00,2026-05-03 20:00:00,True,,17+,,2026-05-01 13:24:58
+8303652,,ChIJrdyzeVld1moRFs5VnNfOmrw,Sports & Outdoors,Open Picnic,Bring your own food!,"Sat 2 May 2026, 1:00 PM - 3:00 PM",2026-05-02 13:00:00,2026-05-02 15:00:00,True,,All ages,,2026-05-01 15:09:26
+5867347,,ChIJ6RxLlctC1moReA6DqUtnh_E,"Workshops, Conferences & Classes",Math Study Session,For math lovers,"Fri 1 May 2026, 6:00 PM - 8:00 PM",2026-05-01 18:00:00,2026-05-01 20:00:00,True,,All ages,,2026-05-01 15:15:16

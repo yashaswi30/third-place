@@ -6,8 +6,16 @@ import EventCard from "@/components/EventCard";
 import EventDetailsModal from "@/components/EventDetailsModal";
 import { getEventCategoryColor } from "@/components/eventCategoryColors";
 import { api } from "@/lib/api";
-import { communityEventsOptions, publicEventsOptions } from "@/queries/events";
-import type { CreateCommunityEventRequest, EventItem } from "@/types/api";
+import {
+  communityEventsOptions,
+  eventLocationOptions,
+  publicEventsOptions,
+} from "@/queries/events";
+import type {
+  CreateCommunityEventRequest,
+  EventItem,
+  EventLocationOption,
+} from "@/types/api";
 
 const formatFeaturedDateTime = (value: string | null | undefined) => {
   if (!value) return "Date TBC";
@@ -39,7 +47,8 @@ const sortByUpcoming = (events: EventItem[]) =>
 
 type CreateEventFormState = {
   title: string;
-  location: string;
+  locationQuery: string;
+  selectedLocationId: string;
   category_name: string;
   description: string;
   event_date: string;
@@ -67,7 +76,8 @@ type PriceFilterMode = "all" | "free" | "range";
 
 const initialCreateFormState: CreateEventFormState = {
   title: "",
-  location: "",
+  locationQuery: "",
+  selectedLocationId: "",
   category_name: "",
   description: "",
   event_date: "",
@@ -99,32 +109,32 @@ const parseCreateErrorMessage = (error: unknown) => {
 const wordCount = (value: string) =>
   value.trim().split(/\s+/).filter(Boolean).length;
 
-const toMinutes = (value: string) => {
-  if (!value) return null;
-  const [hourPart, minutePart] = value.split(":");
-  const hour = Number(hourPart);
-  const minute = Number(minutePart);
-  if (Number.isNaN(hour) || Number.isNaN(minute)) return null;
-  return hour * 60 + minute;
-};
+// const toMinutes = (value: string) => {
+//   if (!value) return null;
+//   const [hourPart, minutePart] = value.split(":");
+//   const hour = Number(hourPart);
+//   const minute = Number(minutePart);
+//   if (Number.isNaN(hour) || Number.isNaN(minute)) return null;
+//   return hour * 60 + minute;
+// };
 
-const formatDuration = (start: string, end: string) => {
-  const startMinutes = toMinutes(start);
-  const endMinutes = toMinutes(end);
-  if (
-    startMinutes === null ||
-    endMinutes === null ||
-    endMinutes <= startMinutes
-  ) {
-    return null;
-  }
-  const delta = endMinutes - startMinutes;
-  const hours = Math.floor(delta / 60);
-  const minutes = delta % 60;
-  if (hours > 0 && minutes > 0) return `${hours}h ${minutes}m`;
-  if (hours > 0) return `${hours}h`;
-  return `${minutes}m`;
-};
+// const formatDuration = (start: string, end: string) => {
+//   const startMinutes = toMinutes(start);
+//   const endMinutes = toMinutes(end);
+//   if (
+//     startMinutes === null ||
+//     endMinutes === null ||
+//     endMinutes <= startMinutes
+//   ) {
+//     return null;
+//   }
+//   const delta = endMinutes - startMinutes;
+//   const hours = Math.floor(delta / 60);
+//   const minutes = delta % 60;
+//   if (hours > 0 && minutes > 0) return `${hours}h ${minutes}m`;
+//   if (hours > 0) return `${hours}h`;
+//   return `${minutes}m`;
+// };
 
 const TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
   const totalMinutes = index * 15;
@@ -194,7 +204,6 @@ const Events = () => {
     isError: isCommunityError,
     error: communityError,
   } = useQuery(communityEventsOptions());
-
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
@@ -216,6 +225,18 @@ const Events = () => {
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const filtersRef = useRef<HTMLElement | null>(null);
+  const { data: locationOptions = [], isPending: isLocationOptionsPending } =
+    useQuery({
+      ...eventLocationOptions(),
+      enabled: isCreateModalOpen,
+    });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      queryClient.prefetchQuery(eventLocationOptions());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [queryClient]);
 
   const categoryOptions = useMemo(() => {
     const dynamicCategories = Array.from(
@@ -241,6 +262,22 @@ const Events = () => {
       ).sort((a, b) => a.localeCompare(b)),
     [communityEvents, publicEvents],
   );
+
+  const selectedLocationOption = useMemo(
+    () =>
+      locationOptions.find(
+        (option) => option.id === createForm.selectedLocationId,
+      ) ?? null,
+    [createForm.selectedLocationId, locationOptions],
+  );
+
+  const filteredLocationOptions = useMemo(() => {
+    const query = createForm.locationQuery.trim().toLowerCase();
+    if (!query) return [] as EventLocationOption[];
+    return locationOptions
+      .filter((option) => option.label.toLowerCase().includes(query))
+      .slice(0, 12);
+  }, [createForm.locationQuery, locationOptions]);
 
   const filteredCommunityEvents = useMemo(() => {
     const keyword = keywordFilter.trim().toLowerCase();
@@ -521,7 +558,8 @@ const Events = () => {
 
   const validateCreateForm = () => {
     if (!createForm.title.trim()) return "Event title is required.";
-    if (!createForm.location.trim()) return "Event location is required.";
+    if (!selectedLocationOption)
+      return "Please select a location from the list.";
     if (!createForm.category_name.trim()) return "Event category is required.";
     if (!createForm.description.trim()) return "Event description is required.";
     if (wordCount(createForm.description) > 200)
@@ -552,10 +590,17 @@ const Events = () => {
       setCreateError(validationError);
       return;
     }
+    if (!selectedLocationOption) {
+      setCreateError("Please select a location from the list.");
+      return;
+    }
 
     const payload: CreateCommunityEventRequest = {
       title: createForm.title.trim(),
-      location: createForm.location.trim(),
+      location_name: selectedLocationOption.label,
+      location_type: selectedLocationOption.location_type,
+      place_id: selectedLocationOption.place_id,
+      venue_id: selectedLocationOption.venue_id,
       category_name: createForm.category_name.trim(),
       description: createForm.description.trim(),
       event_date: createForm.event_date,
@@ -582,10 +627,6 @@ const Events = () => {
     : activeFeaturedEvent?.source === "community"
       ? communityPlaceholderImage
       : null;
-  const durationPreview = formatDuration(
-    createForm.start_time,
-    createForm.end_time,
-  );
 
   useEffect(() => {
     if (!toast) return;
@@ -1082,18 +1123,63 @@ const Events = () => {
                 }
                 className="w-full rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
               />
-              <input
-                type="text"
-                placeholder="Event location"
-                value={createForm.location}
-                onChange={(event) =>
-                  setCreateForm((current) => ({
-                    ...current,
-                    location: event.target.value,
-                  }))
-                }
-                className="w-full rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search event location (third places and venues)"
+                  value={createForm.locationQuery}
+                  onChange={(event) =>
+                    setCreateForm((current) => ({
+                      ...current,
+                      locationQuery: event.target.value,
+                      selectedLocationId: "",
+                    }))
+                  }
+                  className="w-full rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
+                />
+                {isLocationOptionsPending && (
+                  <p className="mt-1 text-xs text-[#6f776f]">
+                    Loading locations...
+                  </p>
+                )}
+                {!isLocationOptionsPending &&
+                  createForm.locationQuery.trim() &&
+                  !createForm.selectedLocationId && (
+                    <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-[#ddd8cc] bg-white p-1 shadow-lg">
+                      {filteredLocationOptions.length === 0 ? (
+                        <p className="px-3 py-2 text-xs text-[#6f776f]">
+                          No matching locations.
+                        </p>
+                      ) : (
+                        filteredLocationOptions.map((option) => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() =>
+                              setCreateForm((current) => ({
+                                ...current,
+                                selectedLocationId: option.id,
+                                locationQuery: option.label,
+                              }))
+                            }
+                            className="flex w-full items-start justify-between gap-2 rounded-lg px-3 py-2 text-left hover:bg-[#f3f1ea]"
+                          >
+                            <span>
+                              <span className="block text-sm font-medium text-[#33413d]">
+                                {option.label}
+                              </span>
+                              {option.address && (
+                                <span className="block text-xs text-[#6f776f]">
+                                  {option.address}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+              </div>
               <select
                 value={createForm.category_name}
                 onChange={(event) =>
@@ -1159,11 +1245,6 @@ const Events = () => {
                   ))}
                 </select>
               </div>
-              <p className="text-xs text-[#6f776f]">
-                {durationPreview
-                  ? `Duration: ${durationPreview}`
-                  : "Set start and end times to see duration."}
-              </p>
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <label className="flex items-center gap-2 rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d]">
