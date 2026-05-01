@@ -1,4 +1,6 @@
 import type { EventItem } from "@/types/api";
+import communityPlaceholderImage from "@/assets/birrarung-river.jpg";
+import { getEventCategoryColor } from "@/components/eventCategoryColors";
 
 const formatSessionDate = (value: string | null | undefined) => {
   if (!value) return "Date TBC";
@@ -15,23 +17,31 @@ const formatSessionDate = (value: string | null | undefined) => {
 
 type EventCardProps = {
   event: EventItem;
+  onSeeDetails: (event: EventItem) => void;
 };
 
-const EventCard = ({ event }: EventCardProps) => {
+const EventCard = ({ event, onSeeDetails }: EventCardProps) => {
   const firstSession = event.sessions[0];
   const categoryLabel = event.category_name
-    ? event.category_name.split(",")[0].trim().toUpperCase()
+    ? event.category_name.trim()
     : "EVENT";
+  const categoryLabelColor = getEventCategoryColor(event.category_name);
+  const cardImage =
+    event.image_url ||
+    (event.source === "community" ? communityPlaceholderImage : null);
 
   return (
     <article className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#e0ddd5] bg-[#f7f7f5] shadow-sm">
-      <span className="absolute top-3 left-3 z-10 rounded-full bg-[#e3efe8] px-2 py-0.5 text-[9px] font-semibold tracking-[0.12em] text-[#2e5b4a]">
+      <span
+        className="absolute top-3 left-3 z-10 rounded-full px-3 py-1 text-[11px] font-semibold tracking-[0.08em] text-white ring-2 ring-white/90 shadow-[0_6px_14px_rgba(17,30,25,0.35)]"
+        style={{ backgroundColor: categoryLabelColor, textShadow: "0 1px 2px rgba(0,0,0,0.35)" }}
+      >
         {categoryLabel}
       </span>
       <div className="relative h-32 w-full overflow-hidden bg-[#d9d3c6]">
-        {event.image_url ? (
+        {cardImage ? (
           <img
-            src={event.image_url}
+            src={cardImage}
             alt={event.name}
             className="h-full w-full object-cover"
           />
@@ -50,16 +60,17 @@ const EventCard = ({ event }: EventCardProps) => {
           {event.name}
         </h3>
         <p className="mt-2 text-xs text-[#4f5954]">
-          {event.venue?.venue_name ?? "Venue TBC"}
+          {event.venue?.venue_name ?? event.event_location ?? "Venue TBC"}
         </p>
         <p className="mt-0.5 text-xs text-[#69726c]">
           {event.venue?.venue_address ?? "Address to be announced"}
         </p>
 
-        <div className="mt-auto pt-4">
+        <div className="mt-auto flex justify-end pt-4">
           <button
             type="button"
-            className="mx-auto block rounded-full bg-[#136a45] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#0f5a3b]"
+            onClick={() => onSeeDetails(event)}
+            className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-[#136a45] shadow-[0_6px_16px_rgba(19,106,69,0.24)] transition hover:bg-[#f2f8f5]"
           >
             See Details
           </button>
