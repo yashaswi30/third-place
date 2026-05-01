@@ -183,7 +183,7 @@ def register(app: APIGatewayHttpResolver) -> None:
 
     @app.post("/api/places/<place_id>/mood-tags")
     def submit_place_mood_tag(place_id: str) -> dict:
-        """Submit a mood tag for a place after geolocation validation."""
+        """Submit a mood tag for a place."""
         try:
             request = MoodTagSubmitRequest.model_validate(app.current_event.json_body or {})
         except ValidationError as exc:
@@ -203,12 +203,6 @@ def register(app: APIGatewayHttpResolver) -> None:
             if not mood:
                 raise BadRequestError(f"Invalid mood tag: {request.tag_name}")
 
-            distance_m = _distance_to_place_m(session, place_id, request.user_lat, request.user_lng)
-            if distance_m is None:
-                raise BadRequestError("Place coordinates are not available.")
-            if distance_m > MOOD_SUBMISSION_RADIUS_M:
-                raise ForbiddenError("You must be at the place to submit a mood tag.")
-
             today = melbourne_today()
             count = _upsert_daily_mood_aggregate(
                 session=session,
@@ -224,7 +218,7 @@ def register(app: APIGatewayHttpResolver) -> None:
                 place_id=place_id,
                 tag_name=db_mood_to_api(mood.mood_name),
                 count=count,
-                distance_m=round(distance_m, 1),
+                distance_m=None,
             ).model_dump()
         finally:
             session.close()

@@ -52,4 +52,4 @@ class MoodTagSubmitResponse(BaseModel):
     place_id: str
     tag_name: str
     count: int
-    distance_m: float
+    distance_m: float | None = None
