@@ -149,6 +149,8 @@ const TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
   return { value, label };
 });
 
+const EVENTS_SECTION_PAGE_SIZE = 10;
+
 const startOfDay = (date: Date) => {
   const value = new Date(date);
   value.setHours(0, 0, 0, 0);
@@ -222,6 +224,8 @@ const Events = () => {
   const [priceMinFilter, setPriceMinFilter] = useState("");
   const [priceMaxFilter, setPriceMaxFilter] = useState("");
   const [keywordFilter, setKeywordFilter] = useState("");
+  const [communityPage, setCommunityPage] = useState(1);
+  const [publicPage, setPublicPage] = useState(1);
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const filtersRef = useRef<HTMLElement | null>(null);
@@ -476,6 +480,27 @@ const Events = () => {
     specificDateTo,
     whenFilter,
   ]);
+
+  const communityTotalPages = Math.max(
+    1,
+    Math.ceil(filteredCommunityEvents.length / EVENTS_SECTION_PAGE_SIZE),
+  );
+  const publicTotalPages = Math.max(
+    1,
+    Math.ceil(filteredPublicEvents.length / EVENTS_SECTION_PAGE_SIZE),
+  );
+  const effectiveCommunityPage = Math.min(communityPage, communityTotalPages);
+  const effectivePublicPage = Math.min(publicPage, publicTotalPages);
+
+  const pagedCommunityEvents = useMemo(() => {
+    const start = (effectiveCommunityPage - 1) * EVENTS_SECTION_PAGE_SIZE;
+    return filteredCommunityEvents.slice(start, start + EVENTS_SECTION_PAGE_SIZE);
+  }, [effectiveCommunityPage, filteredCommunityEvents]);
+
+  const pagedPublicEvents = useMemo(() => {
+    const start = (effectivePublicPage - 1) * EVENTS_SECTION_PAGE_SIZE;
+    return filteredPublicEvents.slice(start, start + EVENTS_SECTION_PAGE_SIZE);
+  }, [effectivePublicPage, filteredPublicEvents]);
 
   const featuredEvents = useMemo(() => {
     const communitySorted = sortByUpcoming(filteredCommunityEvents);
@@ -1026,17 +1051,48 @@ const Events = () => {
                 No community events yet.
               </p>
             ) : (
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-                {filteredCommunityEvents.map((event) => (
-                  <EventCard
-                    key={`community-${event.event_id}`}
-                    event={event}
-                    onSeeDetails={(clickedEvent) =>
-                      setSelectedEvent(clickedEvent)
-                    }
-                  />
-                ))}
-              </div>
+              <>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                  {pagedCommunityEvents.map((event) => (
+                    <EventCard
+                      key={`community-${event.event_id}`}
+                      event={event}
+                      onSeeDetails={(clickedEvent) =>
+                        setSelectedEvent(clickedEvent)
+                      }
+                    />
+                  ))}
+                </div>
+                {communityTotalPages > 1 && (
+                  <div className="mt-4 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCommunityPage((current) => Math.max(1, current - 1))
+                      }
+                      disabled={effectiveCommunityPage === 1}
+                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Prev
+                    </button>
+                    <span className="text-xs text-[#5f6963]">
+                      Page {effectiveCommunityPage} of {communityTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCommunityPage((current) =>
+                          Math.min(communityTotalPages, current + 1),
+                        )
+                      }
+                      disabled={effectiveCommunityPage === communityTotalPages}
+                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </section>
 
@@ -1049,17 +1105,48 @@ const Events = () => {
                 No public events available.
               </p>
             ) : (
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-                {filteredPublicEvents.map((event) => (
-                  <EventCard
-                    key={`public-${event.event_id}`}
-                    event={event}
-                    onSeeDetails={(clickedEvent) =>
-                      setSelectedEvent(clickedEvent)
-                    }
-                  />
-                ))}
-              </div>
+              <>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                  {pagedPublicEvents.map((event) => (
+                    <EventCard
+                      key={`public-${event.event_id}`}
+                      event={event}
+                      onSeeDetails={(clickedEvent) =>
+                        setSelectedEvent(clickedEvent)
+                      }
+                    />
+                  ))}
+                </div>
+                {publicTotalPages > 1 && (
+                  <div className="mt-4 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPublicPage((current) => Math.max(1, current - 1))
+                      }
+                      disabled={effectivePublicPage === 1}
+                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Prev
+                    </button>
+                    <span className="text-xs text-[#5f6963]">
+                      Page {effectivePublicPage} of {publicTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPublicPage((current) =>
+                          Math.min(publicTotalPages, current + 1),
+                        )
+                      }
+                      disabled={effectivePublicPage === publicTotalPages}
+                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </section>
         </>
