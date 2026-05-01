@@ -93,6 +93,7 @@ class _CodeBundling:
 
     def try_bundle(self, output_dir: str, *, image: DockerImage, **kwargs) -> bool:
         source_dir = os.path.join(os.path.dirname(__file__), "..", "runtime")
+        raw_data_dir = os.path.join(os.path.dirname(__file__), "..", "raw_data")
 
         for item in os.listdir(source_dir):
             if item in self._EXCLUDE or item.startswith("."):
@@ -103,6 +104,9 @@ class _CodeBundling:
                 shutil.copytree(src, dst, dirs_exist_ok=True)
             else:
                 shutil.copy2(src, dst)
+
+        if os.path.isdir(raw_data_dir):
+            shutil.copytree(raw_data_dir, os.path.join(output_dir, "raw_data"), dirs_exist_ok=True)
 
         return True
 
@@ -250,6 +254,9 @@ class BackendStack(Stack):
             ("/api/places/{place_id}", [HttpMethod.GET]),
             ("/api/places/{place_id}/mood-tags", [HttpMethod.GET, HttpMethod.POST]),
             ("/api/mood-tags", [HttpMethod.GET]),
+            ("/api/public-events", [HttpMethod.GET]),
+            ("/api/community-events", [HttpMethod.GET, HttpMethod.POST]),
+            ("/api/event-location-options", [HttpMethod.GET]),
             ("/api/popular-places", [HttpMethod.GET]),
             ("/api/localities", [HttpMethod.GET]),
             ("/api/categories", [HttpMethod.GET]),

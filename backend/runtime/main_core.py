@@ -7,6 +7,10 @@ Handles high-traffic, lightweight ORM queries:
   - GET  /api/places/<place_id>
   - GET  /api/localities
   - GET  /api/categories
+  - GET  /api/public-events
+  - GET  /api/community-events
+  - POST /api/community-events
+  - GET  /api/event-location-options
   - POST /api/waitlist
   - GET  /           (root status)
   - GET  /health     (shallow health check)
@@ -21,7 +25,7 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, CORSConfig
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-from api import categories, localities, mood_tags, places, waitlist
+from api import categories, events, localities, mood_tags, places, waitlist
 
 # ---------------------------------------------------------------------------
 # Resolver setup
@@ -46,6 +50,7 @@ localities.register(app)
 categories.register(app)
 mood_tags.register(app)
 waitlist.register(app)
+events.register(app)
 
 
 # ---------------------------------------------------------------------------

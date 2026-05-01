@@ -6,11 +6,10 @@ contains the expected Lambda function and API Gateway resources.
 from __future__ import annotations
 
 from functools import lru_cache
-
 import aws_cdk as cdk
 import aws_cdk.assertions as assertions
 
-from backend.backend_stack import BackendStack
+from backend.backend_stack import BackendStack, _CodeBundling
 
 
 @lru_cache(maxsize=None)
@@ -195,3 +194,25 @@ class TestBackendStack:
             "AWS::ApiGatewayV2::Route",
             {"RouteKey": "POST /api/places/{place_id}/mood-tags"},
         )
+
+    def test_event_routes_created(self):
+        template = _synth_template()
+        for route_key in (
+            "GET /api/public-events",
+            "GET /api/community-events",
+            "POST /api/community-events",
+            "GET /api/event-location-options",
+        ):
+            template.has_resource_properties(
+                "AWS::ApiGatewayV2::Route",
+                {"RouteKey": route_key},
+            )
+
+    def test_code_bundle_includes_raw_data_for_events(self, tmp_path):
+        bundler = _CodeBundling()
+
+        assert bundler.try_bundle(str(tmp_path), image=None)
+
+        assert (tmp_path / "raw_data" / "public_event_2026-04-29_to_2026-05-29.csv").exists()
+        assert (tmp_path / "raw_data" / "community_event.csv").exists()
+        assert (tmp_path / "api" / "events.py").exists()

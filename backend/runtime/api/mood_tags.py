@@ -206,7 +206,7 @@ def register(app: APIGatewayHttpResolver) -> None:
             distance_m = _distance_to_place_m(session, place_id, request.user_lat, request.user_lng)
             if distance_m is None:
                 raise BadRequestError("Place coordinates are not available.")
-            if distance_m < MOOD_SUBMISSION_RADIUS_M:
+            if distance_m > MOOD_SUBMISSION_RADIUS_M:
                 raise ForbiddenError("You must be at the place to submit a mood tag.")
 
             today = melbourne_today()

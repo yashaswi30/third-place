@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import random
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -28,6 +30,7 @@ VENUES_CSV = "ef_venue.csv"
 PLACE_VENUE_MAP_CSV = "place_venue_map.csv"
 PLACES_CSV = "cleaned_third_place.csv"
 COMMUNITY_EVENTS_CSV = "community_event.csv"
+COMMUNITY_EVENTS_WRITABLE_DIR_ENV = "COMMUNITY_EVENTS_WRITABLE_DIR"
 COMMUNITY_EVENT_HEADERS = [
     "event_id",
     "venue_id",
@@ -127,22 +130,56 @@ def _word_count(value: str) -> int:
     return len([part for part in value.strip().split() if part])
 
 
+def _raw_data_dir() -> Path:
+    """Return the raw data directory for local dev or Lambda packaging."""
+    current_file = Path(__file__).resolve()
+    candidates = [
+        current_file.parents[1] / "raw_data",
+        current_file.parents[2] / "raw_data",
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]
+
+
 def _resolve_csv_path(filename: str) -> Path:
-    """Resolve CSV files from this repository's backend/raw_data."""
-    csv_path = Path(__file__).resolve().parents[2] / "raw_data" / filename
+    """Resolve CSV files from backend/raw_data."""
+    csv_path = _raw_data_dir() / filename
     if csv_path.exists():
         return csv_path
     raise FileNotFoundError(f"Could not locate {filename} in backend/raw_data: {csv_path}")
 
 
 def _resolve_latest_csv_path(glob_pattern: str) -> Path:
-    raw_data_dir = Path(__file__).resolve().parents[2] / "raw_data"
+    raw_data_dir = _raw_data_dir()
     matches = sorted(raw_data_dir.glob(glob_pattern))
     if matches:
         return matches[-1]
     raise FileNotFoundError(
         f"Could not locate CSV matching '{glob_pattern}' in backend/raw_data: {raw_data_dir}"
     )
+
+
+def _resolve_readable_community_csv_path() -> Path:
+    writable_path = _writable_community_csv_path()
+    if writable_path.exists():
+        return writable_path
+    return _resolve_csv_path(COMMUNITY_EVENTS_CSV)
+
+
+def _resolve_writable_community_csv_path() -> Path:
+    writable_path = _writable_community_csv_path()
+    source_path = _resolve_csv_path(COMMUNITY_EVENTS_CSV)
+    writable_path.parent.mkdir(parents=True, exist_ok=True)
+    if not writable_path.exists():
+        shutil.copy2(source_path, writable_path)
+    return writable_path
+
+
+def _writable_community_csv_path() -> Path:
+    writable_dir = os.getenv(COMMUNITY_EVENTS_WRITABLE_DIR_ENV, "/tmp/third-places")
+    return Path(writable_dir) / COMMUNITY_EVENTS_CSV
 
 
 def _read_csv_rows(path: Path) -> list[dict[str, str]]:
@@ -452,7 +489,7 @@ def register(app: APIGatewayHttpResolver) -> None:
     @app.get("/api/community-events")
     def list_community_events() -> list[dict] | Response:
         try:
-            csv_path = _resolve_csv_path(COMMUNITY_EVENTS_CSV)
+            csv_path = _resolve_readable_community_csv_path()
             community_rows = _read_csv_rows(csv_path)
             venues_by_id, _, _ = _load_venue_lookup()
             places_by_id, _ = _load_place_lookup()
@@ -623,7 +660,7 @@ def register(app: APIGatewayHttpResolver) -> None:
         except (FileNotFoundError, OSError, UnicodeDecodeError, csv.Error):
             public_rows = []
 
-        csv_path = Path(__file__).resolve().parents[2] / "raw_data" / COMMUNITY_EVENTS_CSV
+        csv_path = _resolve_writable_community_csv_path()
         _ensure_community_csv(csv_path)
         try:
             community_rows = _read_csv_rows(csv_path)
