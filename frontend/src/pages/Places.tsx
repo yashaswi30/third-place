@@ -53,7 +53,7 @@ const MELBOURNE_QUERY_REGEX = /^melbourne(?:\s+cbd)?$/i;
 const MELBOURNE_POSTCODE = "3000";
 const LIST_PAGE_SIZE = 20;
 
-const DEFAULT_SELECTED_CATEGORIES = ["park", "playground", "library", "cafe"];
+const DEFAULT_SELECTED_CATEGORIES = ["park", "playground", "library", "cafe", "shopping"];
 
 type NominatimResult = {
   lat: string;
@@ -197,6 +197,8 @@ const getPlaceCardColors = (category?: string | null) => {
   };
 };
 
+
+
 // ---------------------------------------------------------------------------
 // Map updater
 // ---------------------------------------------------------------------------
@@ -270,63 +272,73 @@ function PlaceListSkeleton() {
 // ---------------------------------------------------------------------------
 // Place card
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Place card
+// ---------------------------------------------------------------------------
 
-function PlaceCard({ place }: { place: PlaceSummary }) {
-  const categoryColors = getPlaceCardColors(place.category_name);
+type PlaceCardProps = {
+  place: PlaceSummary;
+  onPlaceClick: (placeName: string) => void;
+};
+
+function PlaceCard({ place, onPlaceClick }: PlaceCardProps) {
+  const colors = getPlaceCardColors(place.category_name);
 
   return (
-    <article className="h-full overflow-hidden rounded-2xl border border-[#dfdfdc] bg-[#f7f7f5]">
-      <div className="flex h-full items-stretch">
-        <div
-          className="w-1.5"
-          style={{ backgroundColor: categoryColors.accent }}
-        />
+    <button
+      type="button"
+onClick={() => onPlaceClick(place.place_name ?? "")}
+      className="block h-full w-full text-left"
+      aria-label={`Search for ${place.place_name}`}
+    >
+      <article className="h-full overflow-hidden rounded-2xl border border-[#dfdfdc] bg-[#f7f7f5] transition hover:-translate-y-0.5 hover:shadow-md">
+        <div className="flex h-full items-stretch">
+          <div
+            className="w-1.5"
+            style={{ backgroundColor: colors.accent }}
+          />
 
-        <div className="flex w-full gap-3 p-3.5">
-          <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl bg-[#eceae5]">
-            {place.place_first_photo_ref ? (
-              <>
+          <div className="flex w-full gap-3 p-3.5">
+            <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl bg-[#eceae5]">
+              {place.place_first_photo_ref ? (
                 <img
-    src={`${place.place_first_photo_ref}`}
-    className="h-40 w-full rounded-2xl object-cover"
-  />
-                
-              </>
-            ) : (
-              <span className="text-2xl">📍</span>
-            )}
-          </div>
-
-          <div className="min-w-0">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-lg font-semibold text-[#202523]">
-                {place.place_name}
-              </h2>
-
-              <span
-                className="whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold"
-                style={{
-                  backgroundColor: categoryColors.labelBg,
-                  color: categoryColors.labelText,
-                }}
-              >
-                {place.category_name
-                  ? formatCategoryLabel(place.category_name)
-                  : "Place"}
-              </span>
+                  src={place.place_first_photo_ref}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="text-2xl">📍</span>
+              )}
             </div>
 
-            <p className="mt-1 text-sm leading-snug text-[#4a504f]">
-              {place.place_address}
-            </p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="text-lg font-semibold text-[#202523]">
+                  {place.place_name}
+                </h2>
 
+                <span
+                  className="whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold"
+                  style={{
+                    backgroundColor: colors.labelBg,
+                    color: colors.labelText,
+                  }}
+                >
+                  {place.category_name
+                    ? formatCategoryLabel(place.category_name)
+                    : "Place"}
+                </span>
+              </div>
+
+              <p className="mt-1 text-sm leading-snug text-[#4a504f]">
+                {place.place_address}
+              </p>
+            </div>
           </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </button>
   );
 }
-
 function SelectedPlaceCard({
   place,
   isLoading,
@@ -688,6 +700,7 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
     return () => abortController.abort();
   }, [query]);
 
+
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -861,10 +874,22 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
       </p>
     ) : (
       <div className="space-y-3">
-        {filteredPlaces.map((place) => (
-          <PlaceCard key={place.place_id} place={place} />
-        ))}
-      </div>
+  {filteredPlaces.map((place) => (
+    <PlaceCard
+      key={place.place_id}
+      place={place}
+      onPlaceClick={(placeName) => {
+    const nextQuery = placeName.trim();
+
+    if (!nextQuery) return;
+
+    setSearchInput(nextQuery);
+    setSearchParams({ query: nextQuery });
+  }}
+      
+    />
+  ))}
+</div>
     )}
   </div>
 </div>

@@ -9,16 +9,16 @@ const Home = () => {
         <LandingHero />
       </div>
 
-      <div className="pt-2 mb-2">
-        <PlaceCarousel />
-      </div>
+     <PlaceCarousel
+
+/>
 
       <section className="bg-[#f5f2ea] px-6 py-20 md:px-12 lg:px-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:items-start">
           <div>
             
 
-            <h2 className="max-w-md whitespace-nowrap text-5xl font-bold leading-[0.95] text-[#0f3b2f] mb-5 md:text-6xl">
+            <h2 className="max-w-md whitespace-nowrap text-4xl font-bold leading-[0.95] text-[#0f3b2f] mb-5 md:text-5xl">
               What is a Third Place?
             </h2>
             <p className="mb-3 text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
