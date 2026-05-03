@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { moodTagsOptions, placeDetailOptions } from "@/queries/places";
 import Navbar from "@/components/Navbar";
 
-
 type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
 const dayLabels: DayKey[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -54,84 +53,83 @@ export default function PlaceDetail() {
 
   const todayKey = useMemo(() => getTodayKey(), []);
 
-
   const queryClient = useQueryClient();
 
-const [selectedMoodToSubmit, setSelectedMoodToSubmit] = useState("");
-const [isSubmittingMood, setIsSubmittingMood] = useState(false);
-const [moodSubmitMessage, setMoodSubmitMessage] = useState("");
-const [isMoodPickerOpen, setIsMoodPickerOpen] = useState(false);
-const { data: moodOptions = [] } = useQuery(moodTagsOptions());
-const [hasVisitedPlace, setHasVisitedPlace] = useState(false);
+  const [selectedMoodToSubmit, setSelectedMoodToSubmit] = useState("");
+  const [isSubmittingMood, setIsSubmittingMood] = useState(false);
+  const [moodSubmitMessage, setMoodSubmitMessage] = useState("");
+  const [isMoodPickerOpen, setIsMoodPickerOpen] = useState(false);
+  const { data: moodOptions = [] } = useQuery(moodTagsOptions());
+  const [hasVisitedPlace, setHasVisitedPlace] = useState(false);
 
-const handleAddMoodTag = async () => {
-  if (!place?.place_id) return;
+  const handleAddMoodTag = async () => {
+    if (!place?.place_id) return;
 
-  if (!selectedMoodToSubmit) {
-    setMoodSubmitMessage("Please choose a mood tag first.");
-    return;
-  }
+    if (!selectedMoodToSubmit) {
+      setMoodSubmitMessage("Please choose a mood tag first.");
+      return;
+    }
 
-  setMoodSubmitMessage("");
-  setIsSubmittingMood(true);
+    setMoodSubmitMessage("");
+    setIsSubmittingMood(true);
 
-  try {
-    const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true,
-        timeout: 10000,
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+        });
       });
-    });
 
-    const response = await fetch(
-      `${import.meta.env.VITE_API_URL ?? "http://localhost:8000"}/api/places/${encodeURIComponent(place.place_id)}/mood-tags`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL ?? "http://localhost:8000"}/api/places/${encodeURIComponent(place.place_id)}/mood-tags`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            tag_name: selectedMoodToSubmit,
+            user_lat: position.coords.latitude,
+            user_lng: position.coords.longitude,
+          }),
         },
-        body: JSON.stringify({
-          tag_name: selectedMoodToSubmit,
-          user_lat: position.coords.latitude,
-          user_lng: position.coords.longitude,
-        }),
-      },
-    );
+      );
 
-    const data = await response.json();
+      const data = await response.json();
 
-    if (!response.ok) {
-      throw new Error(data?.message || "Failed to submit mood tag.");
+      if (!response.ok) {
+        throw new Error(data?.message || "Failed to submit mood tag.");
+      }
+
+      setMoodSubmitMessage("Mood tag added successfully.");
+      setSelectedMoodToSubmit("");
+
+      await queryClient.invalidateQueries({
+        queryKey: ["places", "detail", place.place_id],
+      });
+
+      await queryClient.invalidateQueries({
+        queryKey: ["places"],
+      });
+    } catch (error) {
+      if (error instanceof GeolocationPositionError) {
+        setMoodSubmitMessage("Location access is required to add a mood tag.");
+      } else if (error instanceof Error) {
+        setMoodSubmitMessage(error.message);
+      } else {
+        setMoodSubmitMessage("Failed to submit mood tag.");
+      }
+    } finally {
+      setIsSubmittingMood(false);
     }
-
-    setMoodSubmitMessage("Mood tag added successfully.");
-    setSelectedMoodToSubmit("");
-
-    await queryClient.invalidateQueries({
-      queryKey: ["places", "detail", place.place_id],
-    });
-
-    await queryClient.invalidateQueries({
-      queryKey: ["places"],
-    });
-  } catch (error) {
-    if (error instanceof GeolocationPositionError) {
-      setMoodSubmitMessage("Location access is required to add a mood tag.");
-    } else if (error instanceof Error) {
-      setMoodSubmitMessage(error.message);
-    } else {
-      setMoodSubmitMessage("Failed to submit mood tag.");
-    }
-  } finally {
-    setIsSubmittingMood(false);
-  }
-};
+  };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#f5f2ea] text-[#24463b]">
+      <div className="min-h-screen bg-[#ffffff] text-[#24463b]">
         <Navbar />
-        <main className="mx-auto max-w-7xl px-6 py-10">
+        <main className="mx-auto max-w-[1200px] px-6 py-8">
           <p className="text-lg font-semibold">Loading place details...</p>
         </main>
       </div>
@@ -140,15 +138,16 @@ const handleAddMoodTag = async () => {
 
   if (isError || !place) {
     return (
-      <div className="min-h-screen bg-[#f5f2ea] text-[#24463b]">
-        <Navbar  />
-        <main className="mx-auto max-w-7xl px-6 py-10">
+      <div className="min-h-screen bg-[#ffffff] text-[#24463b]">
+        <Navbar />
+        <main className="mx-auto max-w-[1200px] px-6 py-8">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="mb-6 inline-flex items-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#24463b] shadow-sm ring-1 ring-[#e4dccb]"
+            className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#d8e2d1] bg-[#f2f4ec] px-4 py-2 text-sm font-semibold text-[#163b2d] shadow-sm transition hover:bg-[#eef3e7]"
           >
-            ← Back
+            <span>←</span>
+            <span>Back</span>
           </button>
           <p className="text-lg font-semibold">Could not load place details.</p>
         </main>
@@ -161,322 +160,327 @@ const handleAddMoodTag = async () => {
       ? place.place_first_photo_ref
       : "/placeholder-place.jpg";
 
-  return (
-    <div className="p-23 bg-[#f5f2ea]">
-      <div className="mb-3">
-  <button
-    type="button"
-    onClick={() => navigate(-1)}
-    className="inline-flex items-center gap-2 rounded-full border border-[#ddd5c7] bg-white px-4 py-2 text-sm font-semibold text-[#24463b] shadow-sm transition hover:bg-[#f8f5ee]"
-  >
-    <span className="text-base">←</span>
-    <span>Back</span>
-  </button>
-</div>
- <section className="grid gap-5 lg:grid-cols-12 ">
-  <Navbar />
-  {/* Main feature card */}
-  <div className="rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-[#e7decd] lg:col-span-8">
-    <div className="flex flex-col gap-5 md:flex-row">
-      <div className="w-full md:w-[240px] shrink-0">
-        <img
-          src={photoUrl}
-          alt={place.place_name ?? "Place"}
-          className="h-[220px] w-full rounded-[1.5rem] object-cover"
-        />
+  const amenityCards = [
+    place.nearby_amenities?.public_toilets?.length
+      ? {
+          key: "toilets",
+          icon: "🚻",
+          title: "Public Toilets",
+          subtitle: `${place.nearby_amenities.public_toilets.length} nearby`,
+        }
+      : null,
+    place.nearby_amenities?.street_furniture?.length
+      ? {
+          key: "furniture",
+          icon: "🪑",
+          title: "Street Furniture",
+          subtitle: `${place.nearby_amenities.street_furniture.length} nearby`,
+        }
+      : null,
+  ].filter(Boolean) as Array<{
+    key: string;
+    icon: string;
+    title: string;
+    subtitle: string;
+  }>;
+return (
+  <div className="min-h-screen bg-[#f8f8f6] text-[#1f2f28]">
+    <Navbar />
+
+    <main className="mx-auto max-w-[1280px] px-6 py-8">
+      
+
+      {/* Top heading row */}
+      <section>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between mt-18">
+          <div className="flex flex-row gap-4">
+                <div className="mb-5">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd6] bg-white px-4 py-2 text-sm font-semibold text-[#1f3b2f] transition hover:bg-[#f2f5ef]"
+        >
+          <span>←</span>
+          <span>Back</span>
+        </button>
       </div>
+          <div>
+            <h1 className="text-4xl font-bold tracking-[-0.03em] text-[#18261f]">
+              {place.place_name ?? "Unnamed place"}
+            </h1>
 
-      <div className="flex flex-1 flex-col">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          {place.category_name && (
-            <span className="rounded-full bg-[#dcebdc] px-3 py-1 text-xs font-semibold text-[#2c5a46]">
-              {place.category_name}
-            </span>
-          )}
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#54635b]">
+              {place.place_rating ? (
+                <span>
+                  <span className="ml-1 text-[#d4a400]">★ </span>
+                  {place.place_rating}
+                  
+                </span>
+              ) : null}
 
-          {place.theme_name && (
-            <span className="rounded-full bg-[#f1eee5] px-3 py-1 text-xs font-semibold text-[#6c756f]">
-              {place.theme_name}
-            </span>
-          )}
+              {place.place_total_reviews ? (
+                <span>({place.place_total_reviews} reviews)</span>
+              ) : null}
 
-          {(place.place_rating || place.place_total_reviews) && (
-            <span className="ml-auto text-sm font-semibold text-[#4b5b54]">
-              ⭐ {place.place_rating ?? "—"}{" "}
-              <span className="text-[#7e877f]">
-                ({place.place_total_reviews ?? "0"})
-              </span>
+              {(place.place_rating || place.place_total_reviews) && (
+                <span>·</span>
+              )}
+
+              {place.category_name ? <span>{place.category_name}</span> : null}
+
+              {place.locality_name ? (
+                <>
+                  <span>in</span>
+                  <span>
+                    {place.locality_name}
+                    {place.postcode ? `, ${place.postcode}` : ""}
+                  </span>
+                </>
+              ) : null}
+
+              <span>·</span>
+
+              <span className="text-[#1f7a34]">{formatStatus(place.status)}</span>
+            </div>
+          </div>
+          </div>
+
+         <div className="mt-5 flex flex-wrap gap-3">
+        {place.place_google_maps_url && (
+          <a
+            href={place.place_google_maps_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-[1rem] bg-[#0e5a43] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#0a4634]"
+          >
+            <span>↗</span>
+            <span>Get Directions</span>
+          </a>
+        )}
+
+        {place.place_website && (
+          <a
+            href={place.place_website}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-[1rem] border border-[#cfd6ce] bg-white px-6 py-3.5 text-sm font-semibold text-[#1f3b2f] transition hover:bg-[#f3f6f1]"
+          >
+            <span>Visit Website</span>
+          </a>
+        )}
+      </div>
+        </div>
+      </section>
+
+<section className="mt-8 grid gap-6 lg:grid-cols-[1.45fr_0.9fr_0.9fr]">
+  {/* LEFT: IMAGE + DESCRIPTION + BUTTONS */}
+  <div>
+    <img
+      src={photoUrl}
+      alt={place.place_name ?? "Place"}
+      className="h-[360px] w-full rounded-[1.75rem] object-cover"
+    />
+
+    <div className="mt-3  pt-3">
+      <p className="max-w-[840px] text-base leading-8 text-[#46554d]">
+        {place.place_description ||
+          "No description available for this place yet."}
+      </p>
+
+      
+    </div>
+  </div>
+
+  {/* MIDDLE: CURRENT MOOD */}
+  <div className="rounded-[1.75rem] bg-[#f1f4ee] p-5">
+    <h2 className="text-2xl font-semibold text-[#18261f]">How People Feel Here</h2>
+
+    <div className="mt-4 rounded-[1.25rem] bg-[#f7f9f5] p-4">
+      {place.mood_tags?.length ? (
+        <div className="space-y-3">
+          {place.mood_tags.map((tag) => (
+            <div
+              key={tag.tag_name}
+              className="flex items-center justify-between rounded-[1rem] bg-white px-4 py-3"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#d9ecdb] text-lg">
+                  {tag.mood_emoji ?? getMoodEmoji(tag.tag_name)}
+                </div>
+
+                <div>
+                  <p className="font-semibold capitalize text-[#163b2d]">
+                    {tag.tag_name}
+                  </p>
+                  <p className="text-sm text-[#64736b]">
+                    {tag.count}{" "}
+                    {tag.count === 1
+                      ? "person feels this way"
+                      : "people feel this way"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-[#6b786f]">No mood tags yet.</p>
+      )}
+    </div>
+
+    <div className="mt-4">
+      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-[#76857b]">
+        How do you feel?
+      </p>
+
+      <div className="space-y-3">
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setIsMoodPickerOpen((open) => !open)}
+            className="flex w-full items-center justify-between rounded-[1rem] border border-[#d8e0d7] bg-white px-4 py-3 text-left transition hover:bg-[#f5f8f3]"
+          >
+            <span className="flex items-center gap-3">
+              {selectedMoodToSubmit ? (
+                <>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#dce8cf] text-xl">
+                    {getMoodEmoji(selectedMoodToSubmit)}
+                  </span>
+                  <span className="font-medium capitalize text-[#163b2d]">
+                    {selectedMoodToSubmit}
+                  </span>
+                </>
+              ) : (
+                <span className="text-sm text-[#6b7a72]">
+                  Choose a mood tag
+                </span>
+              )}
             </span>
+
+            <span className="text-xs text-[#6b7a72]">▾</span>
+          </button>
+
+          {isMoodPickerOpen && (
+            <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-20 max-h-72 overflow-y-auto rounded-[1rem] border border-[#d8e2d1] bg-white p-2 shadow-[0_8px_24px_rgba(20,40,30,0.08)]">
+              {moodOptions.map((mood) => (
+                <button
+                  key={mood.mood_id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedMoodToSubmit(mood.mood_name);
+                    setIsMoodPickerOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${
+                    selectedMoodToSubmit === mood.mood_name
+                      ? "bg-[#edf4ee]"
+                      : "hover:bg-[#f7faf4]"
+                  }`}
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#dce8cf] text-xl">
+                    {getMoodEmoji(mood.mood_name)}
+                  </span>
+
+                  <div>
+                    <p className="font-semibold capitalize text-[#163b2d]">
+                      {mood.mood_name}
+                    </p>
+                    <p className="text-xs uppercase tracking-[0.08em] text-[#7a887f]">
+                      mood tag
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
-        <h1 className="text-3xl font-bold text-[#24463b]">
-          {place.place_name ?? "Unnamed place"}
-        </h1>
+        <label className="flex items-center gap-3 rounded-xl bg-white px-4 py-3 text-sm text-[#4f5a56]">
+          <input
+            type="checkbox"
+            checked={hasVisitedPlace}
+            onChange={(event) => setHasVisitedPlace(event.target.checked)}
+            className="h-4 w-4 accent-[#1f5b45]"
+          />
+          <span>I have been to this place</span>
+        </label>
 
-        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-[#55635d]">
-          {place.place_description ||
-            "No description available for this place yet."}
-        </p>
+        <button
+          type="button"
+          onClick={handleAddMoodTag}
+          disabled={
+            isSubmittingMood || !selectedMoodToSubmit || !hasVisitedPlace
+          }
+          className="w-full rounded-[1rem] bg-[#0e5a43] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0a4634] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isSubmittingMood ? "Adding..." : "Add mood"}
+        </button>
 
-        <div className="mt-6 flex flex-wrap gap-3">
-          {place.place_google_maps_url && (
-            <a
-              href={place.place_google_maps_url}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-full bg-[#0e5a43] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0a4634]"
-            >
-              Get Directions
-            </a>
-          )}
-
-          {place.place_website && (
-            <a
-              href={place.place_website}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-full border border-[#d6d0c1] bg-white px-5 py-3 text-sm font-semibold text-[#24463b] transition hover:bg-[#faf7f0]"
-            >
-              Visit Website
-            </a>
-          )}
-        </div>
+        {moodSubmitMessage && (
+          <p className="text-sm text-[#5f6a65]">{moodSubmitMessage}</p>
+        )}
       </div>
     </div>
   </div>
 
-  {/* Right top cards */}
-  <div className="space-y-5 lg:col-span-4">
-    {/* Operational status */}
-    <div className="rounded-[2rem] bg-[#d7ecc9] p-6 shadow-sm ring-1 ring-[#d4e4c9]">
-   
+  {/* RIGHT: HOURS + AMENITIES */}
+  <div className="flex flex-col gap-4">
+    <div className="rounded-[1.75rem] bg-[#f1f4ee] p-5">
+      <h3 className="text-2xl font-semibold text-[#18261f]">
+        Operational Hours
+      </h3>
 
-  <div className="mb-6 flex items-start justify-between gap-4">
-  <div className="flex items-center gap-2">
-    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/70 text-lg shadow-sm">
-      🕒
-    </span>
+      <div className="mt-4 max-h-[230px] overflow-y-auto rounded-[1.25rem] bg-[#f7f9f5] p-4">
+        <div className="space-y-2">
+          {dayLabels.map((dayKey) => {
+            const isToday = dayKey === todayKey;
 
-    <div>
-      <p className="text-sm font-medium text-[#3f6b58]">
-        Operational status
-      </p>
-
-      <p className="mt-1 text-xs text-[#5f7a6d]">
-        Current opening information
-      </p>
-    </div>
-  </div>
-
-  <span
-    className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold tracking-wide ${
-      place.status === "OPERATIONAL"
-        ? "bg-[#1f5b45] text-white"
-        : "bg-[#f4f1e7] text-[#7a5f3e]"
-    }`}
-  >
-    {place.status ?? "Unknown"}
-  </span>
-</div>
-
-  <div className="mt-4 max-h-[140px] overflow-y-auto pr-2">
-    {[
-      ["Monday", place.hours?.mon],
-      ["Tuesday", place.hours?.tue],
-      ["Wednesday", place.hours?.wed],
-      ["Thursday", place.hours?.thu],
-      ["Friday", place.hours?.fri],
-      ["Saturday", place.hours?.sat],
-      ["Sunday", place.hours?.sun],
-    ].map(([day, value]) => (
-      <div
-        key={day}
-        className="flex items-center justify-between border-b border-[#c5d9b3] py-2 text-sm text-[#365847]"
-      >
-        <span className="font-medium">{day}</span>
-        <span>{value || "Not available"}</span>
+            return (
+              <div
+                key={dayKey}
+                className={`flex items-center justify-between rounded-[0.95rem] px-4 py-3 text-sm ${
+                  isToday
+                    ? "bg-[#dce8cf] text-[#163b2d]"
+                    : "bg-white text-[#4d5c54]"
+                }`}
+              >
+                <span>{weekdayLabels[dayKey]}</span>
+                <span className="font-medium">
+                  {place.hours?.[dayKey] || "Closed"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
-    ))}
-</div>
     </div>
 
   
-  </div>
-
-  {/* Nearby amenities */}
-<div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#0e5a43] via-[#17684f] to-[#2d7a63] p-8 shadow-sm ring-1 ring-[#d8d9cc] lg:col-span-7">
-  <div className="pointer-events-none absolute -left-16 -top-16 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
-  <div className="pointer-events-none absolute bottom-0 right-0 h-56 w-56 rounded-full bg-[#d7c27a]/15 blur-3xl" />
-
-  <div className="relative z-10">
-    <p className="text-2xl font-semibold text-white">Nearby Amenities</p>
-    <p className="mt-1 text-sm text-[#e7dfbf]">
-      Helpful facilities around this place
-    </p>
-
-    <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-      {place.nearby_amenities?.public_toilets?.length ? (
-        <div className="rounded-[1.5rem] border border-white/15 bg-white/10 p-5 text-center backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/35 text-2xl text-white">
-            🚻
+<div className="rounded-[1.25rem] bg-[#f7f9f5] p-4">
+  <div className="space-y-3">
+    {amenityCards.length ? (
+      amenityCards.map((item) => (
+        <div
+          key={item.key}
+          className="flex items-center gap-4 rounded-[1rem] bg-white px-4 py-3"
+        >
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#dce8cf] text-lg">
+            {item.icon}
           </div>
-          <p className="text-base font-semibold text-white">Public Toilets</p>
-          <p className="mt-1 text-sm text-white/70">
-            {place.nearby_amenities.public_toilets.length} nearby
-          </p>
-        </div>
-      ) : null}
 
-      {place.nearby_amenities?.street_furniture?.length ? (
-        <div className="rounded-[1.5rem] border border-white/15 bg-white/10 p-5 text-center backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/35 text-2xl text-white">
-            🪑
+          <div>
+            <p className="font-semibold text-[#163b2d]">{item.title}</p>
+            <p className="text-sm text-[#6b7a72]">{item.subtitle}</p>
           </div>
-          <p className="text-base font-semibold text-white">Street Furniture</p>
-          <p className="mt-1 text-sm text-white/70">
-            {place.nearby_amenities.street_furniture.length} nearby
-          </p>
         </div>
-      ) : null}
-
-      <div className="rounded-[1.5rem] border border-white/15 bg-white/10 p-5 text-center backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
-        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/35 text-2xl text-white">
-          🌳
-        </div>
-        <p className="text-base font-semibold text-white">Green Space</p>
-      </div>
-
-      <div className="rounded-[1.5rem] border border-white/15 bg-white/10 p-5 text-center backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
-        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/35 text-2xl text-white">
-          📍
-        </div>
-        <p className="text-base font-semibold text-white">
-          {place.locality_name ?? "Suburb"}
-        </p>
-      </div>
-    </div>
-  </div>
-</div>
-
-  {/* Instead of map: Visit & contribute */}
-<div className="rounded-[2rem] bg-white p-6 shadow-sm ring-1 ring-[#e7decd] lg:col-span-5">
-
-  <div className="">
-    <p className="text-sm font-semibold uppercase tracking-[0.1em] text-[#8c8f86]">
-      Current mood
-    </p>
-
-    {place.mood_tags?.length ? (
-      <div className="mt-3 flex flex-wrap gap-2">
-        {place.mood_tags.map((tag) => (
-          <div
-            key={tag.tag_name}
-            className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#24463b] ring-1 ring-[#e6dccb]"
-          >
-            <span className="text-base">{tag.mood_emoji ?? getMoodEmoji(tag.tag_name)}</span>
-            <span className="capitalize">{tag.tag_name}</span>
-            <span className="rounded-full bg-[#1f5b45] px-2 py-0.5 text-xs text-white">
-              {tag.count}
-            </span>
-          </div>
-        ))}
-      </div>
+      ))
     ) : (
-      <p className="mt-2 text-sm text-[#6d7671]">No mood tags yet.</p>
+      <p className="text-sm text-[#6b7a72]">No amenities found.</p>
     )}
   </div>
-
-  <div className="mt-5">
-    <p className="mb-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#8a7a5c]">
-      Add your mood
-    </p>
-
-    <div className="space-y-3">
-      <div className="relative">
-        <button
-          type="button"
-          onClick={() => setIsMoodPickerOpen((open) => !open)}
-          className="flex w-full items-center justify-between rounded-[1.25rem] border border-[#ddd5c7] bg-[#fbf8f1] px-4 py-3 text-left transition hover:bg-white"
-        >
-          <span className="flex items-center gap-3">
-            {selectedMoodToSubmit ? (
-              <>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-xl ring-1 ring-[#ece3d3]">
-                  {getMoodEmoji(selectedMoodToSubmit)}
-                </span>
-                <span className="font-medium capitalize text-[#24463b]">
-                  {selectedMoodToSubmit}
-                </span>
-              </>
-            ) : (
-              <span className="text-sm text-[#7b847e]">Choose a mood tag</span>
-            )}
-          </span>
-
-          <span className="text-xs text-[#7b847e]">▾</span>
-        </button>
-
-        {isMoodPickerOpen && (
-          <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-20 max-h-72 overflow-y-auto rounded-[1.25rem] border border-[#e2d8c8] bg-white p-2 shadow-xl">
-            {moodOptions.map((mood) => (
-              <button
-                key={mood.mood_id}
-                type="button"
-                onClick={() => {
-                  setSelectedMoodToSubmit(mood.mood_name);
-                  setIsMoodPickerOpen(false);
-                }}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${
-                  selectedMoodToSubmit === mood.mood_name
-                    ? "bg-[#edf4ee]"
-                    : "hover:bg-[#f8f5ee]"
-                }`}
-              >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f8f5ee] text-xl ring-1 ring-[#ece3d3]">
-                  {getMoodEmoji(mood.mood_name)}
-                </span>
-
-                <div>
-                  <p className="font-semibold capitalize text-[#24463b]">
-                    {mood.mood_name}
-                  </p>
-                  <p className="text-xs uppercase tracking-[0.08em] text-[#8a918d]">
-                    mood tag
-                  </p>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <label className="flex items-center gap-3 rounded-xl bg-[#fbf8f1] px-4 py-3 text-sm text-[#4f5a56] ring-1 ring-[#ece3d3]">
-        <input
-          type="checkbox"
-          checked={hasVisitedPlace}
-          onChange={(event) => setHasVisitedPlace(event.target.checked)}
-          className="h-4 w-4 accent-[#1f5b45]"
-        />
-        <span>I have been to this place</span>
-      </label>
-
-      <button
-        type="button"
-        onClick={handleAddMoodTag}
-        disabled={isSubmittingMood || !selectedMoodToSubmit || !hasVisitedPlace}
-        className="w-full rounded-full bg-[#0e5a43] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0a4634] disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {isSubmittingMood ? "Adding..." : "Add mood"}
-      </button>
-
-      {moodSubmitMessage && (
-        <p className="text-sm text-[#5f6a65]">{moodSubmitMessage}</p>
-      )}
-    </div>
+</div>
   </div>
-</div>
 </section>
-</div>
-  );
+    </main>
+  </div>
+);
 }

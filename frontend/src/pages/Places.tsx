@@ -302,9 +302,12 @@ onClick={() => onPlaceClick(place.place_name ?? "")}
             <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl bg-[#eceae5]">
               {place.place_first_photo_ref ? (
                 <img
-                  src={place.place_first_photo_ref}
-                  className="h-full w-full object-cover"
-                />
+  src={place.place_first_photo_ref}
+  alt={place.place_name ?? "Place photo"}
+  loading="lazy"
+  decoding="async"
+  className="h-full w-full object-cover"
+/>
               ) : (
                 <span className="text-2xl">📍</span>
               )}
