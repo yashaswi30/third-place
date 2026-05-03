@@ -65,3 +65,45 @@ def _resolve_database_url() -> str:
 DATABASE_URL: str = _resolve_database_url()
 DATABASE_SCHEMA: str = os.environ.get("DATABASE_SCHEMA", "third_places")
 ENV: str = os.environ.get("ENV", "development")
+
+
+@lru_cache(maxsize=1)
+def get_cloudinary_config() -> dict[str, str]:
+    """Resolve Cloudinary credentials from Secrets Manager or local env vars.
+
+    Production should set CLOUDINARY_SECRET_ID to a JSON secret containing:
+      CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
+
+    Local development reads the same keys directly from .env.
+    """
+    secret_id = os.environ.get("CLOUDINARY_SECRET_ID")
+    if secret_id:
+        import boto3  # Lazy import: boto3 is pre-installed on Lambda.
+
+        client = boto3.client(
+            "secretsmanager",
+            region_name=os.environ.get("AWS_REGION", "ap-southeast-4"),
+        )
+        response = client.get_secret_value(SecretId=secret_id)
+        try:
+            parsed = json.loads(response["SecretString"])
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise RuntimeError("Cloudinary secret must be a JSON object.") from exc
+        if not isinstance(parsed, dict):
+            raise RuntimeError("Cloudinary secret must be a JSON object.")
+        values = {
+            "cloud_name": parsed.get("CLOUDINARY_CLOUD_NAME"),
+            "api_key": parsed.get("CLOUDINARY_API_KEY"),
+            "api_secret": parsed.get("CLOUDINARY_API_SECRET"),
+        }
+    else:
+        values = {
+            "cloud_name": os.environ.get("CLOUDINARY_CLOUD_NAME"),
+            "api_key": os.environ.get("CLOUDINARY_API_KEY"),
+            "api_secret": os.environ.get("CLOUDINARY_API_SECRET"),
+        }
+
+    missing = [key for key, value in values.items() if not value]
+    if missing:
+        raise RuntimeError(f"Missing Cloudinary configuration: {', '.join(missing)}")
+    return {key: str(value) for key, value in values.items()}
