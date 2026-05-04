@@ -256,7 +256,7 @@ const EventDetailsModal = ({
           </div>
         )}
 
-        {event.source === "community" &&
+        {/* {event.source === "community" &&
           !event.is_cancelled &&
           onModifyAsCreator && (
             <div className="mt-4 flex justify-end">
@@ -268,7 +268,7 @@ const EventDetailsModal = ({
                 Modify as creator
               </button>
             </div>
-          )}
+          )} */}
       </div>
     </div>
   );

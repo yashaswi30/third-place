@@ -830,7 +830,9 @@ const Events = () => {
 
   const isCreateFormSubmittable = validateCreateForm() === null;
 
-  const handleEventImageChange = (changeEvent: ChangeEvent<HTMLInputElement>) => {
+  const handleEventImageChange = (
+    changeEvent: ChangeEvent<HTMLInputElement>,
+  ) => {
     setImageFileError(null);
     const file = changeEvent.target.files?.[0];
     if (!file) {
@@ -870,8 +872,7 @@ const Events = () => {
       createForm.price,
     );
 
-    let imageUrlForPayload: string | null =
-      createForm.image_url.trim() || null;
+    let imageUrlForPayload: string | null = createForm.image_url.trim() || null;
 
     if (eventImageFile) {
       setIsImageUploading(true);
@@ -1070,7 +1071,7 @@ const Events = () => {
           </div>
         </div>
       )}
-      {creatorCodeModalEvent && (
+      {/* {creatorCodeModalEvent && (
         <div
           className="fixed inset-0 z-[1450] flex items-center justify-center bg-black/50 p-4"
           onClick={closeCreatorCodeModal}
@@ -1142,7 +1143,7 @@ const Events = () => {
             </form>
           </div>
         </div>
-      )}
+      )} */}
 
       <section className="overflow-hidden rounded-2xl bg-[#156b43] shadow-sm">
         <div
@@ -2002,7 +2003,9 @@ const Events = () => {
               </div>
 
               <div className="rounded-xl border border-dashed border-[#d3cec2] bg-[#f1ede3] px-4 py-3 text-sm text-[#7b7367]">
-                <p className="font-medium text-[#33413d]">Event image (optional)</p>
+                <p className="font-medium text-[#33413d]">
+                  Event image (optional)
+                </p>
                 <p className="mt-1 text-xs text-[#6f776f]">
                   Omit to use the location&apos;s default image. Max 10 MB.
                   {editContext &&
@@ -2044,7 +2047,9 @@ const Events = () => {
                   </p>
                 )}
                 {imageFileError && (
-                  <p className="mt-2 text-sm text-[#8b3a2f]">{imageFileError}</p>
+                  <p className="mt-2 text-sm text-[#8b3a2f]">
+                    {imageFileError}
+                  </p>
                 )}
               </div>
 
