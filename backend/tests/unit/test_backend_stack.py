@@ -147,6 +147,13 @@ class TestBackendStack:
         template = _synth_template()
         template.resource_count_is("AWS::ApiGatewayV2::Api", 1)
 
+    def test_locality_suggestion_route_created(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/localities/suggestions"},
+        )
+
     def test_api_gateway_cors_configured(self):
         template = _synth_template()
         template.has_resource_properties(

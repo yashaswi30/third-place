@@ -3,15 +3,57 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
+from unittest.mock import MagicMock, patch
 
 from conftest import FakeLambdaContext, build_apigw_v2_event
+
+
+PUBLIC_EVENT_ROW = {
+    "event_id": 399474,
+    "venue_id": 101,
+    "category_name": "Performing Arts",
+    "name": "Test Performance",
+    "url": "https://example.com/events/399474",
+    "description": "A public performance event.",
+    "datetime_summary": "Fri 1 May 2026, 7:00 PM",
+    "is_free": True,
+    "price_min": None,
+    "price_max": None,
+    "is_cancelled": False,
+    "is_sold_out": False,
+    "restrictions": "All ages",
+    "image_url": "https://example.com/image.jpg",
+    "venue_name": "Melbourne Town Hall",
+    "venue_address": "90-130 Swanston St, Melbourne VIC 3000",
+    "venue_lat": -37.814,
+    "venue_lng": 144.966,
+    "locality_id": 1,
+    "place_id": "ChIJ_TEST_PUBLIC_EVENT",
+}
+
+PUBLIC_EVENT_SESSION_ROW = {
+    "event_id": 399474,
+    "session_start": datetime(2026, 5, 1, 19, 0),
+    "session_end": datetime(2026, 5, 1, 21, 0),
+}
+
+
+def _patch_public_events_database():
+    mock_session = MagicMock()
+    return patch("api.events.SessionLocal", return_value=mock_session), patch(
+        "api.events._execute_logged_statement",
+        side_effect=[[PUBLIC_EVENT_ROW], [PUBLIC_EVENT_SESSION_ROW]],
+    )
 
 
 def test_core_lambda_registers_public_events_endpoint():
     from main_core import handler
 
-    event = build_apigw_v2_event(path="/api/public-events")
-    result = handler(event, FakeLambdaContext())
+    session_patch, statement_patch = _patch_public_events_database()
+    with session_patch, statement_patch:
+        event = build_apigw_v2_event(path="/api/public-events")
+        result = handler(event, FakeLambdaContext())
 
     assert result["statusCode"] == 200
 
@@ -19,8 +61,10 @@ def test_core_lambda_registers_public_events_endpoint():
 def test_public_events_endpoint_uses_category_name_from_public_event_csv():
     from main import handler
 
-    event = build_apigw_v2_event(path="/api/public-events")
-    result = handler(event, FakeLambdaContext())
+    session_patch, statement_patch = _patch_public_events_database()
+    with session_patch, statement_patch:
+        event = build_apigw_v2_event(path="/api/public-events")
+        result = handler(event, FakeLambdaContext())
 
     assert result["statusCode"] == 200
 

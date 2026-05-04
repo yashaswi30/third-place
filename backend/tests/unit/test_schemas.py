@@ -22,7 +22,7 @@ from schemas.place import (
     PopularPlace,
 )
 from schemas.mood import MoodTagOption, MoodTagSubmitRequest, MoodTagSummary
-from schemas.locality import LocalityResponse
+from schemas.locality import LocalityResponse, LocalitySuggestionResponse
 from schemas.category import CategoryItem, ThemeGroup
 from schemas.amenity import FurnitureResult, NearbyAmenitiesResponse, ToiletResult
 from schemas.waitlist import WaitlistRequest, WaitlistResponse
@@ -182,6 +182,29 @@ class TestLocalityResponse:
         )
         assert loc.covered is False
         assert loc.place_count == 0
+
+    def test_locality_suggestion_serialises_search_fields(self):
+        suggestion = LocalitySuggestionResponse(
+            locality_id=14,
+            locality_name="Carlton",
+            postcode="3053",
+            label="Carlton, 3053",
+            value="Carlton",
+            place_count=176,
+            covered=True,
+            match_type="locality",
+        )
+
+        assert suggestion.model_dump() == {
+            "locality_id": 14,
+            "locality_name": "Carlton",
+            "postcode": "3053",
+            "label": "Carlton, 3053",
+            "value": "Carlton",
+            "place_count": 176,
+            "covered": True,
+            "match_type": "locality",
+        }
 
 
 # =========================================================================
