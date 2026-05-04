@@ -1695,14 +1695,14 @@ const Events = () => {
 
       {isCreateModalOpen && (
         <div
-          className="fixed inset-0 z-[1500] flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-[1500] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
           onClick={closeCreateModal}
         >
           <div
-            className="w-full max-w-2xl rounded-2xl bg-[#f7f7f5] p-5 shadow-xl md:p-6"
+            className="flex max-h-[min(92vh,92dvh)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#f7f7f5] shadow-xl md:max-h-[min(90vh,90dvh)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e8e5de] p-5 md:p-6">
               <h3 className="text-xl font-semibold text-[#1f312d]">
                 {editContext ? "Modify Your Event" : "Create Community Event"}
               </h3>
@@ -1715,7 +1715,10 @@ const Events = () => {
               </button>
             </div>
 
-            <form className="space-y-3" onSubmit={handleCreateSubmit}>
+            <form
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 pt-4 md:p-6 md:pt-5"
+              onSubmit={handleCreateSubmit}
+            >
               <div>
                 <RequiredFieldLabel>Event title</RequiredFieldLabel>
                 <input
@@ -1901,7 +1904,7 @@ const Events = () => {
 
               <div>
                 <div className="flex flex-nowrap items-end gap-3">
-                  <div className="min-w-0 max-w-[14rem] flex-1">
+                  <div className="min-w-0 flex-1">
                     <RequiredFieldLabel required={!createForm.all_ages}>
                       Age restriction
                     </RequiredFieldLabel>
@@ -1957,6 +1960,10 @@ const Events = () => {
                     All ages
                   </label>
                 </div>
+                <p className="ml-3 text-xs text-[#6f776f]">
+                  {wordCount(createForm.restriction_text)} /{" "}
+                  {AGE_RESTRICTION_WORD_LIMIT} words
+                </p>
                 {ageRestrictionWordLimitBlurError && (
                   <p className="mt-1 w-full text-sm text-[#8b3a2f]">
                     {wordLimitBlurMessage(AGE_RESTRICTION_WORD_LIMIT)}
