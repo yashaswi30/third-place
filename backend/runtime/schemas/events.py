@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import AliasChoices, BaseModel, Field, field_serializer, field_validator
 
 
 class EventSession(BaseModel):
@@ -53,6 +53,7 @@ class EventItem(BaseModel):
     is_free: bool | None = None
     price: float | None = None
     is_all_ages: bool | None = None
+    max_attendees: int | None = None
     price_min: float | None = None
     price_max: float | None = None
     is_cancelled: bool | None = None
@@ -68,21 +69,48 @@ class EventItem(BaseModel):
 class CreateCommunityEventRequest(BaseModel):
     """Payload for creating a community event."""
 
-    title: str
-    location_name: str
-    location_type: str
+    title: str = Field(min_length=1, max_length=180, validation_alias=AliasChoices("title", "event_title"))
+    location_name: str = Field(default="", max_length=180)
+    location_type: str = Field(default="", max_length=20)
     place_id: str | None = None
-    venue_id: int | None = None
-    category_name: str
-    description: str
-    event_date: str
-    start_time: str
-    end_time: str
+    venue_id: int | None = Field(default=None, validation_alias=AliasChoices("venue_id", "book_venue_id"))
+    locality_id: int | None = None
+    category_name: str = Field(min_length=1, max_length=120)
+    description: str = Field(min_length=1, validation_alias=AliasChoices("description", "event_desc"))
+    event_date: str = Field(min_length=10, max_length=10)
+    start_time: str = Field(min_length=5, max_length=5)
+    end_time: str = Field(min_length=5, max_length=5)
     is_free: bool
     price: float | None = None
     all_ages: bool
     restriction_text: str | None = None
+    max_attendees: int | None = Field(default=None, ge=1, le=100000)
     image_url: str | None = None
+
+    @field_validator(
+        "title",
+        "location_name",
+        "location_type",
+        "category_name",
+        "description",
+        "event_date",
+        "start_time",
+        "end_time",
+        mode="before",
+    )
+    @classmethod
+    def _strip_required_strings(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+    @field_validator("place_id", "restriction_text", "image_url", mode="before")
+    @classmethod
+    def _strip_optional_strings(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
 
 
 class EventLocationOption(BaseModel):

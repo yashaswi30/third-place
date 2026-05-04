@@ -137,8 +137,8 @@ def _parse_time(value: str | None) -> datetime | None:
 
 
 def _format_summary(session_start: datetime, session_end: datetime) -> str:
-    start_part = session_start.strftime("%a %-d %b %Y, %-I:%M %p")
-    end_part = session_end.strftime("%-I:%M %p")
+    start_part = session_start.strftime("%a %d %b %Y, %I:%M %p")
+    end_part = session_end.strftime("%I:%M %p")
     return f"{start_part} - {end_part}"
 
 
@@ -247,10 +247,16 @@ def _community_events_statement(event_status: str):
             CommunityEvent.book_venue_id,
             CommunityEvent.place_id,
             CommunityEvent.locality_id,
+            CommunityEvent.category_name,
             CommunityEvent.event_title,
             CommunityEvent.event_desc,
+            CommunityEvent.datetime_summary,
             CommunityEvent.event_start_time,
             CommunityEvent.event_end_time,
+            CommunityEvent.is_free,
+            CommunityEvent.price,
+            CommunityEvent.restrictions,
+            CommunityEvent.max_attendees,
             CommunityEvent.event_status,
             CommunityEvent.created_at,
             CommunityEvent.is_cancelled,
@@ -288,14 +294,17 @@ def _place_location_options_statement():
 def _venue_location_options_statement():
     return (
         select(
-            EfVenue.venue_id,
-            EfVenue.venue_name,
-            EfVenue.venue_address,
+            BookableVenue.book_venue_id.label("venue_id"),
+            BookableVenue.venue_name,
+            Locality.locality_name.label("venue_address"),
         )
-        .select_from(EfVenue)
-        .where(EfVenue.venue_id.is_not(None))
-        .where(EfVenue.venue_name.is_not(None))
-        .order_by(EfVenue.venue_name)
+        .select_from(BookableVenue)
+        .outerjoin(Locality, Locality.locality_id == BookableVenue.locality_id)
+        .where(BookableVenue.book_venue_id.is_not(None))
+        .where(BookableVenue.venue_name.is_not(None))
+        .where(BookableVenue.bookable.is_(True))
+        .where(BookableVenue.event_allowed.is_(True))
+        .order_by(BookableVenue.venue_name)
     )
 
 
@@ -338,6 +347,41 @@ def _db_error_response(route_name: str, message: str) -> Response:
         content_type="application/json",
         body=json.dumps({"message": message}),
     )
+
+
+def _json_error_response(
+    route_name: str,
+    *,
+    status_code: int,
+    message: str,
+    errors: list[dict[str, Any]] | None = None,
+    log_level: str = "warning",
+    extra: dict[str, Any] | None = None,
+) -> Response:
+    payload: dict[str, Any] = {"message": message}
+    if errors:
+        payload["errors"] = errors
+    log_extra = {"route": route_name, "status_code": status_code, "message": message}
+    if extra:
+        log_extra.update(extra)
+    getattr(logger, log_level)(f"{route_name}.request.rejected", extra=log_extra)
+    return Response(
+        status_code=status_code,
+        content_type="application/json",
+        body=json.dumps(payload),
+    )
+
+
+def _validation_errors(error: ValidationError) -> list[dict[str, Any]]:
+    errors: list[dict[str, Any]] = []
+    for item in error.errors():
+        sanitized = {
+            "field": ".".join(str(part) for part in item.get("loc", ())),
+            "message": item.get("msg", "Invalid value."),
+            "type": item.get("type", "value_error"),
+        }
+        errors.append(sanitized)
+    return errors
 
 
 def _build_session_payload(row: Mapping[str, Any]) -> dict | None:
@@ -682,7 +726,7 @@ def register(app: APIGatewayHttpResolver) -> None:
                         sessions=sessions_by_event_id.get(event_id, []),
                     ).model_dump(mode="json")
                 )
-            except ValidationError:
+            except (TypeError, ValueError, ValidationError):
                 logger.warning(
                     f"{route_name}.row.skip",
                     extra={"route": route_name, "event_id": event_id, "reason": "schema_validation_failed"},
@@ -751,17 +795,23 @@ def register(app: APIGatewayHttpResolver) -> None:
                         event_id=int(event_id),
                         source="community",
                         place_id=(row.get("place_id") or "").strip() or None,
-                        category_name=None,
+                        category_name=(row.get("category_name") or "").strip() or None,
                         name=title,
                         event_title=title,
                         event_location=location_label,
                         description=(row.get("event_desc") or "").strip() or None,
-                        datetime_summary=_format_db_summary(session_start, session_end),
-                        is_free=None,
-                        price=None,
+                        datetime_summary=(
+                            (row.get("datetime_summary") or "").strip()
+                            or _format_db_summary(session_start, session_end)
+                        ),
+                        is_free=_to_bool(row.get("is_free")),
+                        price=_to_float(row.get("price")),
                         is_all_ages=None,
                         is_cancelled=_to_bool(row.get("is_cancelled")),
-                        restrictions=None,
+                        max_attendees=(
+                            int(row["max_attendees"]) if row.get("max_attendees") is not None else None
+                        ),
+                        restrictions=(row.get("restrictions") or "").strip() or None,
                         image_url=(row.get("event_image_url") or "").strip() or None,
                         venue=venue_payload,
                         sessions=[
@@ -772,7 +822,7 @@ def register(app: APIGatewayHttpResolver) -> None:
                         ],
                     ).model_dump(mode="json")
                 )
-            except ValidationError:
+            except (TypeError, ValueError, ValidationError):
                 logger.warning(
                     f"{route_name}.row.skip",
                     extra={"route": route_name, "event_id": event_id, "reason": "schema_validation_failed"},
@@ -877,170 +927,231 @@ def register(app: APIGatewayHttpResolver) -> None:
 
     @app.post("/api/community-events")
     def create_community_event() -> dict | Response:
+        route_name = "events.community.create"
+        _log_route_start(route_name, app)
         try:
             request = CreateCommunityEventRequest.model_validate(app.current_event.json_body or {})
         except ValidationError as error:
-            return Response(
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "Invalid request payload.", "errors": error.errors()}),
+                message="Invalid request payload.",
+                errors=_validation_errors(error),
             )
 
-        if request.location_type not in {"place", "venue"}:
-            return Response(
+        location_type = request.location_type.strip().lower()
+        if not location_type:
+            location_type = "place" if request.place_id else "venue" if request.venue_id is not None else ""
+        if location_type not in {"place", "venue"}:
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "Invalid location type."}),
+                message="location_type must be either 'place' or 'venue'.",
             )
-        if not request.location_name.strip():
-            return Response(
+        if location_type == "place" and not (request.place_id or "").strip():
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "location_name is required."}),
+                message="place_id is required for place locations.",
             )
-        if request.location_type == "place" and not (request.place_id or "").strip():
-            return Response(
+        if location_type == "venue" and request.venue_id is None:
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "place_id is required for place locations."}),
-            )
-        if request.location_type == "venue" and request.venue_id is None:
-            return Response(
-                status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "venue_id is required for venue locations."}),
+                message="venue_id is required for venue locations.",
             )
 
         if request.is_free and request.price is not None:
-            return Response(
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "Price must be empty when event is free."}),
+                message="Price must be empty when event is free.",
             )
         if not request.is_free and (request.price is None or request.price <= 0):
-            return Response(
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "Price must be provided for paid events."}),
+                message="Price must be provided for paid events.",
             )
 
         normalized_description = request.description.strip()
         if not normalized_description:
-            return Response(
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "Event description is required."}),
+                message="Event description is required.",
             )
         if _word_count(normalized_description) > 200:
-            return Response(
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "Event description must be 200 words or fewer."}),
+                message="Event description must be 200 words or fewer.",
             )
 
         normalized_restriction = (request.restriction_text or "").strip()
         if request.all_ages and normalized_restriction:
-            return Response(
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "Restriction text must be empty for all-ages events."}),
+                message="Restriction text must be empty for all-ages events.",
             )
         if not request.all_ages and not normalized_restriction:
-            return Response(
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "Restriction text is required when not all ages."}),
+                message="Restriction text is required when not all ages.",
             )
 
         event_date = _parse_date(request.event_date)
         start_time = _parse_time(request.start_time)
         end_time = _parse_time(request.end_time)
         if event_date is None or start_time is None or end_time is None:
-            return Response(
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "Invalid event date or time format."}),
+                message="Invalid event date or time format. Use YYYY-MM-DD for event_date and HH:MM for times.",
             )
 
         session_start_dt = datetime.combine(event_date.date(), start_time.time())
         session_end_dt = datetime.combine(event_date.date(), end_time.time())
         if session_end_dt <= session_start_dt:
-            return Response(
+            return _json_error_response(
+                route_name,
                 status_code=400,
-                content_type="application/json",
-                body=json.dumps({"message": "End time must be after start time."}),
+                message="End time must be after start time.",
             )
 
+        logger.info(f"{route_name}.db.session.start", extra={"route": route_name})
+        session = SessionLocal()
         try:
-            public_rows = _read_csv_rows(_resolve_latest_csv_path(EVENTS_CSV_GLOB))
-        except (FileNotFoundError, OSError, UnicodeDecodeError, csv.Error):
-            public_rows = []
+            place = None
+            bookable_venue = None
+            locality_id = request.locality_id
+            location_label = request.location_name.strip() or None
 
-        csv_path = _resolve_writable_community_csv_path()
-        _ensure_community_csv(csv_path)
+            if location_type == "place":
+                place = session.get(Place, request.place_id)
+                if place is None:
+                    return _json_error_response(
+                        route_name,
+                        status_code=404,
+                        message="Selected place was not found.",
+                        extra={"place_id": request.place_id},
+                    )
+                locality_id = place.locality_id
+                location_label = location_label or place.place_name
+            else:
+                bookable_venue = session.get(BookableVenue, request.venue_id)
+                if bookable_venue is None:
+                    return _json_error_response(
+                        route_name,
+                        status_code=404,
+                        message="Selected venue was not found.",
+                        extra={"venue_id": request.venue_id},
+                    )
+                if not bookable_venue.bookable or not bookable_venue.event_allowed:
+                    return _json_error_response(
+                        route_name,
+                        status_code=400,
+                        message="Selected venue is not available for community events.",
+                        extra={"venue_id": request.venue_id},
+                    )
+                locality_id = bookable_venue.locality_id
+                location_label = location_label or bookable_venue.venue_name
+
+            if locality_id is None:
+                return _json_error_response(
+                    route_name,
+                    status_code=400,
+                    message="Unable to determine locality for the selected location.",
+                )
+
+            locality = session.get(Locality, locality_id)
+            if locality is None:
+                return _json_error_response(
+                    route_name,
+                    status_code=404,
+                    message="Selected locality was not found.",
+                    extra={"locality_id": locality_id},
+                )
+
+            community_event = CommunityEvent(
+                place_id=place.place_id if place is not None else None,
+                book_venue_id=bookable_venue.book_venue_id if bookable_venue is not None else None,
+                locality_id=locality_id,
+                category_name=request.category_name.strip(),
+                event_title=request.title.strip(),
+                event_desc=normalized_description,
+                datetime_summary=_format_summary(session_start_dt, session_end_dt),
+                event_start_time=session_start_dt,
+                event_end_time=session_end_dt,
+                is_free=request.is_free,
+                price=None if request.is_free else request.price,
+                restrictions="All ages" if request.all_ages else normalized_restriction,
+                max_attendees=request.max_attendees,
+                event_status="active",
+                is_cancelled=False,
+                event_image_url=request.image_url,
+            )
+            session.add(community_event)
+            session.commit()
+            session.refresh(community_event)
+            logger.info(
+                f"{route_name}.db.insert.success",
+                extra={"route": route_name, "event_id": community_event.event_id},
+            )
+        except SQLAlchemyError:
+            session.rollback()
+            return _db_error_response(route_name, "Unable to save community event.")
+        finally:
+            session.close()
+            logger.info(f"{route_name}.db.session.end", extra={"route": route_name})
+
+        venue_payload = None
+        if bookable_venue is not None:
+            venue_payload = EventVenue(
+                venue_id=bookable_venue.book_venue_id,
+                venue_name=bookable_venue.venue_name,
+                venue_address=None,
+                venue_lat=_to_float(bookable_venue.lat),
+                venue_lng=_to_float(bookable_venue.lng),
+                locality_id=bookable_venue.locality_id,
+            ).model_dump(mode="json")
+
         try:
-            community_rows = _read_csv_rows(csv_path)
-        except (OSError, UnicodeDecodeError, csv.Error):
-            logger.exception("Failed to read community events CSV before write")
-            return Response(
+            return EventItem(
+                event_id=community_event.event_id,
+                source="community",
+                place_id=community_event.place_id,
+                category_name=community_event.category_name,
+                name=community_event.event_title,
+                event_title=community_event.event_title,
+                event_location=location_label or locality.locality_name,
+                description=community_event.event_desc,
+                datetime_summary=community_event.datetime_summary,
+                is_free=community_event.is_free,
+                price=_to_float(community_event.price),
+                is_all_ages=community_event.restrictions == "All ages",
+                is_cancelled=community_event.is_cancelled,
+                max_attendees=community_event.max_attendees,
+                restrictions=None if community_event.restrictions == "All ages" else community_event.restrictions,
+                image_url=community_event.event_image_url,
+                venue=venue_payload,
+                sessions=[
+                    EventSession(
+                        session_start=community_event.event_start_time,
+                        session_end=community_event.event_end_time,
+                    )
+                ],
+            ).model_dump(mode="json")
+        except ValidationError:
+            logger.exception(
+                f"{route_name}.response.validation_failed",
+                extra={"route": route_name, "event_id": community_event.event_id},
+            )
+            return _json_error_response(
+                route_name,
                 status_code=500,
-                content_type="application/json",
-                body=json.dumps({"message": "Unable to save community event."}),
+                message="Community event created but could not be mapped.",
+                log_level="error",
             )
-
-        existing_ids = _collect_existing_event_ids(public_rows, community_rows)
-        try:
-            event_id = _generate_unique_event_id(existing_ids)
-        except RuntimeError:
-            return Response(
-                status_code=500,
-                content_type="application/json",
-                body=json.dumps({"message": "Unable to generate unique event ID."}),
-            )
-
-        created_row = {
-            "event_id": str(event_id),
-            "venue_id": str(request.venue_id) if request.location_type == "venue" else "",
-            "place_id": (request.place_id or "").strip() if request.location_type == "place" else "",
-            "category_name": request.category_name.strip(),
-            "event_title": request.title.strip(),
-            "event_desc": normalized_description,
-            "datetime_summary": _format_summary(session_start_dt, session_end_dt),
-            "session_start": session_start_dt.strftime("%Y-%m-%d %H:%M:%S"),
-            "session_end": session_end_dt.strftime("%Y-%m-%d %H:%M:%S"),
-            "is_free": "True" if request.is_free else "False",
-            "price": "" if request.is_free else str(request.price),
-            "restrictions": "All ages" if request.all_ages else normalized_restriction,
-            "image_url": (request.image_url or "").strip(),
-            "ingested_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        }
-
-        try:
-            with csv_path.open("a", encoding="utf-8", newline="") as handle:
-                writer = csv.DictWriter(handle, fieldnames=COMMUNITY_EVENT_HEADERS)
-                if handle.tell() == 0:
-                    writer.writeheader()
-                writer.writerow(created_row)
-        except OSError:
-            logger.exception("Failed to append community event CSV")
-            return Response(
-                status_code=500,
-                content_type="application/json",
-                body=json.dumps({"message": "Unable to save community event."}),
-            )
-
-        try:
-            venues_by_id, _, _ = _load_venue_lookup()
-            places_by_id, _ = _load_place_lookup()
-        except (FileNotFoundError, OSError, UnicodeDecodeError, csv.Error):
-            venues_by_id = {}
-            places_by_id = {}
-        created_row["location_name"] = request.location_name.strip()
-        mapped = _map_community_row_to_event_item(created_row, venues_by_id, places_by_id)
-        if mapped is None:
-            return Response(
-                status_code=500,
-                content_type="application/json",
-                body=json.dumps({"message": "Community event created but could not be mapped."}),
-            )
-        return mapped

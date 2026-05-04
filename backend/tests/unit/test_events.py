@@ -7,6 +7,13 @@ from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 from conftest import FakeLambdaContext, build_apigw_v2_event
+from sqlalchemy.exc import SQLAlchemyError
+
+
+def _mock_mapping_result(rows):
+    result = MagicMock()
+    result.mappings.return_value.all.return_value = rows
+    return result
 
 
 PUBLIC_EVENT_ROW = {
@@ -58,7 +65,7 @@ def test_core_lambda_registers_public_events_endpoint():
     assert result["statusCode"] == 200
 
 
-def test_public_events_endpoint_uses_category_name_from_public_event_csv():
+def test_public_events_endpoint_uses_category_name_from_database_row():
     from main import handler
 
     session_patch, statement_patch = _patch_public_events_database()
@@ -114,3 +121,131 @@ def test_community_event_writes_use_writable_lambda_copy(tmp_path, monkeypatch):
 
     assert writable_csv == writable_dir / events.COMMUNITY_EVENTS_CSV
     assert writable_csv.read_text(encoding="utf-8") == packaged_csv.read_text(encoding="utf-8")
+
+
+def _community_event_payload(**overrides):
+    payload = {
+        "title": "Neighbourhood board games",
+        "location_name": "Test Park",
+        "location_type": "place",
+        "place_id": "ChIJ_TEST_001",
+        "category_name": "Social",
+        "description": "A relaxed community board game meetup for locals.",
+        "event_date": "2026-06-01",
+        "start_time": "18:00",
+        "end_time": "20:00",
+        "is_free": True,
+        "all_ages": True,
+        "max_attendees": 30,
+        "image_url": "https://example.com/event.jpg",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_create_community_event_inserts_database_row_and_returns_event_json():
+    from main import handler
+
+    place = SimpleNamespace(
+        place_id="ChIJ_TEST_001",
+        place_name="Test Park",
+        place_address="123 Test St",
+        locality_id=1,
+    )
+    locality = SimpleNamespace(locality_id=1, locality_name="Melbourne")
+
+    with patch("api.events.SessionLocal") as mock_factory:
+        session = MagicMock()
+        mock_factory.return_value = session
+        session.get.side_effect = lambda model, key: {
+            ("Place", "ChIJ_TEST_001"): place,
+            ("Locality", 1): locality,
+        }.get((model.__name__, key))
+
+        def refresh(instance):
+            instance.event_id = 1234
+
+        session.refresh.side_effect = refresh
+
+        event = build_apigw_v2_event(
+            path="/api/community-events",
+            method="POST",
+            body=json.dumps(_community_event_payload()),
+        )
+        result = handler(event, FakeLambdaContext())
+
+    body = json.loads(result["body"])
+    assert result["statusCode"] == 200
+    assert body["event_id"] == 1234
+    assert body["source"] == "community"
+    assert body["place_id"] == "ChIJ_TEST_001"
+    assert body["category_name"] == "Social"
+    assert body["is_free"] is True
+    assert body["max_attendees"] == 30
+    assert body["sessions"][0]["session_start"] == "2026-06-01 18:00:00"
+    session.add.assert_called_once()
+    session.commit.assert_called_once()
+
+
+def test_create_community_event_validation_error_returns_json_response():
+    from main import handler
+
+    event = build_apigw_v2_event(
+        path="/api/community-events",
+        method="POST",
+        body=json.dumps(_community_event_payload(end_time="17:00")),
+    )
+    result = handler(event, FakeLambdaContext())
+
+    body = json.loads(result["body"])
+    assert result["statusCode"] == 400
+    assert body == {"message": "End time must be after start time."}
+
+
+def test_create_community_event_database_error_rolls_back_and_returns_json():
+    from main import handler
+
+    place = SimpleNamespace(
+        place_id="ChIJ_TEST_001",
+        place_name="Test Park",
+        place_address="123 Test St",
+        locality_id=1,
+    )
+    locality = SimpleNamespace(locality_id=1, locality_name="Melbourne")
+
+    with patch("api.events.SessionLocal") as mock_factory:
+        session = MagicMock()
+        mock_factory.return_value = session
+        session.get.side_effect = lambda model, key: {
+            ("Place", "ChIJ_TEST_001"): place,
+            ("Locality", 1): locality,
+        }.get((model.__name__, key))
+        session.commit.side_effect = SQLAlchemyError("insert failed")
+
+        event = build_apigw_v2_event(
+            path="/api/community-events",
+            method="POST",
+            body=json.dumps(_community_event_payload()),
+        )
+        result = handler(event, FakeLambdaContext())
+
+    body = json.loads(result["body"])
+    assert result["statusCode"] == 500
+    assert body == {"message": "Unable to save community event."}
+    session.rollback.assert_called_once()
+
+
+def test_list_community_events_database_error_returns_json_response():
+    from main import handler
+
+    with patch("api.events.SessionLocal") as mock_factory:
+        session = MagicMock()
+        mock_factory.return_value = session
+        session.execute.side_effect = SQLAlchemyError("select failed")
+
+        event = build_apigw_v2_event(path="/api/community-events")
+        result = handler(event, FakeLambdaContext())
+
+    body = json.loads(result["body"])
+    assert result["statusCode"] == 500
+    assert body == {"message": "Unable to load community events."}

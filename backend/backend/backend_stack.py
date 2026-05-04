@@ -160,6 +160,16 @@ class BackendStack(Stack):
             f"DbSecret-{stage}",
             database_secret_name,
         )
+        default_cloudinary_secret_name = "third-places/cloudinary-prod"
+        cloudinary_secret_name = (
+            self.node.try_get_context("cloudinarySecretName")
+            or default_cloudinary_secret_name
+        )
+        cloudinary_secret = secretsmanager.Secret.from_secret_name_v2(
+            self,
+            f"CloudinarySecret-{stage}",
+            cloudinary_secret_name,
+        )
 
         # Shared environment variables (no plaintext credentials).
         shared_env = {
@@ -195,6 +205,7 @@ class BackendStack(Stack):
             layers=[deps_layer],
             environment={
                 **shared_env,
+                "CLOUDINARY_SECRET_ID": cloudinary_secret_name,
                 "POWERTOOLS_SERVICE_NAME": f"third-places-core-{stage}",
                 "POWERTOOLS_LOG_LEVEL": "INFO" if stage == "prod" else "DEBUG",
             },
@@ -202,6 +213,7 @@ class BackendStack(Stack):
             memory_size=512,
         )
         db_secret.grant_read(core_function)
+        cloudinary_secret.grant_read(core_function)
 
         # ------------------------------------------------------------------
         # Lambda — Spatial API (amenities, suburb-stats)
@@ -257,6 +269,7 @@ class BackendStack(Stack):
             ("/api/public-events", [HttpMethod.GET]),
             ("/api/community-events", [HttpMethod.GET, HttpMethod.POST]),
             ("/api/event-location-options", [HttpMethod.GET]),
+            ("/api/uploads/cloudinary-signature", [HttpMethod.POST]),
             ("/api/popular-places", [HttpMethod.GET]),
             ("/api/localities", [HttpMethod.GET]),
             ("/api/localities/suggestions", [HttpMethod.GET]),
