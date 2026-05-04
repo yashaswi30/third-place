@@ -11,7 +11,6 @@ import type {
   AmenityParams,
   CloudinarySignatureResponse,
   CreateCommunityEventRequest,
-  CreateCommunityEventResponse,
   EventItem,
   EventLocationOption,
   LocalityResponse,
@@ -88,11 +87,11 @@ export const api = {
   communityEvents: () =>
     apiClient.get("api/community-events").json<EventItem[]>(),
 
-  /** Create a community event row in CSV-backed mock API. */
+  /** Create a community event (response body matches EventItem). */
   createCommunityEvent: (body: CreateCommunityEventRequest) =>
     apiClient
       .post("api/community-events", { json: body })
-      .json<CreateCommunityEventResponse>(),
+      .json<EventItem>(),
 
   /** Verify creator code before allowing edit/cancel. */
   verifyCommunityEventCreator: (

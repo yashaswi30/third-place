@@ -113,6 +113,46 @@ class CreateCommunityEventRequest(BaseModel):
         return value
 
 
+class CreateCommunityEventResponse(BaseModel):
+    """Response for successful community event creation."""
+
+    event: EventItem
+    creator_code: str
+
+
+class VerifyCommunityEventCreatorRequest(BaseModel):
+    """Payload for checking if creator can modify an event."""
+
+    creator_code: str
+
+
+class UpdateCommunityEventRequest(BaseModel):
+    """Payload for updating an existing community event."""
+
+    creator_code: str
+    title: str
+    location_name: str
+    location_type: str
+    place_id: str | None = None
+    venue_id: int | None = None
+    category_name: str
+    description: str
+    event_date: str
+    start_time: str
+    end_time: str
+    is_free: bool
+    price: float | None = None
+    all_ages: bool
+    restriction_text: str | None = None
+    image_url: str | None = None
+
+
+class CancelCommunityEventRequest(BaseModel):
+    """Payload for cancelling a community event."""
+
+    creator_code: str
+
+
 class EventLocationOption(BaseModel):
     """Selectable event location option for create-event form."""
 

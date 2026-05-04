@@ -224,11 +224,6 @@ export interface CreateCommunityEventRequest {
   image_url?: string | null;
 }
 
-export interface CreateCommunityEventResponse {
-  event: EventItem;
-  creator_code: string;
-}
-
 export interface VerifyCommunityEventCreatorRequest {
   creator_code: string;
 }

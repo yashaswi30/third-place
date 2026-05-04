@@ -62,7 +62,11 @@ COMMUNITY_EVENT_HEADERS = [
     "restrictions",
     "image_url",
     "ingested_at",
+    "is_cancelled",
+    "creator_code",
 ]
+
+EVENT_TITLE_WORD_LIMIT = 20
 
 
 def _parse_int(value: str | None) -> int | None:
@@ -144,6 +148,14 @@ def _format_summary(session_start: datetime, session_end: datetime) -> str:
 
 def _word_count(value: str) -> int:
     return len([part for part in value.strip().split() if part])
+
+
+def _validate_event_title(value: str) -> str | None:
+    if not value.strip():
+        return "Event title is required."
+    if _word_count(value) > EVENT_TITLE_WORD_LIMIT:
+        return f"Event title must be {EVENT_TITLE_WORD_LIMIT} words or fewer."
+    return None
 
 
 def _to_float(value: Any) -> float | None:
@@ -959,6 +971,14 @@ def register(app: APIGatewayHttpResolver) -> None:
                 route_name,
                 status_code=400,
                 message="venue_id is required for venue locations.",
+            )
+
+        title_error = _validate_event_title(request.title)
+        if title_error:
+            return _json_error_response(
+                route_name,
+                status_code=400,
+                message=title_error,
             )
 
         if request.is_free and request.price is not None:

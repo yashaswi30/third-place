@@ -15,7 +15,6 @@ import {
 } from "@/queries/events";
 import type {
   CreateCommunityEventRequest,
-  CreateCommunityEventResponse,
   EventItem,
   EventLocationOption,
   UpdateCommunityEventRequest,
@@ -101,11 +100,6 @@ type CreateEventFormState = {
 type ToastState = {
   kind: "success" | "error";
   message: string;
-} | null;
-
-type CreatorCodePopupState = {
-  code: string;
-  eventName: string;
 } | null;
 
 type WhenFilter =
@@ -323,8 +317,6 @@ const Events = () => {
   const [publicPage, setPublicPage] = useState(1);
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
-  const [createdCreatorCode, setCreatedCreatorCode] =
-    useState<CreatorCodePopupState>(null);
   const [editContext, setEditContext] = useState<{
     eventId: number;
     creatorCode: string;
@@ -718,7 +710,7 @@ const Events = () => {
   const createMutation = useMutation({
     mutationFn: (payload: CreateCommunityEventRequest) =>
       api.createCommunityEvent(payload),
-    onSuccess: async (response: CreateCommunityEventResponse) => {
+    onSuccess: async () => {
       setIsCreateModalOpen(false);
       setCreateError(null);
       setCreateForm(initialCreateFormState);
@@ -732,9 +724,9 @@ const Events = () => {
       if (eventImageInputRef.current) {
         eventImageInputRef.current.value = "";
       }
-      setCreatedCreatorCode({
-        code: response.creator_code,
-        eventName: response.event.name,
+      setToast({
+        kind: "success",
+        message: "Community event created successfully.",
       });
       await queryClient.invalidateQueries({ queryKey: ["community-events"] });
     },
@@ -1078,40 +1070,6 @@ const Events = () => {
           </div>
         </div>
       )}
-      {createdCreatorCode && (
-        <div className="fixed inset-0 z-[1700] flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[#f7f7f5] p-5 shadow-xl">
-            <h3 className="text-lg font-semibold text-[#1f312d]">
-              Save your creator code
-            </h3>
-            <p className="mt-2 text-sm text-[#4f5954]">
-              Keep this code to modify or cancel{" "}
-              <span className="font-semibold">
-                {createdCreatorCode.eventName}
-              </span>{" "}
-              later.
-            </p>
-            <div className="mt-4 rounded-xl border border-[#d7d2c7] bg-white px-4 py-3 text-center">
-              <p className="text-[11px] font-semibold tracking-[0.14em] text-[#6f776f]">
-                CREATOR CODE
-              </p>
-              <p className="mt-1 text-3xl font-bold tracking-[0.24em] text-[#136a45]">
-                {createdCreatorCode.code}
-              </p>
-            </div>
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setCreatedCreatorCode(null)}
-                className="rounded-full bg-[#136a45] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#0f5a3b]"
-              >
-                I saved it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {creatorCodeModalEvent && (
         <div
           className="fixed inset-0 z-[1450] flex items-center justify-center bg-black/50 p-4"
@@ -1781,6 +1739,9 @@ const Events = () => {
                   onFocus={() => setTitleWordLimitBlurError(false)}
                   className="w-full rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
                 />
+                <p className="ml-3 text-xs text-[#6f776f]">
+                  {wordCount(createForm.title)} / {EVENT_TITLE_WORD_LIMIT} words
+                </p>
                 {titleWordLimitBlurError && (
                   <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
                     {wordLimitBlurMessage(EVENT_TITLE_WORD_LIMIT)}

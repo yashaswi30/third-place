@@ -43,7 +43,7 @@ const EventDetailsModal = ({
   event,
   isOpen,
   onClose,
-  //   onModifyAsCreator,
+  onModifyAsCreator,
   locationOptions,
 }: EventDetailsModalProps) => {
   const [showMoreSessions, setShowMoreSessions] = useState(false);
@@ -256,20 +256,17 @@ const EventDetailsModal = ({
           </div>
         )}
 
-        {/* Modify a community event => verify creator code => event form editing mode */}
-        {/* {event.source === "community" &&
-          !event.is_cancelled &&
-          onModifyAsCreator && (
-            <div className="mt-4 flex justify-end">
-              <button
-                type="button"
-                onClick={() => onModifyAsCreator(event)}
-                className="text-xs font-semibold text-[#136a45] underline underline-offset-2"
-              >
-                Modify as creator
-              </button>
-            </div>
-          )} */}
+        {event.source === "community" && !event.is_cancelled && onModifyAsCreator && (
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={() => onModifyAsCreator(event)}
+              className="text-xs font-semibold text-[#136a45] underline underline-offset-2"
+            >
+              Modify as creator
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
