@@ -142,6 +142,7 @@ const Home = () => {
         </div>
 
         <div className="relative sm:max-w-[320px] lg:max-w-none">
+          
           <div className="h-[260px] sm:h-[320px] lg:h-[300px] rounded-xl rotate-3 overflow-hidden hidden md:block">
             <img
               src={community}
