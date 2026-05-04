@@ -269,11 +269,7 @@ def _upsert_daily_mood_aggregate(
         )
         ON CONFLICT (place_id, mood_id)
         DO UPDATE SET
-            vote_count = CASE
-                WHEN {schema}.place_mood.mood_date = EXCLUDED.mood_date
-                THEN {schema}.place_mood.vote_count + 1
-                ELSE 1
-            END,
+            vote_count = {schema}.place_mood.vote_count + 1,
             mood_date = EXCLUDED.mood_date,
             updated_at = NOW()
         RETURNING vote_count
