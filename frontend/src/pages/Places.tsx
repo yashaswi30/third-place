@@ -806,7 +806,7 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
   return (
     <div className="px-3 pt-25 md:px-6 lg:px-6">
 <div className="flex flex-col gap-6 md:h-[calc(100vh-8rem)] md:flex-row md:items-stretch">        
-<section className="flex min-h-0 flex-col rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:h-full md:w-[420px] md:shrink-0">         
+<section className="order-2 md:order-1 flex min-h-0 flex-col rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:h-full md:w-[420px] md:shrink-0">         
    <h1 className="text-3xl font-bold text-[#315047]">
             {locationTitle}
           </h1>
@@ -898,7 +898,7 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
 </div>
         </section>
 
-        <section className="relative z-0 h-[70vh] min-h-[520px] flex-1 overflow-hidden rounded-2xl shadow-md md:h-auto md:min-h-0 flex justify-end">
+        <section className="order-1 md:order-2 relative z-0 h-[70vh] min-h-[520px] flex-1 overflow-hidden rounded-2xl shadow-md md:h-auto md:min-h-0 flex justify-end">
           <MapFilterOverlay
             selectedCategories={selectedCategories}
             setSelectedCategories={setSelectedCategories}
