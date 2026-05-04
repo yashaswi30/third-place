@@ -47,6 +47,7 @@ Frontend handoff document for the Third Places backend API.
 | Method | Path | Query Parameters | Description |
 | ------ | ---- | ---------------- | ----------- |
 | GET | `/api/localities` | — | Returns all covered localities with place counts. Used by the frontend to check suburb coverage and provide alternative suggestions. |
+| GET | `/api/localities/suggestions` | `q` (string) — locality name or postcode prefix<br>`limit` (int, default `8`, max `20`) — number of suggestions | Returns database-backed locality and postcode suggestions for search inputs. |
 
 ### Categories
 
@@ -291,6 +292,56 @@ Mood submissions are accepted only when the submitted coordinates are within 200
 ```
 
 **Querying an unlisted suburb** — the frontend should check the response array. If the searched suburb is not in the list, display the coverage message and offer waitlist registration.
+
+### Locality Suggestions
+
+`GET /api/localities/suggestions?q=car&limit=8`
+
+```json
+[
+  {
+    "locality_id": 14,
+    "locality_name": "Carlton",
+    "postcode": "3053",
+    "label": "Carlton, 3053",
+    "value": "Carlton",
+    "place_count": 176,
+    "covered": true,
+    "match_type": "locality"
+  },
+  {
+    "locality_id": 15,
+    "locality_name": "Carlton North",
+    "postcode": "3054",
+    "label": "Carlton North, 3054",
+    "value": "Carlton North",
+    "place_count": 5,
+    "covered": true,
+    "match_type": "locality"
+  }
+]
+```
+
+Postcode prefixes are also supported:
+
+`GET /api/localities/suggestions?q=30`
+
+```json
+[
+  {
+    "locality_id": 1,
+    "locality_name": "Melbourne",
+    "postcode": "3000",
+    "label": "Melbourne, 3000",
+    "value": "Melbourne",
+    "place_count": 929,
+    "covered": true,
+    "match_type": "postcode"
+  }
+]
+```
+
+Empty queries and one-character text queries return `[]`. Numeric postcode prefixes can be searched from one digit. Results are read from `third_places.locality` and `third_places.place`; this endpoint does not read CSV files or write to the database.
 
 ### Categories
 

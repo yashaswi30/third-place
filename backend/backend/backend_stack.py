@@ -259,6 +259,7 @@ class BackendStack(Stack):
             ("/api/event-location-options", [HttpMethod.GET]),
             ("/api/popular-places", [HttpMethod.GET]),
             ("/api/localities", [HttpMethod.GET]),
+            ("/api/localities/suggestions", [HttpMethod.GET]),
             ("/api/categories", [HttpMethod.GET]),
             ("/api/waitlist", [HttpMethod.POST]),
         ]
