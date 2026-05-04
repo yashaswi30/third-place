@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import type { EventItem } from "@/types/api";
+import type { EventItem, EventLocationOption } from "@/types/api";
+import { getEventLocationDisplay } from "@/lib/eventLocationDisplay";
 
 type EventDetailsModalProps = {
   event: EventItem | null;
   isOpen: boolean;
   onClose: () => void;
+  onModifyAsCreator?: (event: EventItem) => void;
+  locationOptions?: EventLocationOption[];
 };
 
 type SessionWithDate = {
@@ -40,6 +43,8 @@ const EventDetailsModal = ({
   event,
   isOpen,
   onClose,
+  //   onModifyAsCreator,
+  locationOptions,
 }: EventDetailsModalProps) => {
   const [showMoreSessions, setShowMoreSessions] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
@@ -100,6 +105,10 @@ const EventDetailsModal = ({
       ? description
       : `${description.slice(0, DESCRIPTION_PREVIEW_CHAR_COUNT).trimEnd()}...`;
 
+  const locationDisplay = event
+    ? getEventLocationDisplay(event, locationOptions)
+    : null;
+
   if (!isOpen || !event) return null;
 
   return (
@@ -144,23 +153,17 @@ const EventDetailsModal = ({
           </div>
         )}
 
-        {(event.venue?.venue_name || event.venue?.venue_address) && (
-          <section className="mt-5">
-            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#93734f]">
-              Location
-            </p>
-            {event.venue?.venue_name && (
-              <p className="mt-2 text-sm font-semibold text-[#2f3e38]">
-                {event.venue.venue_name}
-              </p>
-            )}
-            {event.venue?.venue_address && (
-              <p className="text-sm text-[#5f6963]">
-                {event.venue.venue_address}
-              </p>
-            )}
-          </section>
-        )}
+        <section className="mt-5">
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#93734f]">
+            Location
+          </p>
+          <p className="mt-2 text-sm font-semibold text-[#2f3e38]">
+            {locationDisplay?.primary ?? "Venue TBC"}
+          </p>
+          <p className="mt-2 text-sm text-[#5f6963]">
+            {locationDisplay?.secondary ?? "Address to be announced"}
+          </p>
+        </section>
 
         {(nextSession || event.datetime_summary) && (
           <section className="mt-5">
@@ -252,6 +255,21 @@ const EventDetailsModal = ({
             </a>
           </div>
         )}
+
+        {/* Modify a community event => verify creator code => event form editing mode */}
+        {/* {event.source === "community" &&
+          !event.is_cancelled &&
+          onModifyAsCreator && (
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => onModifyAsCreator(event)}
+                className="text-xs font-semibold text-[#136a45] underline underline-offset-2"
+              >
+                Modify as creator
+              </button>
+            </div>
+          )} */}
       </div>
     </div>
   );

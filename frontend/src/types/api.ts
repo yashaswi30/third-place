@@ -224,6 +224,23 @@ export interface CreateCommunityEventRequest {
   image_url?: string | null;
 }
 
+export interface CreateCommunityEventResponse {
+  event: EventItem;
+  creator_code: string;
+}
+
+export interface VerifyCommunityEventCreatorRequest {
+  creator_code: string;
+}
+
+export interface UpdateCommunityEventRequest extends CreateCommunityEventRequest {
+  creator_code: string;
+}
+
+export interface CancelCommunityEventRequest {
+  creator_code: string;
+}
+
 export interface EventLocationOption {
   id: string;
   label: string;
@@ -231,6 +248,16 @@ export interface EventLocationOption {
   place_id: string | null;
   venue_id: number | null;
   address: string | null;
+}
+
+/** Response from POST /api/uploads/cloudinary-signature (Step 1: signed upload params). */
+export interface CloudinarySignatureResponse {
+  cloud_name: string;
+  api_key: string;
+  timestamp: number;
+  signature: string;
+  folder: string;
+  upload_url: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -306,7 +333,3 @@ export type MoodOption = {
   mood_name: string;
   mood_emoji: string | null;
 };
-
-
-
-

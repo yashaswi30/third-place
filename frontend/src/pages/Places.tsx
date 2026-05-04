@@ -6,7 +6,7 @@
  *   - Amenities:  TanStack Query → GET /api/nearby-amenities
  *   - Geocoding:  Nominatim
  */
-import { useEffect, useMemo, useState, useRef} from "react";
+import { useEffect, useMemo, useState, } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
@@ -81,22 +81,7 @@ const getPlaceImageUrl = (photoRef?: string | null) => {
   return null;
 };
 
-type LocalitySuggestion = {
-  locality_id: number;
-  locality_name: string;
-  postcode: string | null;
-  label: string;
-  value: string;
-  place_count: number;
-  covered: boolean;
-  match_type: "postcode" | "locality";
-};
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ??
-  "https://iudtxtawti.execute-api.ap-southeast-4.amazonaws.com";
-
-const isPostcodeLike = (value: string) => /^\d+$/.test(value.trim());
 // ---------------------------------------------------------------------------
 // Map icons
 // ---------------------------------------------------------------------------
@@ -527,7 +512,6 @@ const getMoodEmoji = (tagName: string) =>
 // Main page
 // ---------------------------------------------------------------------------
 
-
 const Places = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("query")?.trim() ?? "";
@@ -625,15 +609,6 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
     ),
   );
 
-const [suggestions, setSuggestions] = useState<LocalitySuggestion[]>([]);
-const [showSuggestions, setShowSuggestions] = useState(false);
-const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
-const [highlightedIndex, setHighlightedIndex] = useState(-1);
-
-const wrapperRef = useRef<HTMLDivElement | null>(null);
-const suppressNextSuggestionOpen = useRef(false);
-
-
   useEffect(() => {
     if (placesError && error) {
       toast.error(`Failed to load places: ${error.message}`);
@@ -728,40 +703,24 @@ const suppressNextSuggestionOpen = useRef(false);
     return () => abortController.abort();
   }, [query]);
 
-const handleSearch = (overrideValue?: string) => {
-  const nextQuery = (overrideValue ?? searchInput).trim();
 
-  if (!nextQuery) {
+  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const nextQuery = searchInput.trim();
+
+    if (!nextQuery) {
+      setSearchParams({});
+      return;
+    }
+
+    setSearchParams({ query: nextQuery });
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
     setSearchParams({});
-    return;
-  }
-
-  setShowSuggestions(false);
-  setHighlightedIndex(-1);
-  setSearchParams({ query: nextQuery });
-};
-
-const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-  event.preventDefault();
-  handleSearch();
-};
-
-const handleClearSearch = () => {
-  setSearchInput("");
-  setShowSuggestions(false);
-  setHighlightedIndex(-1);
-  setSearchParams({});
-};
-
-const handleSelectSuggestion = (item: LocalitySuggestion) => {
-  suppressNextSuggestionOpen.current = true;
-  setSearchInput(item.value);
-  setShowSuggestions(false);
-  setHighlightedIndex(-1);
-  handleSearch(item.value);
-};
-
-
+  };
 
   const placeMarkers = useMemo(
     () =>
@@ -840,71 +799,6 @@ const handleSelectSuggestion = (item: LocalitySuggestion) => {
     [amenityMarkers, selectedAmenityTypeSet],
   );
 
-useEffect(() => {
-  const handleClickOutside = (event: MouseEvent) => {
-    if (
-      wrapperRef.current &&
-      !wrapperRef.current.contains(event.target as Node)
-    ) {
-      setShowSuggestions(false);
-      setHighlightedIndex(-1);
-    }
-  };
-
-  document.addEventListener("mousedown", handleClickOutside);
-  return () => document.removeEventListener("mousedown", handleClickOutside);
-}, []);
-
-useEffect(() => {
-  const query = searchInput.trim();
-  const isPostcodeLike = /^\d+$/.test(query);
-
-  const shouldSearch =
-    (isPostcodeLike && query.length >= 1) ||
-    (!isPostcodeLike && query.length >= 2);
-
-  if (!shouldSearch) {
-    setSuggestions([]);
-    setShowSuggestions(false);
-    setHighlightedIndex(-1);
-    return;
-  }
-
-  const timeoutId = window.setTimeout(async () => {
-    setIsLoadingSuggestions(true);
-
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL ?? "https://iudtxtawti.execute-api.ap-southeast-4.amazonaws.com"}/api/localities/suggestions?q=${encodeURIComponent(query)}&limit=8`,
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch suggestions");
-      }
-
-      const data: LocalitySuggestion[] = await response.json();
-      setSuggestions(data);
-      setHighlightedIndex(-1);
-
-      if (suppressNextSuggestionOpen.current) {
-        suppressNextSuggestionOpen.current = false;
-        setShowSuggestions(false);
-      } else {
-        setShowSuggestions(true);
-      }
-    } catch (error) {
-      console.error(error);
-      setSuggestions([]);
-      setShowSuggestions(false);
-    } finally {
-      setIsLoadingSuggestions(false);
-    }
-  }, 250);
-
-  return () => window.clearTimeout(timeoutId);
-}, [searchInput]);
-
-
 
 
 
@@ -921,126 +815,36 @@ useEffect(() => {
             Discover shared spaces in your local neighborhood.
           </p>
 
-         <form onSubmit={handleSubmit}>
-        
-          <div className="mt-4 flex items-start gap-2">
-            <div ref={wrapperRef} className="relative w-full">
-              <div className="flex items-center justify-between rounded-full border border-[#d9d6c9] bg-[#f8f6ef] px-2 py-1">
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(event) => {
-                    setSearchInput(event.target.value);
-                    setShowSuggestions(true);
-                  }}
-                  onFocus={() => {
-                    if (
-                      !suppressNextSuggestionOpen.current &&
-                      suggestions.length > 0
-                    ) {
-                      setShowSuggestions(true);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (!showSuggestions || suggestions.length === 0) {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleSearch();
-                      }
-                      return;
-                    }
+          <form
+            onSubmit={handleSearch}
+            className="mt-6 flex items-center rounded-full bg-[#dddddc] p-1.5"
+          >
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="E.g., Carlton"
+              className="w-full bg-transparent px-4 py-1.5 text-base text-[#3c4643] outline-none placeholder:text-sm placeholder:text-[#9aa09f]"
+            />
 
-                    if (e.key === "ArrowDown") {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev < suggestions.length - 1 ? prev + 1 : 0,
-                      );
-                    }
+            <button
+              type="submit"
+              className="rounded-full bg-[#1f5b45] px-4 py-1.5 text-base font-semibold text-white transition hover:bg-[#194c3a]"
+            >
+              Search
+            </button>
 
-                    if (e.key === "ArrowUp") {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev > 0 ? prev - 1 : suggestions.length - 1,
-                      );
-                    }
-
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-
-                      if (highlightedIndex >= 0) {
-                        handleSelectSuggestion(suggestions[highlightedIndex]);
-                      } else {
-                        handleSearch();
-                      }
-                    }
-
-                    if (e.key === "Escape") {
-                      setShowSuggestions(false);
-                      setHighlightedIndex(-1);
-                    }
-                  }}
-                  placeholder="E.g., Carlton"
-                  className="w-full bg-transparent px-4 py-1.5 text-base text-[#3c4643] outline-none placeholder:text-sm placeholder:text-[#9aa09f]"
-                />
-
-                <button
-                  type="button"
-                  onClick={() => handleSearch()}
-                  className="rounded-full bg-[#1f5b45] px-4 py-1.5 text-base font-semibold text-white transition hover:bg-[#194c3a]"
-                >
-                  Search
-                </button>
-                            {searchInput && (
+            {searchInput && (
               <button
                 type="button"
                 onClick={handleClearSearch}
-                className="rounded-full bg-[#d7d6d1] px-4 py-2 ml-2 text-sm font-medium text-[#55605b] transition hover:bg-[#c9c8c2]"
+                className="ml-2 rounded-full bg-[#d7d6d1] px-4 py-2 text-sm font-medium text-[#55605b] transition hover:bg-[#c9c8c2]"
               >
                 Clear
               </button>
             )}
-              </div>
+          </form>
 
-              {showSuggestions &&
-                (suggestions.length > 0 || isLoadingSuggestions) && (
-                  <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-30 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-xl">
-                    {isLoadingSuggestions ? (
-                      <div className="px-4 py-3 text-sm text-gray-500">
-                        Loading...
-                      </div>
-                    ) : (
-                      <ul className="max-h-72 overflow-y-auto py-2">
-                        {suggestions.map((item, index) => (
-                          <li key={`${item.locality_id}-${item.match_type}`}>
-                            <button
-                              type="button"
-                              onClick={() => handleSelectSuggestion(item)}
-                              className={`flex w-full items-start justify-between px-4 py-3 text-left transition ${
-                                highlightedIndex === index
-                                  ? "bg-[#f7faf8]"
-                                  : "hover:bg-[#f7faf8]"
-                              }`}
-                            >
-                              <div>
-                                <p className="font-medium text-[#163b2d]">
-                                  {item.label}
-                                </p>
-                                <p className="text-sm text-gray-500">
-                                  {item.place_count} places
-                                </p>
-                              </div>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-            </div>
-
-
-          </div>
-        </form>
           {statusMessage && (
             <p className="mt-3 text-sm text-[#8b5a38]">{statusMessage}</p>
           )}

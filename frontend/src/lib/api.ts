@@ -7,8 +7,11 @@
 
 import { apiClient } from "./api-client";
 import type {
+  CancelCommunityEventRequest,
   AmenityParams,
+  CloudinarySignatureResponse,
   CreateCommunityEventRequest,
+  CreateCommunityEventResponse,
   EventItem,
   EventLocationOption,
   LocalityResponse,
@@ -20,13 +23,17 @@ import type {
   PopularPlace,
   SuburbStatsResponse,
   ThemeGroup,
+  UpdateCommunityEventRequest,
+  VerifyCommunityEventCreatorRequest,
   WaitlistRequest,
   WaitlistResponse,
-  MoodOption
+  MoodOption,
 } from "@/types/api";
 
 /** Remove undefined values from an object so Ky doesn't send "key=undefined". */
-function cleanParams(params: Record<string, unknown>): Record<string, string | number> {
+function cleanParams(
+  params: Record<string, unknown>,
+): Record<string, string | number> {
   const clean: Record<string, string | number> = {};
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && value !== "") {
@@ -46,25 +53,26 @@ export const api = {
   /** Paginated place list with multi-filter support. */
   places: (params: PlacesParams) =>
     apiClient
-      .get("api/places", { searchParams: cleanParams(params as unknown as Record<string, unknown>) })
+      .get("api/places", {
+        searchParams: cleanParams(params as unknown as Record<string, unknown>),
+      })
       .json<PaginatedResponse<PlaceSummary>>(),
 
   /** Single place detail with hours + nearby amenities. */
-  place: (id: string) =>
-    apiClient.get(`api/places/${id}`).json<PlaceDetail>(),
+  place: (id: string) => apiClient.get(`api/places/${id}`).json<PlaceDetail>(),
 
   /** All localities with place counts. */
-  localities: () =>
-    apiClient.get("api/localities").json<LocalityResponse[]>(),
+  localities: () => apiClient.get("api/localities").json<LocalityResponse[]>(),
 
   /** All categories grouped by theme. */
-  categories: () =>
-    apiClient.get("api/categories").json<ThemeGroup[]>(),
+  categories: () => apiClient.get("api/categories").json<ThemeGroup[]>(),
 
   /** Nearby amenities (PostGIS spatial query). */
   nearbyAmenities: (params: AmenityParams) =>
     apiClient
-      .get("api/nearby-amenities", { searchParams: cleanParams(params as unknown as Record<string, unknown>) })
+      .get("api/nearby-amenities", {
+        searchParams: cleanParams(params as unknown as Record<string, unknown>),
+      })
       .json<NearbyAmenitiesResponse>(),
 
   /** Aggregated stats for a suburb/locality. */
@@ -74,8 +82,7 @@ export const api = {
       .json<SuburbStatsResponse>(),
 
   /** Public events from CSV-backed mock API. */
-  publicEvents: () =>
-    apiClient.get("api/public-events").json<EventItem[]>(),
+  publicEvents: () => apiClient.get("api/public-events").json<EventItem[]>(),
 
   /** User-created community events from CSV-backed mock API. */
   communityEvents: () =>
@@ -83,21 +90,45 @@ export const api = {
 
   /** Create a community event row in CSV-backed mock API. */
   createCommunityEvent: (body: CreateCommunityEventRequest) =>
-    apiClient.post("api/community-events", { json: body }).json<EventItem>(),
+    apiClient
+      .post("api/community-events", { json: body })
+      .json<CreateCommunityEventResponse>(),
+
+  /** Verify creator code before allowing edit/cancel. */
+  verifyCommunityEventCreator: (
+    eventId: number,
+    body: VerifyCommunityEventCreatorRequest,
+  ) =>
+    apiClient
+      .post(`api/community-events/${eventId}/verify-creator`, { json: body })
+      .json<{ ok: boolean }>(),
+
+  /** Update an existing community event in-place by event_id. */
+  updateCommunityEvent: (eventId: number, body: UpdateCommunityEventRequest) =>
+    apiClient
+      .patch(`api/community-events/${eventId}`, { json: body })
+      .json<EventItem>(),
+
+  /** Cancel an existing community event permanently. */
+  cancelCommunityEvent: (eventId: number, body: CancelCommunityEventRequest) =>
+    apiClient
+      .post(`api/community-events/${eventId}/cancel`, { json: body })
+      .json<EventItem>(),
 
   /** Searchable location options for create-event form. */
   eventLocationOptions: () =>
     apiClient.get("api/event-location-options").json<EventLocationOption[]>(),
 
+  /** Signed Cloudinary upload params (community event images). */
+  cloudinaryUploadSignature: () =>
+    apiClient
+      .post("api/uploads/cloudinary-signature")
+      .json<CloudinarySignatureResponse>(),
+
   /** Register interest for an unsupported suburb. */
   waitlist: (body: WaitlistRequest) =>
-    apiClient
-      .post("api/waitlist", { json: body })
-      .json<WaitlistResponse>(),
+    apiClient.post("api/waitlist", { json: body }).json<WaitlistResponse>(),
 
-    /** All mood tags for Epic 3 filtering/submission. */
- moodTags: () =>
-  apiClient.get("api/mood-tags").json<MoodOption[]>(),
-
+  /** All mood tags for Epic 3 filtering/submission. */
+  moodTags: () => apiClient.get("api/mood-tags").json<MoodOption[]>(),
 };
-
