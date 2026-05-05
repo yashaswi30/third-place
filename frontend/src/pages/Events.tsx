@@ -623,8 +623,7 @@ const Events = () => {
       communityEvents.map((event) => event.event_id),
     );
     const fromPublic = publicEvents.filter(
-      (e) =>
-        isFeaturedHeroEligible(e, now) && !communityIds.has(e.event_id),
+      (e) => isFeaturedHeroEligible(e, now) && !communityIds.has(e.event_id),
     );
     const communitySorted = sortByUpcoming(fromCommunity);
     const publicSorted = sortByUpcoming(fromPublic);
@@ -1700,7 +1699,7 @@ const Events = () => {
       {isCreateModalOpen && (
         <div
           className="fixed inset-0 z-[1500] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
-          onClick={closeCreateModal}
+          //   onClick={closeCreateModal}
         >
           <div
             className="flex max-h-[min(92vh,92dvh)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#f7f7f5] shadow-xl md:max-h-[min(90vh,90dvh)]"
