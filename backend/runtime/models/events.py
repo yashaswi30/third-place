@@ -138,10 +138,7 @@ class CommunityEvent(Base):
     created_at = Column(DateTime, nullable=False, server_default=func.now())
     is_cancelled = Column(Boolean)
     event_image_url = Column(String)
-    category_name = Column(String)
-    is_free = Column(Boolean)
-    price = Column(Numeric(10, 2))
-    restrictions = Column(Text)
+
 
     bookable_venue = relationship("BookableVenue", lazy="joined")
     locality = relationship("Locality", lazy="joined")
