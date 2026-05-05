@@ -1,4 +1,4 @@
-# Third Places — API Reference (Iteration 1)
+# Third Places — API Reference
 
 Frontend handoff document for the Third Places backend API.
 
@@ -31,14 +31,23 @@ Frontend handoff document for the Third Places backend API.
 
 | Method | Path | Query Parameters | Description |
 | ------ | ---- | ---------------- | ----------- |
-| GET | `/api/places` | `locality` (string) — filter by locality name<br>`category` (string) — filter by category slug<br>`theme` (string) — filter by theme name<br>`status` (string) — filter by business status<br>`search` (string) — search by place name<br>`page` (int, default `1`) — page number<br>`size` (int, default `20`, max `100`) — items per page | List all places with optional filtering and pagination. |
-| GET | `/api/places/{place_id}` | — | Get a single place with full details including opening hours and nearby amenities. |
+| GET | `/api/places` | `locality` (string) — filter by locality name<br>`category` (string) — filter by category slug<br>`theme` (string) — filter by theme name<br>`status` (string) — filter by business status<br>`search` (string) — search by place name<br>`mood` (string) — comma-separated mood tags active today in Melbourne time<br>`page` (int, default `1`) — page number<br>`size` (int, default `20`, max `100`) — items per page | List all places with optional filtering, pagination, summary opening hours, and active mood tags. |
+| GET | `/api/places/{place_id}` | — | Get a single place with full details including opening hours, nearby amenities, and active mood tags. |
+| GET | `/api/places/{place_id}/mood-tags` | — | Get today's active mood tag counts for one place. |
+| POST | `/api/places/{place_id}/mood-tags` | JSON body | Submit a mood tag for a place after presence confirmation and geolocation validation. |
+
+### Mood Tags
+
+| Method | Path | Query Parameters | Description |
+| ------ | ---- | ---------------- | ----------- |
+| GET | `/api/mood-tags` | — | Returns predefined mood tag options for Epic 3. |
 
 ### Localities
 
 | Method | Path | Query Parameters | Description |
 | ------ | ---- | ---------------- | ----------- |
 | GET | `/api/localities` | — | Returns all covered localities with place counts. Used by the frontend to check suburb coverage and provide alternative suggestions. |
+| GET | `/api/localities/suggestions` | `q` (string) — locality name or postcode prefix<br>`limit` (int, default `8`, max `20`) — number of suggestions | Returns database-backed locality and postcode suggestions for search inputs. |
 
 ### Categories
 
@@ -113,7 +122,21 @@ Frontend handoff document for the Third Places backend API.
       "place_rating": "4.4",
       "status": "OPERATIONAL",
       "locality_name": "Melbourne",
-      "place_first_photo_ref": "..."
+      "place_first_photo_ref": "...",
+      "place_description": "Large public garden near the CBD.",
+      "hours": {
+        "mon": "Open 24 hours",
+        "tue": "Open 24 hours",
+        "wed": "Open 24 hours",
+        "thu": "Open 24 hours",
+        "fri": "Open 24 hours",
+        "sat": "Open 24 hours",
+        "sun": "Open 24 hours"
+      },
+      "today_hours": "Open 24 hours",
+      "mood_tags": [
+        { "tag_name": "quiet", "mood_emoji": null, "count": 4 }
+      ]
     }
   ],
   "total": 39,
@@ -182,9 +205,68 @@ Frontend handoff document for the Third Places backend API.
         "distance_m": 78
       }
     ]
-  }
+  },
+  "mood_tags": [
+    { "tag_name": "quiet", "mood_emoji": null, "count": 4 },
+    { "tag_name": "studious", "mood_emoji": null, "count": 2 }
+  ]
 }
 ```
+
+### Mood Tag Options
+
+`GET /api/mood-tags`
+
+```json
+[
+  { "mood_id": 1, "mood_name": "lively", "mood_emoji": null },
+  { "mood_id": 2, "mood_name": "quiet", "mood_emoji": null },
+  { "mood_id": 3, "mood_name": "cozy", "mood_emoji": null },
+  { "mood_id": 4, "mood_name": "studious", "mood_emoji": null },
+  { "mood_id": 5, "mood_name": "outdoorsy", "mood_emoji": null },
+  { "mood_id": 6, "mood_name": "social", "mood_emoji": null },
+  { "mood_id": 7, "mood_name": "creative", "mood_emoji": null },
+  { "mood_id": 8, "mood_name": "relaxed", "mood_emoji": null }
+]
+```
+
+Use `mood_name` as the frontend value. Mood names are exposed in lowercase API form even if the database stores display-cased names. The `mood_emoji` field is retained for frontend compatibility and is currently always `null`.
+
+### Place Mood Tags
+
+`GET /api/places/ChIJgf0RD7FC1moRiEMpaluRHaQ/mood-tags`
+
+```json
+[
+  { "tag_name": "quiet", "mood_emoji": null, "count": 5 },
+  { "tag_name": "cozy", "mood_emoji": null, "count": 3 }
+]
+```
+
+### Submit Place Mood Tag
+
+`POST /api/places/ChIJgf0RD7FC1moRiEMpaluRHaQ/mood-tags`
+
+```json
+{
+  "tag_name": "quiet",
+  "user_lat": -37.8098,
+  "user_lng": 144.9652
+}
+```
+
+```json
+{
+  "success": true,
+  "message": "Mood tag submitted successfully.",
+  "place_id": "ChIJgf0RD7FC1moRiEMpaluRHaQ",
+  "tag_name": "quiet",
+  "count": 6,
+  "distance_m": 42.4
+}
+```
+
+Mood submissions are accepted only when the submitted coordinates are within 200 metres of the selected place. The legacy optional `confirmed_present` field is still accepted and must be `true` when supplied, but frontend clients do not need to send it. Active mood tags are filtered by the current `Australia/Melbourne` calendar date.
 
 ### Localities
 
@@ -210,6 +292,56 @@ Frontend handoff document for the Third Places backend API.
 ```
 
 **Querying an unlisted suburb** — the frontend should check the response array. If the searched suburb is not in the list, display the coverage message and offer waitlist registration.
+
+### Locality Suggestions
+
+`GET /api/localities/suggestions?q=car&limit=8`
+
+```json
+[
+  {
+    "locality_id": 14,
+    "locality_name": "Carlton",
+    "postcode": "3053",
+    "label": "Carlton, 3053",
+    "value": "Carlton",
+    "place_count": 176,
+    "covered": true,
+    "match_type": "locality"
+  },
+  {
+    "locality_id": 15,
+    "locality_name": "Carlton North",
+    "postcode": "3054",
+    "label": "Carlton North, 3054",
+    "value": "Carlton North",
+    "place_count": 5,
+    "covered": true,
+    "match_type": "locality"
+  }
+]
+```
+
+Postcode prefixes are also supported:
+
+`GET /api/localities/suggestions?q=30`
+
+```json
+[
+  {
+    "locality_id": 1,
+    "locality_name": "Melbourne",
+    "postcode": "3000",
+    "label": "Melbourne, 3000",
+    "value": "Melbourne",
+    "place_count": 929,
+    "covered": true,
+    "match_type": "postcode"
+  }
+]
+```
+
+Empty queries and one-character text queries return `[]`. Numeric postcode prefixes can be searched from one digit. Results are read from `third_places.locality` and `third_places.place`; this endpoint does not read CSV files or write to the database.
 
 ### Categories
 

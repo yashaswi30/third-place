@@ -9,20 +9,21 @@ const Home = () => {
         <LandingHero />
       </div>
 
-      <div className="pt-2 mb-2">
-        <PlaceCarousel />
-      </div>
+     <PlaceCarousel
+
+/>
 
       <section className="bg-[#f5f2ea] px-6 py-20 md:px-12 lg:px-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:items-start">
           <div>
+            
+
+            <h2 className="max-w-md whitespace-nowrap text-4xl font-bold leading-[0.95] text-[#0f3b2f] mb-5 md:text-5xl">
+              What is a Third Place?
+            </h2>
             <p className="mb-3 text-xs uppercase font-bold tracking-[0.3em] text-[#c57b4f]">
               The Philosophy
             </p>
-
-            <h2 className="max-w-md whitespace-nowrap text-5xl font-bold leading-[0.95] text-[#0f3b2f] md:text-6xl">
-              What is a Third Place?
-            </h2>
           </div>
 
           <div className="md:pl-8">
@@ -103,7 +104,7 @@ const Home = () => {
         </div>
       </section>
 
-      <div className="px-10 mt-20 grid grid-cols-2 gap-10">
+      <div className="px-10 mt-10 grid grid-cols-2 gap-10">
         <div>
           <h2 className="text-5xl font-bold leading-[0.95] mb-3">
             Creating the <span className="text-green-700">Hearth</span> of the
@@ -141,10 +142,11 @@ const Home = () => {
         </div>
 
         <div className="relative sm:max-w-[320px] lg:max-w-none">
-          <div className="h-[260px] sm:h-[320px] lg:h-[300px] rounded-xl rotate-3 overflow-hidden ">
+          
+          <div className="h-[260px] sm:h-[320px] lg:h-[300px] rounded-xl rotate-3 overflow-hidden hidden md:block">
             <img
               src={community}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover "
               alt="Community gathering at a third place"
             />
           </div>

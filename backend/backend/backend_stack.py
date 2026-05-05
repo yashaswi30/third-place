@@ -3,7 +3,7 @@ CDK Stack for the Third Places API.
 
 Resources provisioned:
   - Lambda Layer with all pip dependencies (shared by both functions)
-  - AWS Secrets Manager secret for the database connection string
+  - AWS Secrets Manager reference for the database connection string
   - Lambda Function "core"    (places, localities, categories, waitlist)
   - Lambda Function "spatial" (nearby-amenities, suburb-stats — higher memory)
   - API Gateway v2 (HTTP API) with path-based routing to each Lambda
@@ -25,7 +25,6 @@ Architecture:
 The stack accepts a ``stage`` context variable (dev | staging | prod).
 """
 
-import aws_cdk as cdk
 from aws_cdk import (
     BundlingOptions,
     CfnOutput,
@@ -44,6 +43,7 @@ import jsii
 import os
 import shutil
 import subprocess
+import sys
 
 
 # ---------------------------------------------------------------------------
@@ -68,7 +68,7 @@ class _LayerBundling:
         os.makedirs(python_dir, exist_ok=True)
 
         subprocess.check_call([
-            "pip", "install", "-r", requirements,
+            sys.executable, "-m", "pip", "install", "-r", requirements,
             "-t", python_dir, "-q",
             "--platform", "manylinux2014_x86_64",
             "--only-binary", ":all:",
@@ -93,6 +93,7 @@ class _CodeBundling:
 
     def try_bundle(self, output_dir: str, *, image: DockerImage, **kwargs) -> bool:
         source_dir = os.path.join(os.path.dirname(__file__), "..", "runtime")
+        raw_data_dir = os.path.join(os.path.dirname(__file__), "..", "raw_data")
 
         for item in os.listdir(source_dir):
             if item in self._EXCLUDE or item.startswith("."):
@@ -103,6 +104,9 @@ class _CodeBundling:
                 shutil.copytree(src, dst, dirs_exist_ok=True)
             else:
                 shutil.copy2(src, dst)
+
+        if os.path.isdir(raw_data_dir):
+            shutil.copytree(raw_data_dir, os.path.join(output_dir, "raw_data"), dirs_exist_ok=True)
 
         return True
 
@@ -146,22 +150,30 @@ class BackendStack(Stack):
         # ------------------------------------------------------------------
         # Secrets Manager — database connection string
         # ------------------------------------------------------------------
-        db_url = (
-            "postgresql+psycopg2://postgres:pass5120helix"
-            "@db-master-instance-5120.cnck62mcif5j"
-            ".ap-southeast-4.rds.amazonaws.com:5432/postgres"
+        default_database_secret_name = "third-places/database-url-prod"
+        database_secret_name = (
+            self.node.try_get_context("databaseSecretName")
+            or default_database_secret_name
         )
-        db_secret = secretsmanager.Secret(
+        db_secret = secretsmanager.Secret.from_secret_name_v2(
             self,
             f"DbSecret-{stage}",
-            secret_name=f"third-places/database-url-{stage}",
-            secret_string_value=cdk.SecretValue.unsafe_plain_text(db_url),
-            description="Database connection string for the Third Places API.",
+            database_secret_name,
+        )
+        default_cloudinary_secret_name = "third-places/cloudinary-prod"
+        cloudinary_secret_name = (
+            self.node.try_get_context("cloudinarySecretName")
+            or default_cloudinary_secret_name
+        )
+        cloudinary_secret = secretsmanager.Secret.from_secret_name_v2(
+            self,
+            f"CloudinarySecret-{stage}",
+            cloudinary_secret_name,
         )
 
         # Shared environment variables (no plaintext credentials).
         shared_env = {
-            "DATABASE_SECRET_ARN": db_secret.secret_arn,
+            "DATABASE_SECRET_ID": database_secret_name,
             "DATABASE_SCHEMA": "third_places",
             "ENV": stage,
         }
@@ -193,6 +205,7 @@ class BackendStack(Stack):
             layers=[deps_layer],
             environment={
                 **shared_env,
+                "CLOUDINARY_SECRET_ID": cloudinary_secret_name,
                 "POWERTOOLS_SERVICE_NAME": f"third-places-core-{stage}",
                 "POWERTOOLS_LOG_LEVEL": "INFO" if stage == "prod" else "DEBUG",
             },
@@ -200,6 +213,7 @@ class BackendStack(Stack):
             memory_size=512,
         )
         db_secret.grant_read(core_function)
+        cloudinary_secret.grant_read(core_function)
 
         # ------------------------------------------------------------------
         # Lambda — Spatial API (amenities, suburb-stats)
@@ -250,8 +264,15 @@ class BackendStack(Stack):
         core_paths = [
             ("/api/places", [HttpMethod.GET]),
             ("/api/places/{place_id}", [HttpMethod.GET]),
+            ("/api/places/{place_id}/mood-tags", [HttpMethod.GET, HttpMethod.POST]),
+            ("/api/mood-tags", [HttpMethod.GET]),
+            ("/api/public-events", [HttpMethod.GET]),
+            ("/api/community-events", [HttpMethod.GET, HttpMethod.POST]),
+            ("/api/event-location-options", [HttpMethod.GET]),
+            ("/api/uploads/cloudinary-signature", [HttpMethod.POST]),
             ("/api/popular-places", [HttpMethod.GET]),
             ("/api/localities", [HttpMethod.GET]),
+            ("/api/localities/suggestions", [HttpMethod.GET]),
             ("/api/categories", [HttpMethod.GET]),
             ("/api/waitlist", [HttpMethod.POST]),
         ]

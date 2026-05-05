@@ -5,7 +5,7 @@ import {
   getAmenityTypeRingColor,
   normalizeAmenityType,
   toggleAmenitySelection,
-} from "../amenitySelection";
+} from "../../components/amenitySelection";
 
 describe("amenity selection helpers", () => {
   it("normalizes street furniture types into stable keys", () => {

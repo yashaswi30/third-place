@@ -34,7 +34,7 @@ const Navbar = () => {
                   scrolled ? "text-green-900" : "text-white"
                 }`}
               >
-                Third Places
+                My Third Place
               </h1>
             </div>
           </NavLink>
@@ -45,7 +45,7 @@ const Navbar = () => {
               scrolled ? "text-gray-700" : "text-white"
             }`}
           >
-            <NavLink
+            {/* <NavLink
               to="/"
               className={({ isActive }) =>
                 `pb-1 ${
@@ -58,7 +58,7 @@ const Navbar = () => {
               }
             >
               Home
-            </NavLink>
+            </NavLink> */}
 
             <NavLink
               to="/places"
@@ -75,12 +75,20 @@ const Navbar = () => {
               Places
             </NavLink>
 
-            <div
-              title="Coming soon"
-              className="cursor-not-allowed select-none text-white/50"
+            <NavLink
+              to="/events"
+              className={({ isActive }) =>
+                `pb-1 ${
+                  isActive
+                    ? scrolled
+                      ? "border-b-2 border-gray-700"
+                      : "border-b-2 border-white"
+                    : "border-b-2 border-transparent"
+                }`
+              }
             >
               Events
-            </div>
+            </NavLink>
             <div
               title="Coming soon"
               className="cursor-not-allowed select-none text-white/50"
@@ -116,15 +124,12 @@ const Navbar = () => {
 
         {/* Links */}
         <div className="flex flex-col gap-6 px-6 text-lg text-[#0f3b2f]">
-          <NavLink to="/" onClick={() => setMenuOpen(false)}>
-            Home
-          </NavLink>
           <NavLink to="/places" onClick={() => setMenuOpen(false)}>
             Places
           </NavLink>
-          <div className="cursor-not-allowed select-none text-[#0f3b2f]/40">
+          <NavLink to="/events" onClick={() => setMenuOpen(false)}>
             Events
-          </div>
+          </NavLink>
           <div className="cursor-not-allowed select-none text-[#0f3b2f]/40">
             AI Planner
           </div>

@@ -106,6 +106,7 @@ describe("API types", () => {
       postcode: "3000",
       hours,
       nearby_amenities: null,
+      mood_tags: [],
     };
     expect(detail.hours?.mon).toBe("9AM-5PM");
   });

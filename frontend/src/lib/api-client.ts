@@ -36,7 +36,7 @@ export const apiClient = ky.create({
       async (state) => {
         const httpError = state.error as HTTPError;
         if (httpError.response) {
-          const body = await httpError.response.text();
+          const body = await httpError.response.clone().text();
           return new ApiError(httpError.response.status, body);
         }
         return state.error;

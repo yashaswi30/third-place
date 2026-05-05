@@ -11,6 +11,7 @@ Mocks the database layer to test business logic:
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -64,6 +65,10 @@ class TestPlaceToSummary:
         assert result["status"] == "OPERATIONAL"
         assert result["locality_name"] == "Melbourne"
         assert result["place_rating"] == "4.8"
+        assert result["place_description"] is None
+        assert result["hours"]["mon"] == "9AM-5PM"
+        assert "today_hours" in result
+        assert result["mood_tags"] == []
 
     def test_handles_none_category(self):
         from api.places import _place_to_summary
@@ -160,6 +165,7 @@ class TestListPlaces:
         mock_query.all.return_value = [
             make_place(place_id="P1", place_name="Library"),
         ]
+        session.execute.return_value.fetchall.return_value = []
 
         event = build_apigw_v2_event(
             path="/api/places",
@@ -173,6 +179,35 @@ class TestListPlaces:
         assert body["page"] == 1
         assert body["size"] == 10
         assert len(body["items"]) == 1
+        assert "mood_tags" in body["items"][0]
+
+    def test_filters_places_by_today_mood(self, _patch_db, handler):
+        session = _patch_db
+        mock_query = MagicMock()
+        session.query.return_value = mock_query
+        mock_query.join.return_value = mock_query
+        mock_query.outerjoin.return_value = mock_query
+        mock_query.filter.return_value = mock_query
+        mock_query.distinct.return_value = mock_query
+        mock_query.order_by.return_value = mock_query
+        mock_query.offset.return_value = mock_query
+        mock_query.limit.return_value = mock_query
+        mock_query.count.return_value = 1
+        mock_query.all.return_value = [make_place(place_id="P1")]
+        session.execute.return_value.fetchall.return_value = [
+            SimpleNamespace(place_id="P1", mood_name="Cosy", count=2)
+        ]
+
+        event = build_apigw_v2_event(
+            path="/api/places",
+            query_params={"mood": "cozy"},
+        )
+        result = handler(event, FakeLambdaContext())
+
+        body = json.loads(result["body"])
+        assert result["statusCode"] == 200
+        assert body["items"][0]["mood_tags"][0]["tag_name"] == "cozy"
+        mock_query.distinct.assert_called()
 
     def test_page_clamped_to_minimum_1(self, _patch_db, handler):
         session = _patch_db
@@ -244,6 +279,7 @@ class TestGetPlace:
         assert body["place_id"] == "ChIJ_DETAIL"
         assert body["place_name"] == "State Library"
         assert body["hours"]["mon"] == "9AM-5PM"
+        assert "mood_tags" in body
 
     def test_404_when_not_found(self, _patch_db, handler):
         session = _patch_db

@@ -75,6 +75,12 @@ export interface NearbyAmenities {
   street_furniture: NearbyFurniture[];
 }
 
+export interface MoodTagSummary {
+  tag_name: string;
+  mood_emoji: string | null;
+  count: number;
+}
+
 /** Full place representation returned by the detail endpoint. */
 export interface PlaceDetail {
   place_id: string;
@@ -96,6 +102,7 @@ export interface PlaceDetail {
   postcode: string | null;
   hours: PlaceHours | null;
   nearby_amenities: NearbyAmenities | null;
+  mood_tags: MoodTagSummary[];
 }
 
 // ---------------------------------------------------------------------------
@@ -152,6 +159,100 @@ export interface FurnitureResult {
 export interface NearbyAmenitiesResponse {
   public_toilets: ToiletResult[];
   street_furniture: FurnitureResult[];
+}
+
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+
+/** A single scheduled session attached to an event. */
+export interface EventSession {
+  session_start: string;
+  session_end: string | null;
+}
+
+/** Venue payload nested inside an event item. */
+export interface EventVenue {
+  venue_id: number;
+  venue_name: string | null;
+  venue_address: string | null;
+  venue_lat: number | null;
+  venue_lng: number | null;
+  locality_id: number | null;
+}
+
+/** Event payload returned by public/community event endpoints. */
+export interface EventItem {
+  event_id: number;
+  place_id: string | null;
+  source?: "public" | "community" | null;
+  category_name: string | null;
+  name: string;
+  event_title?: string | null;
+  event_location?: string | null;
+  url: string | null;
+  description: string | null;
+  datetime_summary: string | null;
+  is_free: boolean | null;
+  price?: number | null;
+  is_all_ages?: boolean | null;
+  price_min: number | null;
+  price_max: number | null;
+  is_cancelled: boolean | null;
+  is_sold_out: boolean | null;
+  restrictions: string | null;
+  image_url: string | null;
+  venue: EventVenue | null;
+  sessions: EventSession[];
+}
+
+export interface CreateCommunityEventRequest {
+  title: string;
+  location_name: string;
+  location_type: "place" | "venue";
+  place_id: string | null;
+  venue_id: number | null;
+  category_name: string;
+  description: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  is_free: boolean;
+  price: number | null;
+  all_ages: boolean;
+  restriction_text: string | null;
+  image_url?: string | null;
+}
+
+export interface VerifyCommunityEventCreatorRequest {
+  creator_code: string;
+}
+
+export interface UpdateCommunityEventRequest extends CreateCommunityEventRequest {
+  creator_code: string;
+}
+
+export interface CancelCommunityEventRequest {
+  creator_code: string;
+}
+
+export interface EventLocationOption {
+  id: string;
+  label: string;
+  location_type: "place" | "venue";
+  place_id: string | null;
+  venue_id: number | null;
+  address: string | null;
+}
+
+/** Response from POST /api/uploads/cloudinary-signature (Step 1: signed upload params). */
+export interface CloudinarySignatureResponse {
+  cloud_name: string;
+  api_key: string;
+  timestamp: number;
+  signature: string;
+  folder: string;
+  upload_url: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -221,3 +322,9 @@ export interface SuburbStatsResponse {
   postcode: string;
   amenities: SuburbAmenities;
 }
+
+export type MoodOption = {
+  mood_id: number;
+  mood_name: string;
+  mood_emoji: string | null;
+};

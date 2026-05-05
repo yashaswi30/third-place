@@ -2,7 +2,21 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from schemas.mood import MoodTagSummary
+
+
+class PlaceHours(BaseModel):
+    """Opening hours for each day of the week."""
+
+    mon: str | None = None
+    tue: str | None = None
+    wed: str | None = None
+    thu: str | None = None
+    fri: str | None = None
+    sat: str | None = None
+    sun: str | None = None
 
 
 class PlaceSummary(BaseModel):
@@ -19,6 +33,10 @@ class PlaceSummary(BaseModel):
     status: str | None = None
     locality_name: str | None = None
     place_first_photo_ref: str | None = None
+    place_description: str | None = None
+    hours: PlaceHours | None = None
+    today_hours: str | None = None
+    mood_tags: list[MoodTagSummary] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
 
@@ -69,18 +87,6 @@ class NearbyAmenities(BaseModel):
     street_furniture: list[NearbyFurniture] = []
 
 
-class PlaceHours(BaseModel):
-    """Opening hours for each day of the week."""
-
-    mon: str | None = None
-    tue: str | None = None
-    wed: str | None = None
-    thu: str | None = None
-    fri: str | None = None
-    sat: str | None = None
-    sun: str | None = None
-
-
 class PlaceDetail(BaseModel):
     """Full place representation returned by the detail endpoint."""
 
@@ -103,5 +109,6 @@ class PlaceDetail(BaseModel):
     postcode: str | None = None
     hours: PlaceHours | None = None
     nearby_amenities: NearbyAmenities | None = None
+    mood_tags: list[MoodTagSummary] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}

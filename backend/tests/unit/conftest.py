@@ -114,6 +114,16 @@ def make_place(
     )
 
 
+def make_mood_tag(
+    mood_id: int = 1,
+    mood_name: str = "Quiet",
+):
+    return SimpleNamespace(
+        mood_id=mood_id,
+        mood_name=mood_name,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Powertools event helpers
 # ---------------------------------------------------------------------------
