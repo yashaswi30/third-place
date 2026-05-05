@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { EventItem, EventLocationOption } from "@/types/api";
 import { getEventLocationDisplay } from "@/lib/eventLocationDisplay";
+import { formatEventCardPrice } from "@/lib/eventPriceDisplay";
 
 type EventDetailsModalProps = {
   event: EventItem | null;
@@ -165,6 +166,15 @@ const EventDetailsModal = ({
           </p>
         </section>
 
+        <section className="mt-5">
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#93734f]">
+            Price
+          </p>
+          <p className="mt-2 text-sm font-semibold text-[#2f3e38]">
+            {formatEventCardPrice(event)}
+          </p>
+        </section>
+
         {(nextSession || event.datetime_summary) && (
           <section className="mt-5">
             <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#93734f]">
@@ -253,6 +263,14 @@ const EventDetailsModal = ({
             >
               Go To Event Page
             </a>
+          </div>
+        )}
+
+        {event.source === "community" && (
+          <div className="mt-6 flex justify-end">
+            <p className="text-sm font-semibold tracking-[0.14em] text-[#93734f]">
+              No RSVP Needed
+            </p>
           </div>
         )}
 

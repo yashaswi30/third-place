@@ -2,6 +2,7 @@ import type { EventItem, EventLocationOption } from "@/types/api";
 import communityPlaceholderImage from "@/assets/birrarung-river.jpg";
 import { getEventCategoryColor } from "@/components/eventCategoryColors";
 import { getEventLocationDisplay } from "@/lib/eventLocationDisplay";
+import { formatEventCardPrice } from "@/lib/eventPriceDisplay";
 
 const formatSessionDate = (value: string | null | undefined) => {
   if (!value) return "Date TBC";
@@ -76,6 +77,9 @@ const EventCard = ({ event, locationOptions, onSeeDetails }: EventCardProps) => 
         <p className="mt-2 text-xs text-[#4f5954]">{locationName}</p>
         <p className="mt-0.5 text-xs text-[#69726c]">
           {locationAddress ?? "Address to be announced"}
+        </p>
+        <p className="mt-2 text-xs font-semibold text-[#33413d]">
+          {formatEventCardPrice(event)}
         </p>
 
         <div className="mt-auto flex justify-end pt-4">

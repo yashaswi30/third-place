@@ -8,6 +8,7 @@ import { getEventCategoryColor } from "@/components/eventCategoryColors";
 import { ApiError } from "@/lib/api-client";
 import { api } from "@/lib/api";
 import { uploadEventImageToCloudinary } from "@/lib/cloudinaryUpload";
+import { getEventPriceRange } from "@/lib/eventPriceDisplay";
 import {
   communityEventsOptions,
   eventLocationOptions,
@@ -263,22 +264,6 @@ const getWeekRange = (today: Date) => {
 const isAllAgesEvent = (event: EventItem) =>
   event.is_all_ages === true ||
   (event.restrictions ?? "").trim().toLowerCase() === "all ages";
-
-const getEventPriceRange = (event: EventItem) => {
-  if (event.price !== null && event.price !== undefined) {
-    return { min: event.price, max: event.price };
-  }
-  if (event.price_min !== null && event.price_max !== null) {
-    return { min: event.price_min, max: event.price_max };
-  }
-  if (event.price_min !== null) {
-    return { min: event.price_min, max: event.price_min };
-  }
-  if (event.price_max !== null) {
-    return { min: event.price_max, max: event.price_max };
-  }
-  return { min: null as number | null, max: null as number | null };
-};
 
 const Events = () => {
   const queryClient = useQueryClient();
@@ -686,7 +671,7 @@ const Events = () => {
 
     const timer = setInterval(() => {
       setFeaturedIndex((current) => (current + 1) % featuredEvents.length);
-    }, 3000);
+    }, 5000);
 
     return () => clearInterval(timer);
   }, [featuredEvents.length]);
