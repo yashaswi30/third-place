@@ -252,6 +252,14 @@ const endOfDay = (date: Date) => {
   return value;
 };
 
+/** Hero carousel: not cancelled, first session today or later (raw API lists; ignores UI filters). */
+const isFeaturedHeroEligible = (event: EventItem, now: Date) => {
+  if (event.is_cancelled === true) return false;
+  const start = getEventStartDate(event);
+  if (!start) return false;
+  return start.getTime() >= startOfDay(now).getTime();
+};
+
 const getWeekRange = (today: Date) => {
   const start = startOfDay(today);
   const mondayOffset = (start.getDay() + 6) % 7;
@@ -607,8 +615,19 @@ const Events = () => {
   }, [effectivePublicPage, filteredPublicEvents]);
 
   const featuredEvents = useMemo(() => {
-    const communitySorted = sortByUpcoming(filteredCommunityEvents);
-    const publicSorted = sortByUpcoming(filteredPublicEvents);
+    const now = new Date();
+    const fromCommunity = communityEvents.filter((e) =>
+      isFeaturedHeroEligible(e, now),
+    );
+    const communityIds = new Set(
+      communityEvents.map((event) => event.event_id),
+    );
+    const fromPublic = publicEvents.filter(
+      (e) =>
+        isFeaturedHeroEligible(e, now) && !communityIds.has(e.event_id),
+    );
+    const communitySorted = sortByUpcoming(fromCommunity);
+    const publicSorted = sortByUpcoming(fromPublic);
     const picked = [...communitySorted.slice(0, 3)];
     const pickedIds = new Set(picked.map((event) => event.event_id));
     for (const event of publicSorted) {
@@ -617,7 +636,7 @@ const Events = () => {
       picked.push(event);
     }
     return picked;
-  }, [filteredCommunityEvents, filteredPublicEvents]);
+  }, [communityEvents, publicEvents]);
 
   const whatFilterActive =
     selectedCategories.length > 0 || filterAllAgesOnly || showCancelledEvents;
@@ -1132,7 +1151,7 @@ const Events = () => {
 
       <section className="overflow-hidden rounded-2xl bg-[#156b43] shadow-sm">
         <div
-          className="relative flex h-[300px] flex-col items-start justify-center px-12 text-left md:h-[340px] md:px-16 lg:px-20"
+          className="relative flex h-[300px] flex-col items-start justify-center px-12 text-left md:h-[360px] md:px-16 lg:px-20"
           style={
             featuredBackgroundImage
               ? {
