@@ -110,6 +110,20 @@ type WhenFilter =
   | "this_month"
   | "specific_dates";
 type PriceFilterMode = "all" | "free" | "range";
+
+type CreateFormFieldKey =
+  | "title"
+  | "location"
+  | "category"
+  | "description"
+  | "event_date"
+  | "start_time"
+  | "end_time"
+  | "times"
+  | "price"
+  | "restriction_text"
+  | "image";
+
 const EVENT_TITLE_WORD_LIMIT = 20;
 const AGE_RESTRICTION_WORD_LIMIT = 20;
 const EVENT_DESCRIPTION_WORD_LIMIT = 200;
@@ -331,6 +345,9 @@ const Events = () => {
   const [eventImageFile, setEventImageFile] = useState<File | null>(null);
   const [imageFileError, setImageFileError] = useState<string | null>(null);
   const [isImageUploading, setIsImageUploading] = useState(false);
+  const [createFieldErrors, setCreateFieldErrors] = useState<
+    Partial<Record<CreateFormFieldKey, string>>
+  >({});
   const eventImageInputRef = useRef<HTMLInputElement>(null);
   const filtersRef = useRef<HTMLElement | null>(null);
   const { data: locationOptions = [], isPending: isLocationOptionsPending } =
@@ -623,8 +640,7 @@ const Events = () => {
       communityEvents.map((event) => event.event_id),
     );
     const fromPublic = publicEvents.filter(
-      (e) =>
-        isFeaturedHeroEligible(e, now) && !communityIds.has(e.event_id),
+      (e) => isFeaturedHeroEligible(e, now) && !communityIds.has(e.event_id),
     );
     const communitySorted = sortByUpcoming(fromCommunity);
     const publicSorted = sortByUpcoming(fromPublic);
@@ -695,9 +711,19 @@ const Events = () => {
     return () => clearInterval(timer);
   }, [featuredEvents.length]);
 
+  const clearCreateFieldError = (key: CreateFormFieldKey) => {
+    setCreateFieldErrors((prev) => {
+      if (prev[key] === undefined) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
   const closeCreateModal = () => {
     setIsCreateModalOpen(false);
     setCreateError(null);
+    setCreateFieldErrors({});
     setCreateForm(initialCreateFormState);
     setEditContext(null);
     setTitleWordLimitBlurError(false);
@@ -728,6 +754,7 @@ const Events = () => {
       if (eventImageInputRef.current) {
         eventImageInputRef.current.value = "";
       }
+      setCreateFieldErrors({});
       setToast({
         kind: "success",
         message: "Community event created successfully.",
@@ -736,6 +763,7 @@ const Events = () => {
     },
     onError: (error) => {
       const message = parseCreateErrorMessage(error);
+      setCreateFieldErrors({});
       setCreateError(message);
       setToast({
         kind: "error",
@@ -762,6 +790,7 @@ const Events = () => {
     },
     onError: (error) => {
       const message = parseCreateErrorMessage(error);
+      setCreateFieldErrors({});
       setCreateError(message);
       setToast({
         kind: "error",
@@ -788,6 +817,7 @@ const Events = () => {
     },
     onError: (error) => {
       const message = parseCreateErrorMessage(error);
+      setCreateFieldErrors({});
       setCreateError(message);
       setToast({
         kind: "error",
@@ -796,43 +826,78 @@ const Events = () => {
     },
   });
 
-  const validateCreateForm = () => {
-    if (!createForm.title.trim()) return "Event title is required.";
-    if (wordCount(createForm.title) > EVENT_TITLE_WORD_LIMIT) {
-      return `Event title must be ${EVENT_TITLE_WORD_LIMIT} words or fewer.`;
+  const computeCreateFormFieldErrors = (): Partial<
+    Record<CreateFormFieldKey, string>
+  > => {
+    const errors: Partial<Record<CreateFormFieldKey, string>> = {};
+    if (!createForm.title.trim()) {
+      errors.title = "Event title is required.";
+    } else if (wordCount(createForm.title) > EVENT_TITLE_WORD_LIMIT) {
+      errors.title = `Event title must be ${EVENT_TITLE_WORD_LIMIT} words or fewer.`;
     }
-    if (!selectedLocationOption)
-      return "Please select a location from the list.";
-    if (!createForm.category_name.trim()) return "Event category is required.";
-    if (!createForm.description.trim()) return "Event description is required.";
-    if (wordCount(createForm.description) > EVENT_DESCRIPTION_WORD_LIMIT)
-      return `Event description must be ${EVENT_DESCRIPTION_WORD_LIMIT} words or fewer.`;
-    if (!createForm.event_date) return "Event date is required.";
-    if (!createForm.start_time) return "Start time is required.";
-    if (!createForm.end_time) return "End time is required.";
-    if (!createForm.price.trim()) return "Price is required.";
-    {
+    if (!selectedLocationOption) {
+      errors.location = "Please select a location from the list.";
+    }
+    if (!createForm.category_name.trim()) {
+      errors.category = "Event category is required.";
+    }
+    if (!createForm.description.trim()) {
+      errors.description = "Event description is required.";
+    } else if (
+      wordCount(createForm.description) > EVENT_DESCRIPTION_WORD_LIMIT
+    ) {
+      errors.description = `Event description must be ${EVENT_DESCRIPTION_WORD_LIMIT} words or fewer.`;
+    }
+    if (!createForm.event_date) {
+      errors.event_date = "Event date is required.";
+    }
+    if (!createForm.start_time) {
+      errors.start_time = "Start time is required.";
+    }
+    if (!createForm.end_time) {
+      errors.end_time = "End time is required.";
+    }
+    if (!createForm.price.trim()) {
+      errors.price = "Price is required.";
+    } else {
       const parsedPrice = Number(createForm.price);
       if (Number.isNaN(parsedPrice)) {
-        return "Please enter a valid price (use 0 for a free event).";
+        errors.price = "Please enter a valid price (use 0 for a free event).";
+      } else if (parsedPrice < 0) {
+        errors.price = "Price cannot be negative.";
       }
-      if (parsedPrice < 0) return "Price cannot be negative.";
     }
     if (!createForm.all_ages && !createForm.restriction_text.trim()) {
-      return "Restriction text is required when event is not all ages.";
-    }
-    if (
+      errors.restriction_text =
+        "Restriction detail is required when event is not for all ages.";
+    } else if (
       !createForm.all_ages &&
       wordCount(createForm.restriction_text) > AGE_RESTRICTION_WORD_LIMIT
     ) {
-      return `Age restriction must be ${AGE_RESTRICTION_WORD_LIMIT} words or fewer.`;
+      errors.restriction_text = `Age restriction must be ${AGE_RESTRICTION_WORD_LIMIT} words or fewer.`;
     }
-    if (createForm.start_time >= createForm.end_time)
-      return "End time must be after start time.";
-    return null;
+    if (
+      createForm.start_time &&
+      createForm.end_time &&
+      createForm.start_time >= createForm.end_time
+    ) {
+      errors.times = "End time must be after start time.";
+    }
+    const hasSavedImage = Boolean(createForm.image_url.trim());
+    if (!editContext) {
+      if (!eventImageFile) {
+        errors.image = "Event image is required.";
+      }
+    } else if (!eventImageFile && !hasSavedImage) {
+      errors.image = "Upload an event image.";
+    }
+    return errors;
   };
 
-  const isCreateFormSubmittable = validateCreateForm() === null;
+  const createFieldRing = (field: CreateFormFieldKey) =>
+    createFieldErrors[field]
+      ? "border-[#8b3a2f] ring-2 ring-[#c65d52]/25"
+      : "border-[#e0ddd5]";
 
   const handleEventImageChange = (
     changeEvent: ChangeEvent<HTMLInputElement>,
@@ -841,6 +906,7 @@ const Events = () => {
     const file = changeEvent.target.files?.[0];
     if (!file) {
       setEventImageFile(null);
+      clearCreateFieldError("image");
       return;
     }
     if (!file.type.startsWith("image/")) {
@@ -856,19 +922,22 @@ const Events = () => {
       return;
     }
     setEventImageFile(file);
+    clearCreateFieldError("image");
   };
 
   const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCreateError(null);
 
-    const validationError = validateCreateForm();
-    if (validationError) {
-      setCreateError(validationError);
+    const fieldErrors = computeCreateFormFieldErrors();
+    if (Object.keys(fieldErrors).length > 0) {
+      setCreateFieldErrors(fieldErrors);
       return;
     }
-    if (!selectedLocationOption) {
-      setCreateError("Please select a location from the list.");
+    setCreateFieldErrors({});
+
+    const locationOption = selectedLocationOption;
+    if (!locationOption) {
       return;
     }
 
@@ -900,10 +969,10 @@ const Events = () => {
 
     const basePayload: CreateCommunityEventRequest = {
       title: createForm.title.trim(),
-      location_name: selectedLocationOption.label,
-      location_type: selectedLocationOption.location_type,
-      place_id: selectedLocationOption.place_id,
-      venue_id: selectedLocationOption.venue_id,
+      location_name: locationOption.label,
+      location_type: locationOption.location_type,
+      place_id: locationOption.place_id,
+      venue_id: locationOption.venue_id,
       category_name: createForm.category_name.trim(),
       description: createForm.description.trim(),
       event_date: createForm.event_date,
@@ -962,6 +1031,7 @@ const Events = () => {
       creatorCode,
     });
     setCreateError(null);
+    setCreateFieldErrors({});
     setTitleWordLimitBlurError(false);
     setAgeRestrictionWordLimitBlurError(false);
     setDescriptionWordLimitBlurError(false);
@@ -1666,6 +1736,7 @@ const Events = () => {
         type="button"
         onClick={() => {
           setCreateError(null);
+          setCreateFieldErrors({});
           setEditContext(null);
           setTitleWordLimitBlurError(false);
           setAgeRestrictionWordLimitBlurError(false);
@@ -1735,6 +1806,7 @@ const Events = () => {
                       ...current,
                       title: nextTitle,
                     }));
+                    clearCreateFieldError("title");
                     if (wordCount(nextTitle) <= EVENT_TITLE_WORD_LIMIT) {
                       setTitleWordLimitBlurError(false);
                     }
@@ -1745,7 +1817,7 @@ const Events = () => {
                     )
                   }
                   onFocus={() => setTitleWordLimitBlurError(false)}
-                  className="w-full rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
+                  className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("title")}`}
                 />
                 <p className="ml-3 text-xs text-[#6f776f]">
                   {wordCount(createForm.title)} / {EVENT_TITLE_WORD_LIMIT} words
@@ -1753,6 +1825,11 @@ const Events = () => {
                 {titleWordLimitBlurError && (
                   <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
                     {wordLimitBlurMessage(EVENT_TITLE_WORD_LIMIT)}
+                  </p>
+                )}
+                {createFieldErrors.title && (
+                  <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.title}
                   </p>
                 )}
               </div>
@@ -1763,14 +1840,15 @@ const Events = () => {
                     type="text"
                     placeholder="Search event location (third places and venues)"
                     value={createForm.locationQuery}
-                    onChange={(event) =>
+                    onChange={(event) => {
                       setCreateForm((current) => ({
                         ...current,
                         locationQuery: event.target.value,
                         selectedLocationId: "",
-                      }))
-                    }
-                    className="w-full rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
+                      }));
+                      clearCreateFieldError("location");
+                    }}
+                    className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("location")}`}
                   />
                   {isLocationOptionsPending && (
                     <p className="mt-1 text-xs text-[#6f776f]">
@@ -1790,13 +1868,14 @@ const Events = () => {
                             <button
                               key={option.id}
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
                                 setCreateForm((current) => ({
                                   ...current,
                                   selectedLocationId: option.id,
                                   locationQuery: option.label,
-                                }))
-                              }
+                                }));
+                                clearCreateFieldError("location");
+                              }}
                               className="flex w-full items-start justify-between gap-2 rounded-lg px-3 py-2 text-left hover:bg-[#f3f1ea]"
                             >
                               <span>
@@ -1815,18 +1894,24 @@ const Events = () => {
                       </div>
                     )}
                 </div>
+                {createFieldErrors.location && (
+                  <p className="mt-1 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.location}
+                  </p>
+                )}
               </div>
               <div>
                 <RequiredFieldLabel>Category</RequiredFieldLabel>
                 <select
                   value={createForm.category_name}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     setCreateForm((current) => ({
                       ...current,
                       category_name: event.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
+                    }));
+                    clearCreateFieldError("category");
+                  }}
+                  className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("category")}`}
                 >
                   <option value="">Select category</option>
                   {categoryOptions.map((category) => (
@@ -1835,6 +1920,11 @@ const Events = () => {
                     </option>
                   ))}
                 </select>
+                {createFieldErrors.category && (
+                  <p className="mt-1 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.category}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1843,23 +1933,27 @@ const Events = () => {
                   <input
                     type="date"
                     value={createForm.event_date}
-                    onChange={(event) =>
+                    onChange={(event) => {
                       setCreateForm((current) => ({
                         ...current,
                         event_date: event.target.value,
-                      }))
-                    }
-                    className="rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
+                      }));
+                      clearCreateFieldError("event_date");
+                      clearCreateFieldError("times");
+                    }}
+                    className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("event_date")}`}
                   />
                   <select
                     value={createForm.start_time}
-                    onChange={(event) =>
+                    onChange={(event) => {
                       setCreateForm((current) => ({
                         ...current,
                         start_time: event.target.value,
-                      }))
-                    }
-                    className="rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
+                      }));
+                      clearCreateFieldError("start_time");
+                      clearCreateFieldError("times");
+                    }}
+                    className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("start_time")}`}
                   >
                     <option value="">Start time</option>
                     {TIME_OPTIONS.map((timeOption) => (
@@ -1870,13 +1964,15 @@ const Events = () => {
                   </select>
                   <select
                     value={createForm.end_time}
-                    onChange={(event) =>
+                    onChange={(event) => {
                       setCreateForm((current) => ({
                         ...current,
                         end_time: event.target.value,
-                      }))
-                    }
-                    className="rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
+                      }));
+                      clearCreateFieldError("end_time");
+                      clearCreateFieldError("times");
+                    }}
+                    className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("end_time")}`}
                   >
                     <option value="">End time</option>
                     {TIME_OPTIONS.map((timeOption) => (
@@ -1886,24 +1982,49 @@ const Events = () => {
                     ))}
                   </select>
                 </div>
+                {(createFieldErrors.event_date ||
+                  createFieldErrors.start_time ||
+                  createFieldErrors.end_time ||
+                  createFieldErrors.times) && (
+                  <div className="mt-2 space-y-1 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.event_date && (
+                      <p>{createFieldErrors.event_date}</p>
+                    )}
+                    {createFieldErrors.start_time && (
+                      <p>{createFieldErrors.start_time}</p>
+                    )}
+                    {createFieldErrors.end_time && (
+                      <p>{createFieldErrors.end_time}</p>
+                    )}
+                    {createFieldErrors.times && (
+                      <p>{createFieldErrors.times}</p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="w-full max-w-[14rem]">
-                <RequiredFieldLabel>Price</RequiredFieldLabel>
+                <RequiredFieldLabel>Price (0 for free)</RequiredFieldLabel>
                 <input
                   type="number"
                   min="0"
                   step="0.01"
                   placeholder="0 for free"
                   value={createForm.price}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     setCreateForm((current) => ({
                       ...current,
                       price: event.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
+                    }));
+                    clearCreateFieldError("price");
+                  }}
+                  className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("price")}`}
                 />
+                {createFieldErrors.price && (
+                  <p className="mt-1 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.price}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1926,6 +2047,7 @@ const Events = () => {
                             ? false
                             : current.all_ages,
                         }));
+                        clearCreateFieldError("restriction_text");
                         if (
                           wordCount(nextRestriction) <=
                           AGE_RESTRICTION_WORD_LIMIT
@@ -1941,7 +2063,7 @@ const Events = () => {
                         );
                       }}
                       onFocus={() => setAgeRestrictionWordLimitBlurError(false)}
-                      className="w-full rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none disabled:bg-[#f2f2ef]"
+                      className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none disabled:bg-[#f2f2ef] ${createFieldRing("restriction_text")}`}
                     />
                   </div>
                   <label className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#e0ddd5] bg-white px-3 py-2 text-sm text-[#33413d]">
@@ -1959,6 +2081,7 @@ const Events = () => {
                             : current.restriction_text,
                         }));
                         if (checked) setAgeRestrictionWordLimitBlurError(false);
+                        clearCreateFieldError("restriction_text");
                       }}
                     />
                     All ages
@@ -1971,6 +2094,11 @@ const Events = () => {
                 {ageRestrictionWordLimitBlurError && (
                   <p className="mt-1 w-full text-sm text-[#8b3a2f]">
                     {wordLimitBlurMessage(AGE_RESTRICTION_WORD_LIMIT)}
+                  </p>
+                )}
+                {createFieldErrors.restriction_text && (
+                  <p className="mt-1 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.restriction_text}
                   </p>
                 )}
               </div>
@@ -1986,6 +2114,7 @@ const Events = () => {
                       ...current,
                       description: nextDescription,
                     }));
+                    clearCreateFieldError("description");
                     if (
                       wordCount(nextDescription) <= EVENT_DESCRIPTION_WORD_LIMIT
                     ) {
@@ -2000,7 +2129,7 @@ const Events = () => {
                   }
                   onFocus={() => setDescriptionWordLimitBlurError(false)}
                   rows={4}
-                  className="w-full resize-none rounded-xl border border-[#e0ddd5] bg-white px-4 py-2 text-sm text-[#33413d] outline-none"
+                  className={`w-full resize-none rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("description")}`}
                 />
                 <p className="ml-3 text-xs text-[#6f776f]">
                   {wordCount(createForm.description)} /{" "}
@@ -2011,20 +2140,30 @@ const Events = () => {
                     {wordLimitBlurMessage(EVENT_DESCRIPTION_WORD_LIMIT)}
                   </p>
                 )}
+                {createFieldErrors.description && (
+                  <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.description}
+                  </p>
+                )}
               </div>
 
-              <div className="rounded-xl border border-dashed border-[#d3cec2] bg-[#f1ede3] px-4 py-3 text-sm text-[#7b7367]">
-                <p className="font-medium text-[#33413d]">
-                  Event image (optional)
-                </p>
+              <div
+                className={`rounded-xl border border-dashed bg-[#f1ede3] px-4 py-3 text-sm text-[#7b7367] ${
+                  createFieldErrors.image
+                    ? "border-[#8b3a2f] ring-2 ring-[#c65d52]/25"
+                    : "border-[#d3cec2]"
+                }`}
+              >
+                <RequiredFieldLabel>Event image</RequiredFieldLabel>
                 <p className="mt-1 text-xs text-[#6f776f]">
-                  Omit to use the location&apos;s default image. Max 10 MB.
+                  {editContext
+                    ? "Upload a new image, or keep the existing image from when you opened this form. Max 10 MB."
+                    : "Upload an image for this event. Max 10 MB."}
                   {editContext &&
                     createForm.image_url.trim() &&
                     !eventImageFile && (
                       <span className="mt-1 block">
-                        Current image URL is saved; choose a new file to replace
-                        it.
+                        Current image is kept unless you choose a new file.
                       </span>
                     )}
                 </p>
@@ -2045,6 +2184,7 @@ const Events = () => {
                         if (eventImageInputRef.current) {
                           eventImageInputRef.current.value = "";
                         }
+                        clearCreateFieldError("image");
                       }}
                       className="text-xs font-semibold text-[#136a45] underline"
                     >
@@ -2060,6 +2200,11 @@ const Events = () => {
                 {imageFileError && (
                   <p className="mt-2 text-sm text-[#8b3a2f]">
                     {imageFileError}
+                  </p>
+                )}
+                {createFieldErrors.image && (
+                  <p className="mt-2 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.image}
                   </p>
                 )}
               </div>
@@ -2084,7 +2229,6 @@ const Events = () => {
                 <button
                   type="submit"
                   disabled={
-                    !isCreateFormSubmittable ||
                     createMutation.isPending ||
                     updateMutation.isPending ||
                     cancelMutation.isPending ||
