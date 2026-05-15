@@ -7,7 +7,13 @@
 
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { AmenityParams, PlaceSummary, PlacesParams, MoodOption } from "@/types/api";
+import type {
+  AmenityParams,
+  LiveFootTrafficSensor,
+  MoodOption,
+  PlaceSummary,
+  PlacesParams,
+} from "@/types/api";
 
 const MAP_PAGE_SIZE = 100;
 
@@ -102,6 +108,19 @@ export const suburbStatsOptions = (query: string) =>
     queryFn: () => api.suburbStats(query),
     enabled: query.length > 0,
     staleTime: 300_000, // Stats stable for 5 minutes
+  });
+
+// ---------------------------------------------------------------------------
+// Live foot traffic (mock CSV-backed)
+// ---------------------------------------------------------------------------
+
+/** Sensor readings shown when "Show Pedestrian Traffic" is toggled on. */
+export const liveFootTrafficOptions = (enabled = true) =>
+  queryOptions({
+    queryKey: ["live-foot-traffic"] as const,
+    queryFn: (): Promise<LiveFootTrafficSensor[]> => api.liveFootTraffic(),
+    enabled,
+    staleTime: 900_000, // Live snapshot — refresh manually when needed
   });
 
 

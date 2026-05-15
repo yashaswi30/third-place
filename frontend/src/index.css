@@ -188,6 +188,67 @@
   display: none !important;
 }
 
+.live-foot-traffic-tooltip-wrap.leaflet-tooltip {
+  background: rgba(255, 253, 246, 0.96);
+  border: 1px solid #d8d3c4;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(31, 91, 69, 0.18);
+  color: #1f2a26;
+  padding: 8px 12px;
+  font: 600 12px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.live-foot-traffic-tooltip-wrap.leaflet-tooltip::before {
+  border-top-color: rgba(255, 253, 246, 0.96);
+}
+
+.live-foot-traffic-tooltip strong {
+  display: block;
+  font-size: 13px;
+  color: #1f5b45;
+  margin-bottom: 2px;
+}
+
+.live-foot-traffic-tooltip__line {
+  font-weight: 500;
+  color: #42504b;
+  font-size: 12px;
+}
+
+.live-foot-traffic-chip-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+  animation: liveTrafficPulse 1.6s ease-in-out infinite;
+}
+
+.live-foot-traffic-legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.live-foot-traffic-legend-dot--stale {
+  background: transparent;
+  border: 1.5px dashed #9aa0a6;
+}
+
+@keyframes liveTrafficPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.7;
+  }
+}
+
 
 
 @keyframes floatA {

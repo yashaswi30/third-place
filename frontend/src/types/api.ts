@@ -328,3 +328,36 @@ export type MoodOption = {
   mood_name: string;
   mood_emoji: string | null;
 };
+
+// ---------------------------------------------------------------------------
+// Live foot traffic (mock CSV-backed sensor readings)
+// ---------------------------------------------------------------------------
+
+export type LiveFootTrafficColour = "Grey" | "Green" | "Amber" | "Red";
+
+export type LiveFootTrafficLevel =
+  | "Stale"
+  | "Calm"
+  | "Moderate"
+  | "Crowded";
+
+export type LiveFootTrafficVsTypical =
+  | "Unknown"
+  | "Quieter"
+  | "Typical"
+  | "Busier";
+
+export interface LiveFootTrafficSensor {
+  sensor_id: number;
+  sensor_description: string | null;
+  sensor_name: string | null;
+  latitude: number;
+  longitude: number;
+  total_count: number;
+  crowd_level: LiveFootTrafficLevel;
+  colour: LiveFootTrafficColour;
+  vs_typical: LiveFootTrafficVsTypical | null;
+  window_start: string | null;
+  window_end: string | null;
+  fetched_at: string | null;
+}

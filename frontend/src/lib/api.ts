@@ -13,6 +13,7 @@ import type {
   CreateCommunityEventRequest,
   EventItem,
   EventLocationOption,
+  LiveFootTrafficSensor,
   LocalityResponse,
   NearbyAmenitiesResponse,
   PaginatedResponse,
@@ -130,4 +131,8 @@ export const api = {
 
   /** All mood tags for Epic 3 filtering/submission. */
   moodTags: () => apiClient.get("api/mood-tags").json<MoodOption[]>(),
+
+  /** Live pedestrian-traffic sensor readings (CSV-backed mock). */
+  liveFootTraffic: () =>
+    apiClient.get("api/live-foot-traffic").json<LiveFootTrafficSensor[]>(),
 };

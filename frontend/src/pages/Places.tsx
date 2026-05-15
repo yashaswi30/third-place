@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useState, useRef} from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
 import L from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
@@ -19,6 +19,7 @@ import "react-loading-skeleton/dist/skeleton.css";
 import { toast } from "sonner";
 
 import { MapFilterOverlay } from "@/components/MapFilterOverlay";
+import { LiveFootTrafficLayer } from "@/components/LiveFootTrafficLayer";
 
 import {
   getPlaceMarkerBorderColor,
@@ -37,7 +38,8 @@ import {
   mapPlacesOptions,
   nearbyAmenitiesOptions,
   placeDetailOption,
-  moodTagsOptions
+  moodTagsOptions,
+  liveFootTrafficOptions
 } from "@/queries/places";
 import type { PlaceDetail, PlaceSummary, PlacesParams, MoodOption } from "@/types/api";
 // ---------------------------------------------------------------------------
@@ -555,6 +557,31 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
   const [selectedAmenityTypes, setSelectedAmenityTypes] = useState<string[]>(
     [],
   );
+
+  const [showLiveFootTraffic, setShowLiveFootTraffic] = useState(false);
+
+  const queryClient = useQueryClient();
+
+  const {
+    data: liveFootTrafficData,
+    isFetching: isLiveFootTrafficFetching,
+  } = useQuery(liveFootTrafficOptions(showLiveFootTraffic));
+
+  const liveFootTrafficLastUpdated = useMemo(() => {
+    if (!liveFootTrafficData || liveFootTrafficData.length === 0) return null;
+    let latest: string | null = null;
+    for (const sensor of liveFootTrafficData) {
+      if (!sensor.fetched_at) continue;
+      if (!latest || sensor.fetched_at > latest) {
+        latest = sensor.fetched_at;
+      }
+    }
+    return latest;
+  }, [liveFootTrafficData]);
+
+  const onRefreshLiveFootTraffic = () => {
+    queryClient.invalidateQueries({ queryKey: ["live-foot-traffic"] });
+  };
 
   const [page, setPage] = useState(1);
   const [hasInitializedAmenitySelection, setHasInitializedAmenitySelection] =
@@ -1104,7 +1131,11 @@ useEffect(() => {
             moodOptions={moodOptions}
   selectedMoodTags={selectedMoodTags}
   setSelectedMoodTags={setSelectedMoodTags}
-            
+            showLiveFootTraffic={showLiveFootTraffic}
+            setShowLiveFootTraffic={setShowLiveFootTraffic}
+            liveFootTrafficLastUpdated={liveFootTrafficLastUpdated}
+            isLiveFootTrafficFetching={isLiveFootTrafficFetching}
+            onRefreshLiveFootTraffic={onRefreshLiveFootTraffic}
           />
 
           <MapContainer
@@ -1167,6 +1198,10 @@ useEffect(() => {
                 </Popup>
               </Marker>
             ))}
+
+            {showLiveFootTraffic && liveFootTrafficData && (
+              <LiveFootTrafficLayer sensors={liveFootTrafficData} />
+            )}
 
               <SelectedPlaceCard
     place={selectedPlaceDetail}
