@@ -180,6 +180,65 @@ class TestListPlaces:
         assert body["size"] == 10
         assert len(body["items"]) == 1
         assert "mood_tags" in body["items"][0]
+        mock_query.offset.assert_called_with(0)
+        mock_query.limit.assert_called_with(10)
+
+    def test_all_true_returns_all_matching_places_without_pagination(self, _patch_db, handler):
+        session = _patch_db
+        mock_query = MagicMock()
+        session.query.return_value = mock_query
+        mock_query.join.return_value = mock_query
+        mock_query.outerjoin.return_value = mock_query
+        mock_query.filter.return_value = mock_query
+        mock_query.order_by.return_value = mock_query
+        mock_query.count.return_value = 2
+        mock_query.all.return_value = [
+            make_place(place_id="P1", place_name="Library"),
+            make_place(place_id="P2", place_name="Park"),
+        ]
+        session.execute.return_value.fetchall.return_value = []
+
+        event = build_apigw_v2_event(
+            path="/api/places",
+            query_params={"all": "true", "page": "3", "size": "1"},
+        )
+        result = handler(event, FakeLambdaContext())
+
+        body = json.loads(result["body"])
+        assert result["statusCode"] == 200
+        assert body["total"] == 2
+        assert body["page"] == 1
+        assert body["size"] == 2
+        assert [item["place_id"] for item in body["items"]] == ["P1", "P2"]
+        mock_query.offset.assert_not_called()
+        mock_query.limit.assert_not_called()
+
+    def test_all_false_keeps_paginated_response(self, _patch_db, handler):
+        session = _patch_db
+        mock_query = MagicMock()
+        session.query.return_value = mock_query
+        mock_query.join.return_value = mock_query
+        mock_query.outerjoin.return_value = mock_query
+        mock_query.filter.return_value = mock_query
+        mock_query.order_by.return_value = mock_query
+        mock_query.offset.return_value = mock_query
+        mock_query.limit.return_value = mock_query
+        mock_query.count.return_value = 1
+        mock_query.all.return_value = [make_place(place_id="P1")]
+        session.execute.return_value.fetchall.return_value = []
+
+        event = build_apigw_v2_event(
+            path="/api/places",
+            query_params={"all": "false", "page": "2", "size": "10"},
+        )
+        result = handler(event, FakeLambdaContext())
+
+        body = json.loads(result["body"])
+        assert result["statusCode"] == 200
+        assert body["page"] == 2
+        assert body["size"] == 10
+        mock_query.offset.assert_called_with(10)
+        mock_query.limit.assert_called_with(10)
 
     def test_filters_places_by_today_mood(self, _patch_db, handler):
         session = _patch_db
