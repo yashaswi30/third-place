@@ -357,6 +357,7 @@ class BackendStack(Stack):
             ("/api/places", [HttpMethod.GET]),
             ("/api/places/{place_id}", [HttpMethod.GET]),
             ("/api/places/{place_id}/busyness", [HttpMethod.GET]),
+            ("/api/pedestrian-live", [HttpMethod.GET]),
             ("/api/places/{place_id}/mood-tags", [HttpMethod.GET, HttpMethod.POST]),
             ("/api/mood-tags", [HttpMethod.GET]),
             ("/api/public-events", [HttpMethod.GET]),
