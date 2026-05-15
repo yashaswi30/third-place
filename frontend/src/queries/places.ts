@@ -117,10 +117,11 @@ export const suburbStatsOptions = (query: string) =>
 /** Sensor readings shown when "Show Pedestrian Traffic" is toggled on. */
 export const liveFootTrafficOptions = (enabled = true) =>
   queryOptions({
-    queryKey: ["live-foot-traffic"] as const,
+    queryKey: ["pedestrian-live"] as const,
     queryFn: (): Promise<LiveFootTrafficSensor[]> => api.liveFootTraffic(),
     enabled,
-    staleTime: 900_000, // Live snapshot — refresh manually when needed
+    staleTime: 900_000, // 15 min — used between mounts / when refetchInterval pauses
+    refetchInterval: 5 * 60_000, // Auto-refresh every 5 minutes while the layer is on
   });
 
 

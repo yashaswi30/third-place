@@ -6,7 +6,7 @@
  *   - Amenities:  TanStack Query → GET /api/nearby-amenities
  *   - Geocoding:  Nominatim
  */
-import { useEffect, useMemo, useState, useRef} from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
@@ -39,9 +39,14 @@ import {
   nearbyAmenitiesOptions,
   placeDetailOption,
   moodTagsOptions,
-  liveFootTrafficOptions
+  liveFootTrafficOptions,
 } from "@/queries/places";
-import type { PlaceDetail, PlaceSummary, PlacesParams, MoodOption } from "@/types/api";
+import type {
+  PlaceDetail,
+  PlaceSummary,
+  PlacesParams,
+  MoodOption,
+} from "@/types/api";
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -55,7 +60,13 @@ const MELBOURNE_QUERY_REGEX = /^melbourne(?:\s+cbd)?$/i;
 const MELBOURNE_POSTCODE = "3000";
 const LIST_PAGE_SIZE = 20;
 
-const DEFAULT_SELECTED_CATEGORIES = ["park", "playground", "library", "cafe", "shopping"];
+const DEFAULT_SELECTED_CATEGORIES = [
+  "park",
+  "playground",
+  "library",
+  "cafe",
+  "shopping",
+];
 
 type NominatimResult = {
   lat: string;
@@ -105,7 +116,6 @@ const isPostcodeLike = (value: string) => /^\d+$/.test(value.trim());
 
 const placePinIconCache = new Map<string, L.DivIcon>();
 const amenityIconCache = new Map<string, L.DivIcon>();
-
 
 const getPlacePinIcon = (category?: string | null) => {
   const cacheKey = category ?? "default";
@@ -214,8 +224,6 @@ const getPlaceCardColors = (category?: string | null) => {
   };
 };
 
-
-
 // ---------------------------------------------------------------------------
 // Map updater
 // ---------------------------------------------------------------------------
@@ -304,27 +312,24 @@ function PlaceCard({ place, onPlaceClick }: PlaceCardProps) {
   return (
     <button
       type="button"
-onClick={() => onPlaceClick(place.place_name ?? "")}
+      onClick={() => onPlaceClick(place.place_name ?? "")}
       className="block h-full w-full text-left"
       aria-label={`Search for ${place.place_name}`}
     >
       <article className="h-full overflow-hidden rounded-2xl border border-[#dfdfdc] bg-[#f7f7f5] transition hover:-translate-y-0.5 hover:shadow-md">
         <div className="flex h-full items-stretch">
-          <div
-            className="w-1.5"
-            style={{ backgroundColor: colors.accent }}
-          />
+          <div className="w-1.5" style={{ backgroundColor: colors.accent }} />
 
           <div className="flex w-full gap-3 p-3.5">
             <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl bg-[#eceae5]">
               {place.place_first_photo_ref ? (
                 <img
-  src={place.place_first_photo_ref}
-  alt={place.place_name ?? "Place photo"}
-  loading="lazy"
-  decoding="async"
-  className="h-full w-full object-cover"
-/>
+                  src={place.place_first_photo_ref}
+                  alt={place.place_name ?? "Place photo"}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <span className="text-2xl">📍</span>
               )}
@@ -405,130 +410,128 @@ function SelectedPlaceCard({
   const imageUrl = getPlaceImageUrl(place.place_first_photo_ref);
   const todayHours = getTodayHours(place.hours);
   const navigate = useNavigate();
-  
+
   const moodEmojiMap: Record<string, string> = {
-  cosy: "🧸",
-  creative: "🎨",
-  lively: "⚡",
-  outdoorsy: "🌿",
-  quiet: "🤫",
-  relaxed: "😌",
-  social: "🫶",
-  studious: "📚",
-};
+    cosy: "🧸",
+    creative: "🎨",
+    lively: "⚡",
+    outdoorsy: "🌿",
+    quiet: "🤫",
+    relaxed: "😌",
+    social: "🫶",
+    studious: "📚",
+  };
 
-const getMoodEmoji = (tagName: string) =>
-  moodEmojiMap[tagName.toLowerCase()] ?? "🙂";
+  const getMoodEmoji = (tagName: string) =>
+    moodEmojiMap[tagName.toLowerCase()] ?? "🙂";
 
- return (
-  <div className="w-[520px] overflow-hidden rounded-3xl bg-[#fffdf6] shadow-2xl ring-1 ring-black/10">
-    <div className="flex min-h-[260px]">
-      {/* Left image */}
-      <div className="relative w-[190px] shrink-0 bg-[#e9e5da]">
-        {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={place.place_name ?? "Place"}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#dff3e8] to-[#f4f1e7]">
-            <span className="text-5xl">📍</span>
+  return (
+    <div className="w-[520px] overflow-hidden rounded-3xl bg-[#fffdf6] shadow-2xl ring-1 ring-black/10">
+      <div className="flex min-h-[260px]">
+        {/* Left image */}
+        <div className="relative w-[190px] shrink-0 bg-[#e9e5da]">
+          {imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={place.place_name ?? "Place"}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#dff3e8] to-[#f4f1e7]">
+              <span className="text-5xl">📍</span>
+            </div>
+          )}
+        </div>
+
+        {/* Right details */}
+        <div className="relative flex min-w-0 flex-col p-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#f4f1e7] text-xl font-bold text-[#24463b] shadow hover:bg-white"
+          >
+            ×
+          </button>
+
+          <div className="pr-9">
+            <h2 className="text-lg font-bold leading-tight text-[#24463b]">
+              {place.place_name ?? "Unnamed place"}
+            </h2>
+
+            {place.category_name && (
+              <p className=" text-10 font-semibold text-[#797979]">
+                {formatCategoryLabel(place.category_name)}
+              </p>
+            )}
           </div>
-        )}
-      </div>
+          <div className="">
+            {place.mood_tags?.length ? (
+              <div className="flex flex-wrap gap-2">
+                {place.mood_tags.map((tag) => (
+                  <div
+                    key={tag.tag_name}
+                    className="flex items-center gap-2 rounded-full bg-[#f4f1e7] px-3 py-2 text-sm font-semibold text-[#24463b]"
+                  >
+                    <span>{getMoodEmoji(tag.tag_name)}</span>
+                    <span className="capitalize">{tag.tag_name}</span>
+                    <span className="rounded-full bg-[#1f5b45] px-2 py-0.5 text-xs text-white">
+                      {tag.count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-[#7c857f]">No mood tags yet.</p>
+            )}
+          </div>
 
-      {/* Right details */}
-      <div className="relative flex min-w-0 flex-col p-4">
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#f4f1e7] text-xl font-bold text-[#24463b] shadow hover:bg-white"
-        >
-          ×
-        </button>
-
-        <div className="pr-9">
-          <h2 className="text-lg font-bold leading-tight text-[#24463b]">
-            {place.place_name ?? "Unnamed place"}
-          </h2>
-
-          {place.category_name && (
-            <p className=" text-10 font-semibold text-[#797979]">
-              {formatCategoryLabel(place.category_name)}
+          {place.place_description ? (
+            <p className="line-clamp-3 text-sm text-[#4a504f]">
+              {place.place_description}
+            </p>
+          ) : (
+            <p className=" text-sm italic text-[#7f8a86]">
+              No description available for this place yet.
             </p>
           )}
-        </div>
-        <div className="">
 
-  {place.mood_tags?.length ? (
-    <div className="flex flex-wrap gap-2">
-      {place.mood_tags.map((tag) => (
-        <div
-          key={tag.tag_name}
-          className="flex items-center gap-2 rounded-full bg-[#f4f1e7] px-3 py-2 text-sm font-semibold text-[#24463b]"
-        >
-          <span>{getMoodEmoji(tag.tag_name)}</span>
-          <span className="capitalize">{tag.tag_name}</span>
-          <span className="rounded-full bg-[#1f5b45] px-2 py-0.5 text-xs text-white">
-            {tag.count}
-          </span>
-        </div>
-      ))}
-    </div>
-  ) : (
-    <p className="text-sm text-[#7c857f]">No mood tags yet.</p>
-  )}
-</div>
-
-        {place.place_description ? (
-          <p className="line-clamp-3 text-sm text-[#4a504f]">
-            {place.place_description}
-          </p>
-        ) : (
-          <p className=" text-sm italic text-[#7f8a86]">
-            No description available for this place yet.
-          </p>
-        )}
-
-        <div className="space-y-2 text-sm text-[#4a504f]">
-          <p>
-            <span className="font-semibold text-[#24463b]">Hours:</span>{" "}
-            {todayHours}
-          </p>
-
-          {place.status && (
+          <div className="space-y-2 text-sm text-[#4a504f]">
             <p>
-              <span className="font-semibold text-[#24463b]">Status:</span>{" "}
-              {place.status === "OPERATIONAL" ? "Open" : place.status}
+              <span className="font-semibold text-[#24463b]">Hours:</span>{" "}
+              {todayHours}
             </p>
-          )}
 
-          {place.place_address && (
-            <p className="line-clamp-2">
-              <span className="font-semibold text-[#24463b]">Address:</span>{" "}
-              {place.place_address}
-            </p>
-          )}
+            {place.status && (
+              <p>
+                <span className="font-semibold text-[#24463b]">Status:</span>{" "}
+                {place.status === "OPERATIONAL" ? "Open" : place.status}
+              </p>
+            )}
+
+            {place.place_address && (
+              <p className="line-clamp-2">
+                <span className="font-semibold text-[#24463b]">Address:</span>{" "}
+                {place.place_address}
+              </p>
+            )}
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => navigate(`/places/${place.place_id}`)}
+              className="px-5 h-10 rounded-full bg-[#1f5b45] text-sm font-semibold text-white transition hover:bg-[#174534]"
+            >
+              Know more 🡢
+            </button>
+          </div>
         </div>
-<div className="flex justify-end">
-        <button
-  type="button"
-  onClick={() => navigate(`/places/${place.place_id}`)}
-  className="px-5 h-10 rounded-full bg-[#1f5b45] text-sm font-semibold text-white transition hover:bg-[#174534]"
->
-  Know more 🡢
-</button>
-</div>
       </div>
     </div>
-  </div>
-);
+  );
 }
 // ---------------------------------------------------------------------------
 // Main page
 // ---------------------------------------------------------------------------
-
 
 const Places = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -542,7 +545,7 @@ const Places = () => {
 
   const [selectedMoodTags, setSelectedMoodTags] = useState<string[]>([]);
 
-const { data: moodOptions = [] } = useQuery(moodTagsOptions());
+  const { data: moodOptions = [] } = useQuery(moodTagsOptions());
 
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
 
@@ -562,10 +565,8 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
 
   const queryClient = useQueryClient();
 
-  const {
-    data: liveFootTrafficData,
-    isFetching: isLiveFootTrafficFetching,
-  } = useQuery(liveFootTrafficOptions(showLiveFootTraffic));
+  const { data: liveFootTrafficData, isFetching: isLiveFootTrafficFetching } =
+    useQuery(liveFootTrafficOptions(showLiveFootTraffic));
 
   const liveFootTrafficLastUpdated = useMemo(() => {
     if (!liveFootTrafficData || liveFootTrafficData.length === 0) return null;
@@ -580,7 +581,7 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
   }, [liveFootTrafficData]);
 
   const onRefreshLiveFootTraffic = () => {
-    queryClient.invalidateQueries({ queryKey: ["live-foot-traffic"] });
+    queryClient.invalidateQueries({ queryKey: ["pedestrian-live"] });
   };
 
   const [page, setPage] = useState(1);
@@ -610,8 +611,7 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
     () => ({
       search: query || undefined,
       category: selectedCategoryParam,
-          mood: selectedMoodTags.length ? selectedMoodTags.join(",") : undefined,
-
+      mood: selectedMoodTags.length ? selectedMoodTags.join(",") : undefined,
     }),
     [query, selectedCategoryParam, selectedMoodTags],
   );
@@ -627,12 +627,11 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
   });
 
   const {
-  data: selectedPlaceDetail,
-  isLoading: selectedPlaceLoading,
-  isError: selectedPlaceError,
-} = useQuery(placeDetailOption(selectedPlaceId));
+    data: selectedPlaceDetail,
+    isLoading: selectedPlaceLoading,
+    isError: selectedPlaceError,
+  } = useQuery(placeDetailOption(selectedPlaceId));
 
-  
   const filteredPlaces = useMemo(
     () => (noCategoriesSelected ? [] : (filteredPlacesData ?? [])),
     [noCategoriesSelected, filteredPlacesData],
@@ -652,14 +651,13 @@ const { data: moodOptions = [] } = useQuery(moodTagsOptions());
     ),
   );
 
-const [suggestions, setSuggestions] = useState<LocalitySuggestion[]>([]);
-const [showSuggestions, setShowSuggestions] = useState(false);
-const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
-const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [suggestions, setSuggestions] = useState<LocalitySuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
 
-const wrapperRef = useRef<HTMLDivElement | null>(null);
-const suppressNextSuggestionOpen = useRef(false);
-
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const suppressNextSuggestionOpen = useRef(false);
 
   useEffect(() => {
     if (placesError && error) {
@@ -755,40 +753,38 @@ const suppressNextSuggestionOpen = useRef(false);
     return () => abortController.abort();
   }, [query]);
 
-const handleSearch = (overrideValue?: string) => {
-  const nextQuery = (overrideValue ?? searchInput).trim();
+  const handleSearch = (overrideValue?: string) => {
+    const nextQuery = (overrideValue ?? searchInput).trim();
 
-  if (!nextQuery) {
+    if (!nextQuery) {
+      setSearchParams({});
+      return;
+    }
+
+    setShowSuggestions(false);
+    setHighlightedIndex(-1);
+    setSearchParams({ query: nextQuery });
+  };
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    handleSearch();
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    setShowSuggestions(false);
+    setHighlightedIndex(-1);
     setSearchParams({});
-    return;
-  }
+  };
 
-  setShowSuggestions(false);
-  setHighlightedIndex(-1);
-  setSearchParams({ query: nextQuery });
-};
-
-const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-  event.preventDefault();
-  handleSearch();
-};
-
-const handleClearSearch = () => {
-  setSearchInput("");
-  setShowSuggestions(false);
-  setHighlightedIndex(-1);
-  setSearchParams({});
-};
-
-const handleSelectSuggestion = (item: LocalitySuggestion) => {
-  suppressNextSuggestionOpen.current = true;
-  setSearchInput(item.value);
-  setShowSuggestions(false);
-  setHighlightedIndex(-1);
-  handleSearch(item.value);
-};
-
-
+  const handleSelectSuggestion = (item: LocalitySuggestion) => {
+    suppressNextSuggestionOpen.current = true;
+    setSearchInput(item.value);
+    setShowSuggestions(false);
+    setHighlightedIndex(-1);
+    handleSearch(item.value);
+  };
 
   const placeMarkers = useMemo(
     () =>
@@ -867,207 +863,197 @@ const handleSelectSuggestion = (item: LocalitySuggestion) => {
     [amenityMarkers, selectedAmenityTypeSet],
   );
 
-useEffect(() => {
-  const handleClickOutside = (event: MouseEvent) => {
-    if (
-      wrapperRef.current &&
-      !wrapperRef.current.contains(event.target as Node)
-    ) {
-      setShowSuggestions(false);
-      setHighlightedIndex(-1);
-    }
-  };
-
-  document.addEventListener("mousedown", handleClickOutside);
-  return () => document.removeEventListener("mousedown", handleClickOutside);
-}, []);
-
-useEffect(() => {
-  const query = searchInput.trim();
-  const isPostcodeLike = /^\d+$/.test(query);
-
-  const shouldSearch =
-    (isPostcodeLike && query.length >= 1) ||
-    (!isPostcodeLike && query.length >= 2);
-
-  if (!shouldSearch) {
-    setSuggestions([]);
-    setShowSuggestions(false);
-    setHighlightedIndex(-1);
-    return;
-  }
-
-  const timeoutId = window.setTimeout(async () => {
-    setIsLoadingSuggestions(true);
-
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL ?? "https://iudtxtawti.execute-api.ap-southeast-4.amazonaws.com"}/api/localities/suggestions?q=${encodeURIComponent(query)}&limit=8`,
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch suggestions");
-      }
-
-      const data: LocalitySuggestion[] = await response.json();
-      setSuggestions(data);
-      setHighlightedIndex(-1);
-
-      if (suppressNextSuggestionOpen.current) {
-        suppressNextSuggestionOpen.current = false;
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        wrapperRef.current &&
+        !wrapperRef.current.contains(event.target as Node)
+      ) {
         setShowSuggestions(false);
-      } else {
-        setShowSuggestions(true);
+        setHighlightedIndex(-1);
       }
-    } catch (error) {
-      console.error(error);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const query = searchInput.trim();
+    const isPostcodeLike = /^\d+$/.test(query);
+
+    const shouldSearch =
+      (isPostcodeLike && query.length >= 1) ||
+      (!isPostcodeLike && query.length >= 2);
+
+    if (!shouldSearch) {
       setSuggestions([]);
       setShowSuggestions(false);
-    } finally {
-      setIsLoadingSuggestions(false);
+      setHighlightedIndex(-1);
+      return;
     }
-  }, 250);
 
-  return () => window.clearTimeout(timeoutId);
-}, [searchInput]);
+    const timeoutId = window.setTimeout(async () => {
+      setIsLoadingSuggestions(true);
 
+      try {
+        const response = await fetch(
+          `${import.meta.env.VITE_API_BASE_URL ?? "https://iudtxtawti.execute-api.ap-southeast-4.amazonaws.com"}/api/localities/suggestions?q=${encodeURIComponent(query)}&limit=8`,
+        );
 
+        if (!response.ok) {
+          throw new Error("Failed to fetch suggestions");
+        }
 
+        const data: LocalitySuggestion[] = await response.json();
+        setSuggestions(data);
+        setHighlightedIndex(-1);
 
+        if (suppressNextSuggestionOpen.current) {
+          suppressNextSuggestionOpen.current = false;
+          setShowSuggestions(false);
+        } else {
+          setShowSuggestions(true);
+        }
+      } catch (error) {
+        console.error(error);
+        setSuggestions([]);
+        setShowSuggestions(false);
+      } finally {
+        setIsLoadingSuggestions(false);
+      }
+    }, 250);
 
+    return () => window.clearTimeout(timeoutId);
+  }, [searchInput]);
 
   return (
     <div className="px-3 pt-25 md:px-6 lg:px-6">
-<div className="flex flex-col gap-6 md:h-[calc(100vh-8rem)] md:flex-row md:items-stretch">        
-<section className="order-2 md:order-1 flex min-h-0 flex-col rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:h-full md:w-[420px] md:shrink-0">         
-   <h1 className="text-3xl font-bold text-[#315047]">
-            {locationTitle}
-          </h1>
+      <div className="flex flex-col gap-6 md:h-[calc(100vh-8rem)] md:flex-row md:items-stretch">
+        <section className="order-2 md:order-1 flex min-h-0 flex-col rounded-[28px] bg-[#ecece9] p-5 shadow-sm md:h-full md:w-[420px] md:shrink-0">
+          <h1 className="text-3xl font-bold text-[#315047]">{locationTitle}</h1>
 
           <p className="mt-3 text-l text-[#5f6f6a]">
             Discover shared spaces in your local neighborhood.
           </p>
 
-         <form onSubmit={handleSubmit}>
-        
-          <div className="mt-4 flex items-start gap-2">
-            <div ref={wrapperRef} className="relative w-full">
-              <div className="flex items-center justify-between rounded-full border border-[#d9d6c9] bg-[#f8f6ef] px-2 py-1">
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(event) => {
-                    setSearchInput(event.target.value);
-                    setShowSuggestions(true);
-                  }}
-                  onFocus={() => {
-                    if (
-                      !suppressNextSuggestionOpen.current &&
-                      suggestions.length > 0
-                    ) {
+          <form onSubmit={handleSubmit}>
+            <div className="mt-4 flex items-start gap-2">
+              <div ref={wrapperRef} className="relative w-full">
+                <div className="flex items-center justify-between rounded-full border border-[#d9d6c9] bg-[#f8f6ef] px-2 py-1">
+                  <input
+                    type="text"
+                    value={searchInput}
+                    onChange={(event) => {
+                      setSearchInput(event.target.value);
                       setShowSuggestions(true);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (!showSuggestions || suggestions.length === 0) {
+                    }}
+                    onFocus={() => {
+                      if (
+                        !suppressNextSuggestionOpen.current &&
+                        suggestions.length > 0
+                      ) {
+                        setShowSuggestions(true);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (!showSuggestions || suggestions.length === 0) {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleSearch();
+                        }
+                        return;
+                      }
+
+                      if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setHighlightedIndex((prev) =>
+                          prev < suggestions.length - 1 ? prev + 1 : 0,
+                        );
+                      }
+
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setHighlightedIndex((prev) =>
+                          prev > 0 ? prev - 1 : suggestions.length - 1,
+                        );
+                      }
+
                       if (e.key === "Enter") {
                         e.preventDefault();
-                        handleSearch();
+
+                        if (highlightedIndex >= 0) {
+                          handleSelectSuggestion(suggestions[highlightedIndex]);
+                        } else {
+                          handleSearch();
+                        }
                       }
-                      return;
-                    }
 
-                    if (e.key === "ArrowDown") {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev < suggestions.length - 1 ? prev + 1 : 0,
-                      );
-                    }
-
-                    if (e.key === "ArrowUp") {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev > 0 ? prev - 1 : suggestions.length - 1,
-                      );
-                    }
-
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-
-                      if (highlightedIndex >= 0) {
-                        handleSelectSuggestion(suggestions[highlightedIndex]);
-                      } else {
-                        handleSearch();
+                      if (e.key === "Escape") {
+                        setShowSuggestions(false);
+                        setHighlightedIndex(-1);
                       }
-                    }
+                    }}
+                    placeholder="E.g., Carlton"
+                    className="w-full bg-transparent px-4 py-1.5 text-base text-[#3c4643] outline-none placeholder:text-sm placeholder:text-[#9aa09f]"
+                  />
 
-                    if (e.key === "Escape") {
-                      setShowSuggestions(false);
-                      setHighlightedIndex(-1);
-                    }
-                  }}
-                  placeholder="E.g., Carlton"
-                  className="w-full bg-transparent px-4 py-1.5 text-base text-[#3c4643] outline-none placeholder:text-sm placeholder:text-[#9aa09f]"
-                />
+                  <button
+                    type="button"
+                    onClick={() => handleSearch()}
+                    className="rounded-full bg-[#1f5b45] px-4 py-1.5 text-base font-semibold text-white transition hover:bg-[#194c3a]"
+                  >
+                    Search
+                  </button>
+                  {searchInput && (
+                    <button
+                      type="button"
+                      onClick={handleClearSearch}
+                      className="rounded-full bg-[#d7d6d1] px-4 py-2 ml-2 text-sm font-medium text-[#55605b] transition hover:bg-[#c9c8c2]"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleSearch()}
-                  className="rounded-full bg-[#1f5b45] px-4 py-1.5 text-base font-semibold text-white transition hover:bg-[#194c3a]"
-                >
-                  Search
-                </button>
-                            {searchInput && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                className="rounded-full bg-[#d7d6d1] px-4 py-2 ml-2 text-sm font-medium text-[#55605b] transition hover:bg-[#c9c8c2]"
-              >
-                Clear
-              </button>
-            )}
+                {showSuggestions &&
+                  (suggestions.length > 0 || isLoadingSuggestions) && (
+                    <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-30 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-xl">
+                      {isLoadingSuggestions ? (
+                        <div className="px-4 py-3 text-sm text-gray-500">
+                          Loading...
+                        </div>
+                      ) : (
+                        <ul className="max-h-72 overflow-y-auto py-2">
+                          {suggestions.map((item, index) => (
+                            <li key={`${item.locality_id}-${item.match_type}`}>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectSuggestion(item)}
+                                className={`flex w-full items-start justify-between px-4 py-3 text-left transition ${
+                                  highlightedIndex === index
+                                    ? "bg-[#f7faf8]"
+                                    : "hover:bg-[#f7faf8]"
+                                }`}
+                              >
+                                <div>
+                                  <p className="font-medium text-[#163b2d]">
+                                    {item.label}
+                                  </p>
+                                  <p className="text-sm text-gray-500">
+                                    {item.place_count} places
+                                  </p>
+                                </div>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
               </div>
-
-              {showSuggestions &&
-                (suggestions.length > 0 || isLoadingSuggestions) && (
-                  <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-30 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-xl">
-                    {isLoadingSuggestions ? (
-                      <div className="px-4 py-3 text-sm text-gray-500">
-                        Loading...
-                      </div>
-                    ) : (
-                      <ul className="max-h-72 overflow-y-auto py-2">
-                        {suggestions.map((item, index) => (
-                          <li key={`${item.locality_id}-${item.match_type}`}>
-                            <button
-                              type="button"
-                              onClick={() => handleSelectSuggestion(item)}
-                              className={`flex w-full items-start justify-between px-4 py-3 text-left transition ${
-                                highlightedIndex === index
-                                  ? "bg-[#f7faf8]"
-                                  : "hover:bg-[#f7faf8]"
-                              }`}
-                            >
-                              <div>
-                                <p className="font-medium text-[#163b2d]">
-                                  {item.label}
-                                </p>
-                                <p className="text-sm text-gray-500">
-                                  {item.place_count} places
-                                </p>
-                              </div>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
             </div>
-
-
-          </div>
-        </form>
+          </form>
           {statusMessage && (
             <p className="mt-3 text-sm text-[#8b5a38]">{statusMessage}</p>
           )}
@@ -1079,46 +1065,45 @@ useEffect(() => {
           )}
 
           <div className="mt-6 flex min-h-0 flex-1 flex-col rounded-3xl">
-  <div className="shrink-0">
-    <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#c57b4f]">
-      {`${filteredPlaces.length} PLACES FOUND`}
-    </p>
+            <div className="shrink-0">
+              <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#c57b4f]">
+                {`${filteredPlaces.length} PLACES FOUND`}
+              </p>
 
-    {placesError && (
-      <p className="mt-3 text-sm text-[#9b3b2f]">
-        Could not load places. Check the backend.
-      </p>
-    )}
-  </div>
+              {placesError && (
+                <p className="mt-3 text-sm text-[#9b3b2f]">
+                  Could not load places. Check the backend.
+                </p>
+              )}
+            </div>
 
-  <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
-    {placesLoading ? (
-      <PlaceListSkeleton />
-    ) : filteredPlaces.length === 0 ? (
-      <p className="text-sm italic text-[#7f8a86]">
-        No places found. Try a different search or category.
-      </p>
-    ) : (
-      <div className="space-y-3">
-  {filteredPlaces.map((place) => (
-    <PlaceCard
-      key={place.place_id}
-      place={place}
-      onPlaceClick={(placeName) => {
-    const nextQuery = placeName.trim();
+            <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+              {placesLoading ? (
+                <PlaceListSkeleton />
+              ) : filteredPlaces.length === 0 ? (
+                <p className="text-sm italic text-[#7f8a86]">
+                  No places found. Try a different search or category.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {filteredPlaces.map((place) => (
+                    <PlaceCard
+                      key={place.place_id}
+                      place={place}
+                      onPlaceClick={(placeName) => {
+                        const nextQuery = placeName.trim();
 
-    if (!nextQuery) return;
+                        if (!nextQuery) return;
 
-    setSearchInput(nextQuery);
-    setSearchParams({ query: nextQuery });
-  }}
-      
-    />
-  ))}
-</div>
-    )}
-  </div>
-</div>
+                        setSearchInput(nextQuery);
+                        setSearchParams({ query: nextQuery });
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </section>
 
         <section className="order-1 md:order-2 relative z-0 h-[70vh] min-h-[520px] flex-1 overflow-hidden rounded-2xl shadow-md md:h-auto md:min-h-0 flex justify-end">
@@ -1129,8 +1114,8 @@ useEffect(() => {
             selectedAmenityTypes={selectedAmenityTypes}
             setSelectedAmenityTypes={setSelectedAmenityTypes}
             moodOptions={moodOptions}
-  selectedMoodTags={selectedMoodTags}
-  setSelectedMoodTags={setSelectedMoodTags}
+            selectedMoodTags={selectedMoodTags}
+            setSelectedMoodTags={setSelectedMoodTags}
             showLiveFootTraffic={showLiveFootTraffic}
             setShowLiveFootTraffic={setShowLiveFootTraffic}
             liveFootTrafficLastUpdated={liveFootTrafficLastUpdated}
@@ -1145,7 +1130,6 @@ useEffect(() => {
             className="absolute inset-0 z-0"
             style={{ height: "100%", width: "100%" }}
           >
-            
             <MapViewUpdater
               center={mapCenter}
               zoom={mapZoom}
@@ -1157,32 +1141,27 @@ useEffect(() => {
               url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
             />
 
-{placeMarkers.map((marker) => (
-  <Marker
-    key={marker.id}
-    position={marker.position}
-    icon={getPlacePinIcon(marker.category)}
-    eventHandlers={{
-      click: () => setSelectedPlaceId(marker.id),
-    }}
-  >
-    <Popup
-      closeButton={false}
-      className="place-detail-popup"
-    >
-      {selectedPlaceId === marker.id && (
-        <SelectedPlaceCard
-          place={selectedPlaceDetail}
-          isLoading={selectedPlaceLoading}
-          isError={selectedPlaceError}
-          onClose={() => setSelectedPlaceId(null)}
-        />
-      )}
-    </Popup>
-  </Marker>
-))}
-
-
+            {placeMarkers.map((marker) => (
+              <Marker
+                key={marker.id}
+                position={marker.position}
+                icon={getPlacePinIcon(marker.category)}
+                eventHandlers={{
+                  click: () => setSelectedPlaceId(marker.id),
+                }}
+              >
+                <Popup closeButton={false} className="place-detail-popup">
+                  {selectedPlaceId === marker.id && (
+                    <SelectedPlaceCard
+                      place={selectedPlaceDetail}
+                      isLoading={selectedPlaceLoading}
+                      isError={selectedPlaceError}
+                      onClose={() => setSelectedPlaceId(null)}
+                    />
+                  )}
+                </Popup>
+              </Marker>
+            ))}
 
             {visibleAmenityMarkers.map((amenity) => (
               <Marker
@@ -1203,12 +1182,12 @@ useEffect(() => {
               <LiveFootTrafficLayer sensors={liveFootTrafficData} />
             )}
 
-              <SelectedPlaceCard
-    place={selectedPlaceDetail}
-    isLoading={selectedPlaceLoading}
-    isError={selectedPlaceError}
-    onClose={() => setSelectedPlaceId(null)}
-  />
+            <SelectedPlaceCard
+              place={selectedPlaceDetail}
+              isLoading={selectedPlaceLoading}
+              isError={selectedPlaceError}
+              onClose={() => setSelectedPlaceId(null)}
+            />
           </MapContainer>
         </section>
       </div>

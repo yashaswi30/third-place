@@ -351,12 +351,12 @@ export interface LiveFootTrafficSensor {
   sensor_id: number;
   sensor_description: string | null;
   sensor_name: string | null;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   total_count: number;
   crowd_level: LiveFootTrafficLevel;
   colour: LiveFootTrafficColour;
-  vs_typical: LiveFootTrafficVsTypical | null;
+  vs_typical: LiveFootTrafficVsTypical;
   window_start: string | null;
   window_end: string | null;
   fetched_at: string | null;

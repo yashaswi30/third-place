@@ -146,8 +146,13 @@ const useSensorTooltip = (
   }, [ref, sensor]);
 };
 
+type LocatedSensor = LiveFootTrafficSensor & {
+  latitude: number;
+  longitude: number;
+};
+
 type SensorOverlayProps = {
-  sensor: LiveFootTrafficSensor;
+  sensor: LocatedSensor;
 };
 
 function SensorGlow({ sensor }: SensorOverlayProps) {
@@ -285,10 +290,13 @@ export function LiveFootTrafficLayer({ sensors }: LiveFootTrafficLayerProps) {
     [view.bounds],
   );
 
-  const visibleSensors = useMemo(
+  const visibleSensors = useMemo<LocatedSensor[]>(
     () =>
-      sensors.filter((sensor) =>
-        paddedBounds.contains([sensor.latitude, sensor.longitude]),
+      sensors.filter(
+        (sensor): sensor is LocatedSensor =>
+          sensor.latitude !== null &&
+          sensor.longitude !== null &&
+          paddedBounds.contains([sensor.latitude, sensor.longitude]),
       ),
     [sensors, paddedBounds],
   );

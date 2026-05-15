@@ -90,9 +90,7 @@ export const api = {
 
   /** Create a community event (response body matches EventItem). */
   createCommunityEvent: (body: CreateCommunityEventRequest) =>
-    apiClient
-      .post("api/community-events", { json: body })
-      .json<EventItem>(),
+    apiClient.post("api/community-events", { json: body }).json<EventItem>(),
 
   /** Verify creator code before allowing edit/cancel. */
   verifyCommunityEventCreator: (
@@ -132,7 +130,7 @@ export const api = {
   /** All mood tags for Epic 3 filtering/submission. */
   moodTags: () => apiClient.get("api/mood-tags").json<MoodOption[]>(),
 
-  /** Live pedestrian-traffic sensor readings (CSV-backed mock). */
+  /** Live pedestrian-traffic sensor readings (DB-backed). */
   liveFootTraffic: () =>
-    apiClient.get("api/live-foot-traffic").json<LiveFootTrafficSensor[]>(),
+    apiClient.get("api/pedestrian-live").json<LiveFootTrafficSensor[]>(),
 };
