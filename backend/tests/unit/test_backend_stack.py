@@ -29,7 +29,7 @@ def _synth_template(
 class TestBackendStack:
     def test_lambda_function_created(self):
         template = _synth_template()
-        template.resource_count_is("AWS::Lambda::Function", 3)
+        template.resource_count_is("AWS::Lambda::Function", 4)
 
     def test_lambda_runtime_is_python311(self):
         template = _synth_template()
@@ -52,6 +52,13 @@ class TestBackendStack:
             {
                 "Runtime": "python3.11",
                 "Handler": "jobs.pedestrian_live.handler",
+            },
+        )
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "Runtime": "python3.11",
+                "Handler": "jobs.public_events.handler",
             },
         )
 
@@ -99,7 +106,7 @@ class TestBackendStack:
             if resource["Type"] == "AWS::Lambda::Function"
         ]
 
-        assert len(lambda_envs) == 3
+        assert len(lambda_envs) == 4
         for variables in lambda_envs:
             assert variables["DATABASE_SECRET_ID"] == "third-places/database-url-prod"
             assert "DATABASE_SECRET_ARN" not in variables
@@ -199,6 +206,12 @@ class TestBackendStack:
                 "FunctionName": "third-places-pedestrian-live-staging",
             },
         )
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "FunctionName": "third-places-public-events-staging",
+            },
+        )
 
     def test_pedestrian_live_lambda_is_scheduled_every_15_minutes(self):
         template = _synth_template(stage="prod")
@@ -217,6 +230,33 @@ class TestBackendStack:
             },
         )
 
+    def test_public_events_lambda_is_scheduled_in_melbourne_time(self):
+        template = _synth_template(stage="prod")
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "FunctionName": "third-places-public-events-prod",
+                "Handler": "jobs.public_events.handler",
+                "Timeout": 900,
+                "Environment": {
+                    "Variables": assertions.Match.object_like(
+                        {
+                            "EVENTFINDA_SECRET_ID": "third-places/eventfinda-prod",
+                            "POWERTOOLS_SERVICE_NAME": "third-places-public-events-prod",
+                        }
+                    ),
+                },
+            },
+        )
+        template.has_resource_properties(
+            "AWS::Scheduler::Schedule",
+            {
+                "ScheduleExpression": "cron(0 2,14 * * ? *)",
+                "ScheduleExpressionTimezone": "Australia/Melbourne",
+                "State": "ENABLED",
+            },
+        )
+
     def test_epic3_mood_routes_created(self):
         template = _synth_template()
         template.has_resource_properties(
@@ -230,6 +270,13 @@ class TestBackendStack:
         template.has_resource_properties(
             "AWS::ApiGatewayV2::Route",
             {"RouteKey": "POST /api/places/{place_id}/mood-tags"},
+        )
+
+    def test_place_busyness_route_created(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/places/{place_id}/busyness"},
         )
 
     def test_event_routes_created(self):

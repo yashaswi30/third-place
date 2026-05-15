@@ -36,7 +36,9 @@ from aws_cdk import (
     Stack,
     aws_events as events,
     aws_events_targets as targets,
+    aws_iam as iam,
     aws_lambda as lambda_,
+    aws_scheduler as scheduler,
     aws_secretsmanager as secretsmanager,
 )
 from aws_cdk.aws_apigatewayv2 import CorsHttpMethod, CorsPreflightOptions, HttpApi, HttpMethod
@@ -174,6 +176,16 @@ class BackendStack(Stack):
             f"CloudinarySecret-{stage}",
             cloudinary_secret_name,
         )
+        default_eventfinda_secret_name = "third-places/eventfinda-prod"
+        eventfinda_secret_name = (
+            self.node.try_get_context("eventfindaSecretName")
+            or default_eventfinda_secret_name
+        )
+        eventfinda_secret = secretsmanager.Secret.from_secret_name_v2(
+            self,
+            f"EventfindaSecret-{stage}",
+            eventfinda_secret_name,
+        )
 
         # Shared environment variables (no plaintext credentials).
         shared_env = {
@@ -271,6 +283,52 @@ class BackendStack(Stack):
         )
 
         # ------------------------------------------------------------------
+        # Lambda — Public events importer (scheduled Eventfinda refresh)
+        # ------------------------------------------------------------------
+        public_events_function = lambda_.Function(
+            self,
+            f"ThirdPlacesPublicEvents-{stage}",
+            function_name=f"third-places-public-events-{stage}",
+            runtime=lambda_.Runtime.PYTHON_3_11,
+            handler="jobs.public_events.handler",
+            code=code_asset,
+            layers=[deps_layer],
+            environment={
+                **shared_env,
+                "EVENTFINDA_SECRET_ID": eventfinda_secret_name,
+                "POWERTOOLS_SERVICE_NAME": f"third-places-public-events-{stage}",
+                "POWERTOOLS_LOG_LEVEL": "INFO" if stage == "prod" else "DEBUG",
+            },
+            timeout=Duration.minutes(15),
+            memory_size=512,
+        )
+        db_secret.grant_read(public_events_function)
+        eventfinda_secret.grant_read(public_events_function)
+
+        scheduler_role = iam.Role(
+            self,
+            f"PublicEventsSchedulerRole-{stage}",
+            assumed_by=iam.ServicePrincipal("scheduler.amazonaws.com"),
+        )
+        public_events_function.grant_invoke(scheduler_role)
+
+        scheduler.CfnSchedule(
+            self,
+            f"PublicEventsSchedule-{stage}",
+            description="Refresh Eventfinda public events twice per day in Melbourne time.",
+            flexible_time_window=scheduler.CfnSchedule.FlexibleTimeWindowProperty(
+                mode="OFF",
+            ),
+            schedule_expression="cron(0 2,14 * * ? *)",
+            schedule_expression_timezone="Australia/Melbourne",
+            state="ENABLED",
+            target=scheduler.CfnSchedule.TargetProperty(
+                arn=public_events_function.function_arn,
+                role_arn=scheduler_role.role_arn,
+            ),
+        )
+
+        # ------------------------------------------------------------------
         # API Gateway v2 (HTTP API) — path-based routing
         # ------------------------------------------------------------------
         http_api = HttpApi(
@@ -298,6 +356,7 @@ class BackendStack(Stack):
         core_paths = [
             ("/api/places", [HttpMethod.GET]),
             ("/api/places/{place_id}", [HttpMethod.GET]),
+            ("/api/places/{place_id}/busyness", [HttpMethod.GET]),
             ("/api/places/{place_id}/mood-tags", [HttpMethod.GET, HttpMethod.POST]),
             ("/api/mood-tags", [HttpMethod.GET]),
             ("/api/public-events", [HttpMethod.GET]),
@@ -359,6 +418,12 @@ class BackendStack(Stack):
             "PedestrianLiveFunctionArn",
             value=pedestrian_live_function.function_arn,
             description="Pedestrian live updater Lambda function ARN",
+        )
+        CfnOutput(
+            self,
+            "PublicEventsFunctionArn",
+            value=public_events_function.function_arn,
+            description="Public events importer Lambda function ARN",
         )
         CfnOutput(
             self,
