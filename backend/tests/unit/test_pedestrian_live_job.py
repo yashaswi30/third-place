@@ -140,8 +140,8 @@ def test_run_update_skips_without_truncating_when_source_is_stale():
     assert result == {
         "status": "skipped",
         "reason": "source_stale",
-        "fetched_at": "2026-05-15T09:00:00+00:00",
-        "latest_source_at": "2026-05-15T06:00:00+00:00",
+        "fetched_at": "2026-05-15T19:00:00+10:00",
+        "latest_source_at": "2026-05-15T16:00:00+10:00",
         "sensors_updated": 0,
     }
     engine.begin.assert_not_called()
@@ -185,6 +185,12 @@ def test_melbourne_day_hour_handles_daylight_saving_time():
     assert pedestrian_live._melbourne_day_hour(now) == (4, 0)
 
 
+def test_naive_melbourne_converts_aware_utc_to_local_database_timestamp():
+    utc_value = datetime(2026, 5, 15, 9, 49, 42, tzinfo=timezone.utc)
+
+    assert pedestrian_live._naive_melbourne(utc_value) == datetime(2026, 5, 15, 19, 49, 42)
+
+
 def test_build_live_rows_handles_current_quiet_and_stale_sensors():
     now = datetime(2026, 5, 15, 0, 15, tzinfo=timezone.utc)
     window = pedestrian_live.SensorWindow(
@@ -204,33 +210,33 @@ def test_build_live_rows_handles_current_quiet_and_stale_sensors():
     assert rows == [
         {
             "sensor_id": 1,
-            "window_start": datetime(2026, 5, 15, 0, 0),
-            "window_end": datetime(2026, 5, 15, 0, 15),
+            "window_start": datetime(2026, 5, 15, 10, 0),
+            "window_end": datetime(2026, 5, 15, 10, 15),
             "total_count": 220,
             "crowd_level": "Crowded",
             "colour": "Red",
             "vs_typical": "Busier",
-            "fetched_at": datetime(2026, 5, 15, 0, 15),
+            "fetched_at": datetime(2026, 5, 15, 10, 15),
         },
         {
             "sensor_id": 2,
-            "window_start": datetime(2026, 5, 15, 0, 0),
-            "window_end": datetime(2026, 5, 15, 0, 15),
+            "window_start": datetime(2026, 5, 15, 10, 0),
+            "window_end": datetime(2026, 5, 15, 10, 15),
             "total_count": 0,
             "crowd_level": "Calm",
             "colour": "Green",
             "vs_typical": "Quieter",
-            "fetched_at": datetime(2026, 5, 15, 0, 15),
+            "fetched_at": datetime(2026, 5, 15, 10, 15),
         },
         {
             "sensor_id": 3,
-            "window_start": datetime(2026, 5, 15, 0, 0),
-            "window_end": datetime(2026, 5, 15, 0, 15),
+            "window_start": datetime(2026, 5, 15, 10, 0),
+            "window_end": datetime(2026, 5, 15, 10, 15),
             "total_count": 0,
             "crowd_level": "Stale",
             "colour": "Grey",
             "vs_typical": "Unknown",
-            "fetched_at": datetime(2026, 5, 15, 0, 15),
+            "fetched_at": datetime(2026, 5, 15, 10, 15),
         },
     ]
 

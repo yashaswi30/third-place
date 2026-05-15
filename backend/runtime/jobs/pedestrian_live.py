@@ -82,8 +82,16 @@ def _first_present(row: dict[str, Any], *keys: str) -> Any:
     return None
 
 
-def _naive_utc(value: datetime) -> datetime:
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
+def _naive_melbourne(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=MELBOURNE_TZ)
+    return value.astimezone(MELBOURNE_TZ).replace(tzinfo=None)
+
+
+def _melbourne_iso(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=MELBOURNE_TZ)
+    return value.astimezone(MELBOURNE_TZ).isoformat()
 
 
 def _city_api_get(params: dict[str, Any], *, base_url: str = BASE_URL) -> dict[str, Any]:
@@ -390,13 +398,13 @@ def build_live_rows(
         rows.append(
             {
                 "sensor_id": sensor_id,
-                "window_start": _naive_utc(window.window_start),
-                "window_end": _naive_utc(window.window_end),
+                "window_start": _naive_melbourne(window.window_start),
+                "window_end": _naive_melbourne(window.window_end),
                 "total_count": total_count,
                 "crowd_level": crowd_level,
                 "colour": colour,
                 "vs_typical": vs_typical,
-                "fetched_at": _naive_utc(fetched_at),
+                "fetched_at": _naive_melbourne(fetched_at),
             }
         )
     return rows
@@ -434,7 +442,7 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
         return {
             "status": "skipped",
             "reason": "no_source_rows",
-            "fetched_at": fetched_at.isoformat(),
+            "fetched_at": _melbourne_iso(fetched_at),
             "latest_source_at": None,
             "sensors_updated": 0,
         }
@@ -443,15 +451,15 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
         logger.warning(
             "pedestrian_live.source.stale",
             extra={
-                "latest_source_at": latest_source_at.isoformat(),
-                "fetched_at": fetched_at.isoformat(),
+                "latest_source_at": _melbourne_iso(latest_source_at),
+                "fetched_at": _melbourne_iso(fetched_at),
             },
         )
         return {
             "status": "skipped",
             "reason": "source_stale",
-            "fetched_at": fetched_at.isoformat(),
-            "latest_source_at": latest_source_at.isoformat(),
+            "fetched_at": _melbourne_iso(fetched_at),
+            "latest_source_at": _melbourne_iso(latest_source_at),
             "sensors_updated": 0,
         }
 
@@ -460,8 +468,8 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
         return {
             "status": "skipped",
             "reason": "no_source_rows",
-            "fetched_at": fetched_at.isoformat(),
-            "latest_source_at": latest_source_at.isoformat(),
+            "fetched_at": _melbourne_iso(fetched_at),
+            "latest_source_at": _melbourne_iso(latest_source_at),
             "sensors_updated": 0,
         }
     day_of_week, hour_of_day = _melbourne_day_hour(window.window_end)
@@ -484,8 +492,8 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
 
     return {
         "status": "updated" if inserted else "skipped",
-        "fetched_at": fetched_at.isoformat(),
-        "latest_source_at": window.window_end.isoformat(),
+        "fetched_at": _melbourne_iso(fetched_at),
+        "latest_source_at": _melbourne_iso(window.window_end),
         "active_sensors": len(rows),
         "sensors_with_15min_data": len(window.sensor_15min),
         "sensors_with_60min_data": len(window.sensor_60min),
