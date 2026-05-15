@@ -45,6 +45,12 @@ type TrafficColor = keyof typeof TRAFFIC_COLORS;
 
 type LiveFootTrafficLayerProps = {
   sensors: LiveFootTrafficSensor[];
+  /**
+   * Fires whenever the count of sensors inside the (padded) viewport changes.
+   * Called with `null` when the layer unmounts so the parent can distinguish
+   * "layer is off" from "layer is on but viewport is empty".
+   */
+  onVisibleCountChange?: (count: number | null) => void;
 };
 
 const formatRelativeTime = (iso: string | null): string | null => {
@@ -90,24 +96,36 @@ const escapeHtml = (value: string): string =>
     .replace(/"/g, "&quot;");
 
 const buildTooltipHtml = (sensor: LiveFootTrafficSensor): string => {
-  const title = sensor.sensor_description
-    ? `Pedestrian traffic at ${escapeHtml(sensor.sensor_description)}`
-    : "Pedestrian traffic";
+  const descriptionText =
+    sensor.sensor_description ??
+    sensor.sensor_name ??
+    `Sensor ${sensor.sensor_id}`;
+  const header =
+    `<div class="live-foot-traffic-tooltip__eyebrow">Pedestrian Traffic</div>` +
+    `<strong>${escapeHtml(descriptionText)}</strong>`;
 
   if (sensor.colour === "Grey") {
-    return `<div class="live-foot-traffic-tooltip"><strong>${title}</strong><div class="live-foot-traffic-tooltip__line">No live data</div></div>`;
+    return `<div class="live-foot-traffic-tooltip">${header}<div class="live-foot-traffic-tooltip__line">No recent live data</div></div>`;
   }
 
   const level = escapeHtml(sensor.crowd_level);
   const vsLine = formatVsTypical(sensor.vs_typical);
   const updatedLine = formatRelativeTime(sensor.fetched_at);
 
-  const subline = vsLine ? `${level} · ${escapeHtml(vsLine)}` : level;
+  const pillModifier = `live-foot-traffic-tooltip__pill--${sensor.colour.toLowerCase()}`;
+  const pillContent = vsLine ? `${level} · ${escapeHtml(vsLine)}` : level;
+  const pillHtml = `<div class="live-foot-traffic-tooltip__pill ${pillModifier}">${pillContent}</div>`;
+  const dividerHtml = `<hr class="live-foot-traffic-tooltip__divider" />`;
+  const countHtml =
+    `<div class="live-foot-traffic-tooltip__count">` +
+    `<span class="live-foot-traffic-tooltip__count-number">${sensor.total_count}</span>` +
+    `<span class="live-foot-traffic-tooltip__count-unit">people / 15 minutes</span>` +
+    `</div>`;
   const updatedFragment = updatedLine
     ? `<div class="live-foot-traffic-tooltip__line">Last updated ${escapeHtml(updatedLine)}</div>`
     : "";
 
-  return `<div class="live-foot-traffic-tooltip"><strong>${title}</strong><div class="live-foot-traffic-tooltip__line">${subline}</div>${updatedFragment}</div>`;
+  return `<div class="live-foot-traffic-tooltip">${header}${pillHtml}${dividerHtml}${countHtml}${updatedFragment}</div>`;
 };
 
 const computeBounds = (
@@ -164,7 +182,8 @@ function SensorGlow({ sensor }: SensorOverlayProps) {
     [sensor.latitude, sensor.longitude],
   );
 
-  const colorHex = TRAFFIC_COLORS[sensor.colour as TrafficColor] ?? TRAFFIC_COLORS.Grey;
+  const colorHex =
+    TRAFFIC_COLORS[sensor.colour as TrafficColor] ?? TRAFFIC_COLORS.Grey;
   const gradientId = `live-foot-traffic-glow-${sensor.sensor_id}`;
 
   return (
@@ -230,7 +249,8 @@ function SensorDot({ sensor }: SensorOverlayProps) {
   useSensorTooltip(markerRef, sensor);
 
   const isStale = sensor.colour === "Grey";
-  const colorHex = TRAFFIC_COLORS[sensor.colour as TrafficColor] ?? TRAFFIC_COLORS.Grey;
+  const colorHex =
+    TRAFFIC_COLORS[sensor.colour as TrafficColor] ?? TRAFFIC_COLORS.Grey;
 
   return (
     <CircleMarker
@@ -249,7 +269,10 @@ function SensorDot({ sensor }: SensorOverlayProps) {
   );
 }
 
-export function LiveFootTrafficLayer({ sensors }: LiveFootTrafficLayerProps) {
+export function LiveFootTrafficLayer({
+  sensors,
+  onVisibleCountChange,
+}: LiveFootTrafficLayerProps) {
   const map = useMap();
 
   // Create panes synchronously during render (before any <SVGOverlay> child
@@ -262,7 +285,7 @@ export function LiveFootTrafficLayer({ sensors }: LiveFootTrafficLayerProps) {
       glowPane.style.zIndex = "300";
       // `multiply` keeps colors vivid against the light Carto Voyager basemap
       // (screen mode washes them toward white), and overlapping glows darken
-      // naturally — which reads as "denser / busier" in dense CBD clusters.
+      // naturally which reads as "denser / busier" in dense CBD clusters.
       glowPane.style.mixBlendMode = "multiply";
       glowPane.style.pointerEvents = "none";
     }
@@ -300,6 +323,20 @@ export function LiveFootTrafficLayer({ sensors }: LiveFootTrafficLayerProps) {
       ),
     [sensors, paddedBounds],
   );
+
+  const visibleCount = visibleSensors.length;
+  useEffect(() => {
+    onVisibleCountChange?.(visibleCount);
+  }, [visibleCount, onVisibleCountChange]);
+
+  // Reset to `null` when the layer unmounts so the parent UI can distinguish
+  // "off" from "on but empty viewport". Kept in its own effect so it only runs
+  // on unmount, not on every visible-count change.
+  useEffect(() => {
+    return () => {
+      onVisibleCountChange?.(null);
+    };
+  }, [onVisibleCountChange]);
 
   const useGlow = view.zoom >= GLOW_MIN_ZOOM;
 

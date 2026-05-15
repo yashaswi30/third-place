@@ -562,6 +562,8 @@ const Places = () => {
   );
 
   const [showLiveFootTraffic, setShowLiveFootTraffic] = useState(false);
+  const [liveFootTrafficVisibleCount, setLiveFootTrafficVisibleCount] =
+    useState<number | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -1121,6 +1123,7 @@ const Places = () => {
             liveFootTrafficLastUpdated={liveFootTrafficLastUpdated}
             isLiveFootTrafficFetching={isLiveFootTrafficFetching}
             onRefreshLiveFootTraffic={onRefreshLiveFootTraffic}
+            liveFootTrafficVisibleCount={liveFootTrafficVisibleCount}
           />
 
           <MapContainer
@@ -1179,7 +1182,10 @@ const Places = () => {
             ))}
 
             {showLiveFootTraffic && liveFootTrafficData && (
-              <LiveFootTrafficLayer sensors={liveFootTrafficData} />
+              <LiveFootTrafficLayer
+                sensors={liveFootTrafficData}
+                onVisibleCountChange={setLiveFootTrafficVisibleCount}
+              />
             )}
 
             <SelectedPlaceCard

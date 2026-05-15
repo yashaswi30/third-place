@@ -107,8 +107,8 @@
   transition:
     width 160ms ease,
     height 160ms ease,
-    bottom 160ms ease,
-    /* box-shadow 160ms ease; */
+    bottom 160ms ease;
+  /* box-shadow 160ms ease; */
 }
 
 .place-marker-inner {
@@ -170,8 +170,6 @@
   transform: translateX(-50%) rotate(45deg) scale(1);
 }
 
-
-
 .place-detail-popup .leaflet-popup-content-wrapper {
   padding: 0 !important;
   background: transparent !important;
@@ -195,11 +193,22 @@
   box-shadow: 0 6px 20px rgba(31, 91, 69, 0.18);
   color: #1f2a26;
   padding: 8px 12px;
-  font: 600 12px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font:
+    600 12px/1.35 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
 }
 
 .live-foot-traffic-tooltip-wrap.leaflet-tooltip::before {
   border-top-color: rgba(255, 253, 246, 0.96);
+}
+
+.live-foot-traffic-tooltip__eyebrow {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: #93734f;
 }
 
 .live-foot-traffic-tooltip strong {
@@ -213,6 +222,56 @@
   font-weight: 500;
   color: #42504b;
   font-size: 12px;
+}
+
+.live-foot-traffic-tooltip__pill {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.live-foot-traffic-tooltip__pill--red {
+  background: #fdecea;
+  color: #c0392b;
+}
+
+.live-foot-traffic-tooltip__pill--amber {
+  background: #fef3e0;
+  color: #a8650a;
+}
+
+.live-foot-traffic-tooltip__pill--green {
+  background: #e8f5ee;
+  color: #1e8449;
+}
+
+.live-foot-traffic-tooltip__divider {
+  border: 0;
+  border-top: 1px solid #e5e1d4;
+  margin: 8px 0;
+}
+
+.live-foot-traffic-tooltip__count {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.live-foot-traffic-tooltip__count-number {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1f2a26;
+  line-height: 1;
+}
+
+.live-foot-traffic-tooltip__count-unit {
+  font-size: 12px;
+  font-weight: 500;
+  color: #42504b;
 }
 
 .live-foot-traffic-chip-dot {
@@ -248,8 +307,6 @@
     opacity: 0.7;
   }
 }
-
-
 
 @keyframes floatA {
   0%,
