@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+  <defs>
+    <style>
+      .bg{fill:#ffffff}.title{font-family:Inter,Arial,sans-serif;font-size:86px;font-weight:500;fill:#243247}.label{font-family:Inter,Arial,sans-serif;font-size:42px;font-weight:700;fill:#243247}.small{font-family:Inter,Arial,sans-serif;font-size:31px;font-weight:500;fill:#243247}.tiny{font-family:Inter,Arial,sans-serif;font-size:26px;font-weight:500;fill:#344258}.italic{font-style:italic}.muted{fill:#6e7b8d}.boxText{font-family:Inter,Arial,sans-serif;font-size:34px;font-weight:700;fill:#243247}.sub{font-family:Inter,Arial,sans-serif;font-size:29px;font-weight:500;fill:#344258}.note{font-family:Inter,Arial,sans-serif;font-size:27px;font-weight:500;fill:#344258}.outer{fill:#fbfcfd;stroke:#b8c5d3;stroke-width:4}.inner{fill:#f3f6fa}.section{fill:#fff;stroke-width:4}.front{stroke:#5b963f}.api{stroke:#7357b8}.compute{stroke:#f07400}.data{stroke:#2680bf}.ext{fill:#fbfcfd;stroke:#b8c5d3;stroke-width:3;stroke-dasharray:14 12}.arrow{stroke:#314056;stroke-width:6;fill:none;marker-end:url(#arrow)}.dash{stroke:#314056;stroke-width:4;fill:none;stroke-dasharray:13 12;marker-end:url(#arrowSmall)}.softDash{stroke:#6f7f93;stroke-width:4;fill:none;stroke-dasharray:13 12;marker-end:url(#arrowSmall)}.divider{fill:#eef2f5}.iconText{font-family:Inter,Arial,sans-serif;font-size:72px;font-weight:700;fill:#fff}.lambda{fill:#f58200}.gateway{fill:#6b4bb3}.green{fill:#2d7a2c}.blue{fill:#2f80c1}.cloud{fill:#fff;stroke:#253247;stroke-width:7}.serviceIcon{fill:#f7fbff;stroke:#91a3b8;stroke-width:4}.serviceTitle{font-family:Inter,Arial,sans-serif;font-size:37px;font-weight:700;fill:#243247}.serviceSub{font-family:Inter,Arial,sans-serif;font-size:29px;font-weight:500;fill:#344258}.pill{fill:#f6f7f8}.caption{font-family:Inter,Arial,sans-serif;font-size:25px;font-weight:600;fill:#344258}.mono{font-family:Inter,Arial,sans-serif;font-size:24px;font-weight:700;fill:#243247}
+    </style>
+    <marker id="arrow" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto" markerUnits="strokeWidth"><path d="M2,2 L16,9 L2,16 Z" fill="#314056"/></marker>
+    <marker id="arrowSmall" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto" markerUnits="strokeWidth"><path d="M2,2 L12,7 L2,12 Z" fill="#314056"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#1b2a3a" flood-opacity="0.10"/></filter>
+  </defs>
+
+  <rect class="bg" width="3840" height="2160"/>
+  <text x="1920" y="220" text-anchor="middle" class="title">Third Places — High-Level Architecture</text>
+
+  <g transform="translate(125,690)">
+    <rect x="0" y="0" width="260" height="150" rx="8" fill="#eff4fb" stroke="#243247" stroke-width="8"/>
+    <rect x="22" y="22" width="216" height="104" rx="4" fill="#ffffff" stroke="#8aa0b8" stroke-width="4"/>
+    <path d="M50 168 H210 L245 215 H15 Z" fill="#e8edf4" stroke="#243247" stroke-width="7"/>
+    <path d="M74 182 H186" stroke="#243247" stroke-width="5"/>
+    <path d="M86 54 L130 35 L176 66 L137 104 Z" fill="#22a6d5"/>
+    <path d="M130 35 L176 66 L151 111 L115 76 Z" fill="#ec4b91"/>
+    <path d="M86 54 L115 76 L101 118 Z" fill="#f4c443"/>
+    <path d="M115 76 L151 111 L106 127 Z" fill="#1e9b75"/>
+    <text x="130" y="300" text-anchor="middle" class="label">Browser</text>
+    <text x="130" y="375" text-anchor="middle" class="small italic">React 19 · Vite · Leaflet</text>
+  </g>
+
+  <rect x="815" y="360" width="2870" height="1740" rx="64" class="outer"/>
+  <text x="885" y="452" class="label">AWS Cloud · <tspan class="small italic">ap-southeast-4 (Melbourne)</tspan></text>
+  <rect x="865" y="500" width="2770" height="1280" rx="50" class="inner"/>
+
+  <rect x="925" y="590" width="600" height="1120" rx="28" class="section front"/>
+  <rect x="1550" y="590" width="590" height="1120" rx="28" class="section api"/>
+  <rect x="2165" y="590" width="960" height="1120" rx="28" class="section compute"/>
+  <rect x="3150" y="590" width="430" height="1120" rx="28" class="section data"/>
+
+  <text x="1225" y="670" text-anchor="middle" class="label">Frontend</text>
+  <text x="1845" y="670" text-anchor="middle" class="label">API Layer</text>
+  <text x="2645" y="670" text-anchor="middle" class="label">Compute</text>
+  <text x="3365" y="670" text-anchor="middle" class="label">Data</text>
+
+  <rect x="925" y="1598" width="600" height="112" rx="0" class="divider" opacity="0.72"/>
+  <rect x="1550" y="1598" width="590" height="112" rx="0" class="divider" opacity="0.72"/>
+  <rect x="2165" y="1598" width="960" height="112" rx="0" class="divider" opacity="0.72"/>
+  <rect x="3150" y="1598" width="430" height="112" rx="0" class="divider" opacity="0.72"/>
+  <text x="1225" y="1668" text-anchor="middle" class="label">Frontend</text>
+  <text x="1845" y="1668" text-anchor="middle" class="label">API Layer</text>
+  <text x="2645" y="1668" text-anchor="middle" class="label">Compute</text>
+
+  <g transform="translate(1080,765)">
+    <path class="cloud" d="M92 142H260c55 0 99-42 99-93S315-44 260-44c-16 0-31 3-45 9C194-72 151-94 103-86 53-78 15-39 9 10-34 19-66 56-66 100c0 50 42 42 158 42Z" transform="translate(80,85) scale(.82)"/>
+    <circle cx="212" cy="176" r="58" fill="#243247"/>
+    <path d="M168 160c40-26 84-32 129-20M160 183c48-21 96-22 144-1M174 207c37-4 73 2 106 20" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <text x="145" y="330" text-anchor="middle" class="boxText">CloudFront CDN</text>
+    <path d="M145 365 V470" class="dash" marker-end="url(#arrowSmall)"/>
+    <text x="145" y="555" text-anchor="middle" class="small">Static files</text>
+    <g transform="translate(75,600)">
+      <path d="M0 30c0-20 140-20 140 0v95c0 20-140 20-140 0z" fill="#fff" stroke="#a13b3b" stroke-width="8"/>
+      <ellipse cx="70" cy="30" rx="70" ry="20" fill="#fff" stroke="#a13b3b" stroke-width="8"/>
+      <rect x="30" y="62" width="22" height="34" fill="#a13b3b"/><rect x="82" y="77" width="22" height="34" fill="#a13b3b"/>
+      <path d="M61 122l42-20v40z" fill="#a13b3b"/>
+    </g>
+    <text x="145" y="815" text-anchor="middle" class="boxText">Amazon S3</text>
+    <text x="145" y="860" text-anchor="middle" class="sub">Amplify Hosting</text>
+  </g>
+
+  <g transform="translate(1725,760)">
+    <rect x="0" y="0" width="210" height="210" rx="8" class="gateway"/>
+    <path d="M52 38v134M158 38v134M52 58h40v94H52M118 58h40v94h-40" stroke="#fff" stroke-width="10" fill="none"/>
+    <path d="M105 52v38M86 71h38M105 120v38M86 139h38" stroke="#fff" stroke-width="9"/>
+    <text x="105" y="300" text-anchor="middle" class="boxText">Amazon API</text>
+    <text x="105" y="348" text-anchor="middle" class="boxText">Gateway</text>
+  </g>
+
+  <g transform="translate(2295,760)">
+    <rect x="0" y="0" width="220" height="220" rx="6" class="lambda"/>
+    <path d="M70 45h48l68 130h-43l-38-80-43 80H20z" stroke="#fff" stroke-width="10" fill="none" stroke-linejoin="round"/>
+    <text x="110" y="300" text-anchor="middle" class="boxText">Core API</text>
+    <text x="110" y="352" text-anchor="middle" class="sub">512 MB</text>
+    <rect x="-95" y="405" width="410" height="208" rx="6" class="pill"/>
+    <text x="110" y="452" text-anchor="middle" class="note">places, localities,</text>
+    <text x="110" y="490" text-anchor="middle" class="note">categories, events,</text>
+    <text x="110" y="528" text-anchor="middle" class="note">mood tags, waitlist,</text>
+    <text x="110" y="566" text-anchor="middle" class="note">upload signature,</text>
+    <text x="110" y="604" text-anchor="middle" class="note">route planning</text>
+  </g>
+
+  <g transform="translate(2745,760)">
+    <rect x="0" y="0" width="220" height="220" rx="6" class="lambda"/>
+    <path d="M70 45h48l68 130h-43l-38-80-43 80H20z" stroke="#fff" stroke-width="10" fill="none" stroke-linejoin="round"/>
+    <text x="110" y="300" text-anchor="middle" class="boxText">Spatial API</text>
+    <text x="110" y="352" text-anchor="middle" class="sub">1024 MB</text>
+    <rect x="-55" y="405" width="330" height="128" rx="6" class="pill"/>
+    <text x="110" y="458" text-anchor="middle" class="note">nearby amenities,</text>
+    <text x="110" y="496" text-anchor="middle" class="note">suburb stats</text>
+  </g>
+
+  <g transform="translate(3280,740)">
+    <rect x="0" y="0" width="220" height="220" rx="8" class="green"/>
+    <path d="M48 58c0-32 124-32 124 0v88c0 32-124 32-124 0z" fill="none" stroke="#fff" stroke-width="10"/>
+    <ellipse cx="110" cy="58" rx="62" ry="25" fill="none" stroke="#fff" stroke-width="10"/>
+    <rect x="145" y="92" width="54" height="62" rx="8" fill="#fff" opacity=".95"/>
+    <path d="M158 92v-18c0-18 30-18 30 0v18" fill="none" stroke="#fff" stroke-width="12"/>
+    <text x="110" y="302" text-anchor="middle" class="boxText">Secrets Manager</text>
+    <path d="M110 332 V420" class="dash"/>
+    <rect x="-45" y="420" width="310" height="112" rx="8" fill="#f6f8fb" stroke="#b8c5d3" stroke-width="3" stroke-dasharray="12 10"/>
+    <text x="110" y="466" text-anchor="middle" class="note">DB credentials</text>
+    <text x="110" y="505" text-anchor="middle" class="note">API keys</text>
+    <path d="M110 532 V608" class="dash"/>
+    <g transform="translate(8,625)">
+      <ellipse cx="102" cy="42" rx="88" ry="36" fill="#2f80c1" stroke="#243247" stroke-width="5"/>
+      <path d="M14 42v120c0 48 176 48 176 0V42" fill="#2f80c1" stroke="#243247" stroke-width="5"/>
+      <ellipse cx="102" cy="162" rx="88" ry="36" fill="#2f80c1" stroke="#243247" stroke-width="5"/>
+      <circle cx="222" cy="132" r="58" fill="#edf4fb" stroke="#243247" stroke-width="5"/>
+      <path d="M198 94v76M224 92v80M250 104v56" stroke="#7a8b9d" stroke-width="5"/>
+      <text x="104" y="132" text-anchor="middle" font-family="Georgia,serif" font-size="115" fill="#fff">p</text>
+    </g>
+    <text x="110" y="980" text-anchor="middle" class="boxText">PostgreSQL</text>
+    <text x="110" y="1025" text-anchor="middle" class="boxText">+ PostGIS</text>
+    <text x="110" y="1072" text-anchor="middle" class="tiny">places · amenities</text>
+    <text x="110" y="1108" text-anchor="middle" class="tiny">events · moods</text>
+    <text x="110" y="1144" text-anchor="middle" class="tiny">waitlist</text>
+  </g>
+
+  <path d="M485 805 H900" class="arrow"/>
+  <text x="620" y="775" class="small">HTTPS</text>
+  <path d="M1420 815 H1710" class="arrow"/>
+  <path d="M1935 865 H2278" class="arrow"/>
+  <text x="2040" y="835" class="small">/api/*</text>
+  <path d="M2515 865 H2728" class="arrow"/>
+  <text x="2590" y="938" class="small">REST</text>
+  <path d="M2965 865 H3275" class="arrow"/>
+  <text x="3050" y="938" class="small">REST</text>
+
+  <rect x="2125" y="1892" width="1585" height="300" rx="28" class="ext"/>
+  <text x="2918" y="1962" text-anchor="middle" class="label muted">External Services</text>
+
+  <g transform="translate(2205,2008)">
+    <circle cx="66" cy="62" r="55" class="serviceIcon"/>
+    <path d="M66 15 L86 65 L66 109 L47 65 Z" fill="#d74b3f" transform="rotate(35 66 62)"/>
+    <path d="M66 15 L86 65 L66 109 L47 65 Z" fill="#3287c7" transform="rotate(215 66 62)"/>
+    <circle cx="66" cy="62" r="12" fill="#f0c145"/>
+    <text x="150" y="52" class="serviceTitle">Nominatim</text>
+    <text x="150" y="94" class="serviceSub italic">OSM Geocoding</text>
+  </g>
+  <g transform="translate(2595,2008)">
+    <rect x="0" y="22" width="118" height="92" rx="10" class="serviceIcon"/>
+    <path d="M30 8h80v88H30z" fill="#dff3f9" stroke="#243247" stroke-width="4"/>
+    <path d="M48 34h44M48 56h44M48 78h44" stroke="#243247" stroke-width="4"/>
+    <ellipse cx="28" cy="102" rx="30" ry="16" fill="#dff3f9" stroke="#243247" stroke-width="4"/>
+    <path d="M-2 102v42c0 18 60 18 60 0v-42" fill="#dff3f9" stroke="#243247" stroke-width="4"/>
+    <text x="150" y="52" class="serviceTitle">Open Data</text>
+    <text x="150" y="94" class="serviceSub italic">City of Melbourne · Data Vic</text>
+  </g>
+  <g transform="translate(3140,2008)">
+    <circle cx="60" cy="62" r="55" fill="#edf6ff" stroke="#2f80c1" stroke-width="4"/>
+    <path d="M25 78c30-54 66-54 96 0" fill="none" stroke="#2f80c1" stroke-width="9" stroke-linecap="round"/>
+    <path d="M36 65h75" stroke="#2f80c1" stroke-width="7" stroke-linecap="round"/>
+    <text x="145" y="52" class="serviceTitle">Eventfinda API</text>
+    <text x="145" y="94" class="serviceSub italic">public events</text>
+  </g>
+  <g transform="translate(2205,2138)">
+    <circle cx="66" cy="62" r="55" fill="#f7fbff" stroke="#6c7a89" stroke-width="4"/>
+    <path d="M38 72c20-42 68-44 86-4" fill="none" stroke="#6c7a89" stroke-width="8" stroke-linecap="round"/>
+    <path d="M42 82c18 22 62 24 84 0" fill="none" stroke="#6c7a89" stroke-width="8" stroke-linecap="round"/>
+    <text x="150" y="52" class="serviceTitle">Cloudinary</text>
+    <text x="150" y="94" class="serviceSub italic">event image uploads</text>
+  </g>
+  <g transform="translate(2595,2138)">
+    <circle cx="60" cy="62" r="55" fill="#f8fff7" stroke="#5b963f" stroke-width="4"/>
+    <path d="M25 82c26-40 44-40 70 0s44 40 70 0" fill="none" stroke="#5b963f" stroke-width="8" stroke-linecap="round" transform="translate(-20 0)"/>
+    <text x="150" y="52" class="serviceTitle">OpenRouteService</text>
+    <text x="150" y="94" class="serviceSub italic">walking · driving · cycling</text>
+  </g>
+  <g transform="translate(3140,2138)">
+    <circle cx="60" cy="62" r="55" fill="#fff8ed" stroke="#f07400" stroke-width="4"/>
+    <rect x="28" y="35" width="64" height="54" rx="10" fill="none" stroke="#f07400" stroke-width="7"/>
+    <path d="M42 95h36M45 105h8M76 105h8" stroke="#f07400" stroke-width="7" stroke-linecap="round"/>
+    <text x="145" y="52" class="serviceTitle">Navitia</text>
+    <text x="145" y="94" class="serviceSub italic">public transport journeys</text>
+  </g>
+
+  <path d="M2320 1892 C2250 1840 1710 1865 1230 1780" class="softDash"/>
+  <text x="1415" y="1838" class="caption">geocoding</text>
+  <path d="M2785 1892 C2860 1830 3250 1828 3390 1710" class="softDash"/>
+  <text x="2872" y="1855" class="caption">ETL CSV → DB</text>
+  <path d="M3335 1892 C3290 1835 3275 1805 3385 1710" class="softDash"/>
+  <text x="3260" y="1852" class="caption">ETL API → DB</text>
+  <path d="M2440 1892 C2460 1798 2380 1660 2390 1380" class="softDash"/>
+  <text x="2265" y="1790" class="caption">signed upload</text>
+  <path d="M2748 1892 C2650 1802 2555 1655 2500 1380" class="softDash"/>
+  <text x="2575" y="1782" class="caption">route request</text>
+  <path d="M3310 1892 C3030 1780 2850 1590 2508 1380" class="softDash"/>
+  <text x="2930" y="1740" class="caption">transit request</text>
+  <path d="M2450 2058 C2760 2000 3150 1840 3390 1710" class="softDash"/>
+  <text x="2800" y="1998" class="caption">image URL stored</text>
+</svg>

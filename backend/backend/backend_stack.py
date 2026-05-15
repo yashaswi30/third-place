@@ -2,11 +2,13 @@
 CDK Stack for the Third Places API.
 
 Resources provisioned:
-  - Lambda Layer with all pip dependencies (shared by both functions)
+  - Lambda Layer with all pip dependencies (shared by all functions)
   - AWS Secrets Manager reference for the database connection string
   - Lambda Function "core"    (places, localities, categories, waitlist)
   - Lambda Function "spatial" (nearby-amenities, suburb-stats — higher memory)
+  - Lambda Function "pedestrian live" (scheduled background data refresh)
   - API Gateway v2 (HTTP API) with path-based routing to each Lambda
+  - EventBridge rule for live pedestrian data refresh
   - CloudFormation outputs for the API endpoint URL
 
 Architecture:
@@ -32,6 +34,8 @@ from aws_cdk import (
     Duration,
     ILocalBundling,
     Stack,
+    aws_events as events,
+    aws_events_targets as targets,
     aws_lambda as lambda_,
     aws_secretsmanager as secretsmanager,
 )
@@ -237,6 +241,36 @@ class BackendStack(Stack):
         db_secret.grant_read(spatial_function)
 
         # ------------------------------------------------------------------
+        # Lambda — Pedestrian live data updater (scheduled background job)
+        # ------------------------------------------------------------------
+        pedestrian_live_function = lambda_.Function(
+            self,
+            f"ThirdPlacesPedestrianLive-{stage}",
+            function_name=f"third-places-pedestrian-live-{stage}",
+            runtime=lambda_.Runtime.PYTHON_3_11,
+            handler="jobs.pedestrian_live.handler",
+            code=code_asset,
+            layers=[deps_layer],
+            environment={
+                **shared_env,
+                "POWERTOOLS_SERVICE_NAME": f"third-places-pedestrian-live-{stage}",
+                "POWERTOOLS_LOG_LEVEL": "INFO" if stage == "prod" else "DEBUG",
+            },
+            timeout=Duration.seconds(120),
+            memory_size=512,
+        )
+        db_secret.grant_read(pedestrian_live_function)
+
+        events.Rule(
+            self,
+            f"PedestrianLiveSchedule-{stage}",
+            description="Refresh live pedestrian sensor data every 15 minutes.",
+            enabled=True,
+            schedule=events.Schedule.rate(Duration.minutes(15)),
+            targets=[targets.LambdaFunction(pedestrian_live_function)],
+        )
+
+        # ------------------------------------------------------------------
         # API Gateway v2 (HTTP API) — path-based routing
         # ------------------------------------------------------------------
         http_api = HttpApi(
@@ -319,6 +353,12 @@ class BackendStack(Stack):
             "SpatialFunctionArn",
             value=spatial_function.function_arn,
             description="Spatial Lambda function ARN",
+        )
+        CfnOutput(
+            self,
+            "PedestrianLiveFunctionArn",
+            value=pedestrian_live_function.function_arn,
+            description="Pedestrian live updater Lambda function ARN",
         )
         CfnOutput(
             self,
