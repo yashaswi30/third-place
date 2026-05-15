@@ -106,7 +106,6 @@ type LocalitySuggestion = {
   match_type: "postcode" | "locality";
 };
 
-
 const isPostcodeLike = (value: string) => /^\d+$/.test(value.trim());
 // ---------------------------------------------------------------------------
 // Map icons

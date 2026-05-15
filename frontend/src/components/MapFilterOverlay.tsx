@@ -117,7 +117,7 @@ export function MapFilterOverlay({
   amenityChips,
   selectedAmenityTypes,
   setSelectedAmenityTypes,
-   moodOptions,
+  moodOptions,
   selectedMoodTags,
   setSelectedMoodTags,
 }: MapFilterOverlayProps) {
@@ -448,7 +448,6 @@ export function MapFilterOverlay({
             </div>
           )}
         </div>
-
       </div>
     </div>
   );

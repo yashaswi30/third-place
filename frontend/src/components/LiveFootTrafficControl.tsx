@@ -105,15 +105,13 @@ export function LiveFootTrafficControl({
           </div>
 
           {emptyArea ? (
-            <div className="flex flex-col items-center gap-1 py-4 text-center">
-              <span className="text-2xl" aria-hidden>
-                🌫️
-              </span>
-              <p className="text-sm font-semibold text-[#3f4745]">
-                No live data available
+            <div className="flex flex-col items-center gap-1">
+              <p className="text-xs font-semibold text-[#3f4745]">
+                No data available in this area
               </p>
               <p className="text-xs text-[#7b816f]">
-                Pan or zoom out to find pedestrian sensors.
+                Currently pedestrian sensors are only located around Melbourne
+                CBD
               </p>
             </div>
           ) : (
