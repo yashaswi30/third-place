@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -34,6 +35,8 @@ BASE_URL = (
 )
 PAGE_SIZE = 100
 MAX_PAGES = 300
+AGGREGATE_PAGE_SIZE = 20000
+SOURCE_STALE_AFTER_MINUTES = 90
 MELBOURNE_TZ = ZoneInfo("Australia/Melbourne")
 
 logger = Logger()
@@ -83,6 +86,115 @@ def _naive_utc(value: datetime) -> datetime:
     return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
+def _city_api_get(params: dict[str, Any], *, base_url: str = BASE_URL) -> dict[str, Any]:
+    query = urllib.parse.urlencode(params)
+    request = urllib.request.Request(
+        f"{base_url}?{query}",
+        headers={"Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        error_body = exc.read().decode("utf-8", errors="replace")
+        logger.error(
+            "pedestrian_live.city_api.error",
+            extra={"status_code": exc.code, "body": error_body[:1000]},
+        )
+        raise
+
+
+def _ods_datetime(value: datetime) -> str:
+    return value.astimezone(MELBOURNE_TZ).replace(microsecond=0).isoformat()
+
+
+def fetch_latest_sensing_datetime(*, base_url: str = BASE_URL) -> datetime | None:
+    payload = _city_api_get(
+        {
+            "limit": 1,
+            "select": "max(sensing_datetime) as latest_sensing_datetime",
+            "timezone": "Australia/Melbourne",
+        },
+        base_url=base_url,
+    )
+    rows = payload.get("results") or []
+    if not rows:
+        return None
+    return parse_sensing_datetime(rows[0].get("latest_sensing_datetime"))
+
+
+def _fetch_sensor_totals(
+    *,
+    window_start: datetime,
+    window_end: datetime,
+    base_url: str = BASE_URL,
+) -> dict[int, int]:
+    where = (
+        f"sensing_datetime >= '{_ods_datetime(window_start)}' "
+        f"and sensing_datetime <= '{_ods_datetime(window_end)}'"
+    )
+    payload = _city_api_get(
+        {
+            "limit": AGGREGATE_PAGE_SIZE,
+            "select": (
+                "location_id,"
+                "sum(total_of_directions) as total_count,"
+                "max(sensing_datetime) as latest_sensing_datetime,"
+                "min(sensing_datetime) as earliest_sensing_datetime,"
+                "count(*) as sample_count"
+            ),
+            "where": where,
+            "group_by": "location_id",
+            "order_by": "location_id",
+            "timezone": "Australia/Melbourne",
+        },
+        base_url=base_url,
+    )
+
+    totals: dict[int, int] = {}
+    for row in payload.get("results") or []:
+        sensor_id = _parse_int(_first_present(row, "location_id", "Location_ID"))
+        total = _parse_int(_first_present(row, "total_count", "Total_Count"))
+        if sensor_id is None or total is None:
+            continue
+        totals[sensor_id] = total
+    return totals
+
+
+def fetch_sensor_window(
+    *,
+    now: datetime | None = None,
+    base_url: str = BASE_URL,
+) -> SensorWindow | None:
+    latest_source_at = fetch_latest_sensing_datetime(base_url=base_url)
+    if latest_source_at is None:
+        return None
+
+    window_end = latest_source_at
+    window_start = window_end - timedelta(minutes=15)
+    cutoff_60min = window_end - timedelta(minutes=60)
+
+    sensor_15min = _fetch_sensor_totals(
+        window_start=window_start,
+        window_end=window_end,
+        base_url=base_url,
+    )
+    sensor_60min = set(
+        _fetch_sensor_totals(
+            window_start=cutoff_60min,
+            window_end=window_end,
+            base_url=base_url,
+        )
+    )
+
+    return SensorWindow(
+        sensor_15min=sensor_15min,
+        sensor_60min=sensor_60min,
+        window_start=window_start,
+        window_end=window_end,
+    )
+
+
 def fetch_past_hour_rows(
     *,
     base_url: str = BASE_URL,
@@ -94,21 +206,16 @@ def fetch_past_hour_rows(
     offset = 0
 
     for _ in range(max_pages):
-        query = urllib.parse.urlencode(
+        payload = _city_api_get(
             {
                 "limit": page_size,
                 "offset": offset,
                 "select": "location_id,sensing_datetime,total_of_directions",
                 "order_by": "sensing_datetime desc",
                 "timezone": "Australia/Melbourne",
-            }
+            },
+            base_url=base_url,
         )
-        request = urllib.request.Request(
-            f"{base_url}?{query}",
-            headers={"Accept": "application/json"},
-        )
-        with urllib.request.urlopen(request, timeout=30) as response:
-            payload = json.loads(response.read().decode("utf-8"))
 
         page_rows = payload.get("results") or []
         if not page_rows:
@@ -322,18 +429,42 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
         fetched_at = fetched_at.replace(tzinfo=timezone.utc)
     fetched_at = fetched_at.astimezone(timezone.utc)
 
-    raw_rows = fetch_past_hour_rows()
-    if not raw_rows:
-        logger.warning("pedestrian_live.fetch.empty")
+    latest_source_at = fetch_latest_sensing_datetime()
+    if latest_source_at is None:
         return {
             "status": "skipped",
             "reason": "no_source_rows",
             "fetched_at": fetched_at.isoformat(),
+            "latest_source_at": None,
             "sensors_updated": 0,
         }
 
-    window = aggregate_sensor_windows(raw_rows, now=fetched_at)
-    day_of_week, hour_of_day = _melbourne_day_hour(fetched_at)
+    if fetched_at - latest_source_at > timedelta(minutes=SOURCE_STALE_AFTER_MINUTES):
+        logger.warning(
+            "pedestrian_live.source.stale",
+            extra={
+                "latest_source_at": latest_source_at.isoformat(),
+                "fetched_at": fetched_at.isoformat(),
+            },
+        )
+        return {
+            "status": "skipped",
+            "reason": "source_stale",
+            "fetched_at": fetched_at.isoformat(),
+            "latest_source_at": latest_source_at.isoformat(),
+            "sensors_updated": 0,
+        }
+
+    window = fetch_sensor_window(now=fetched_at)
+    if window is None:
+        return {
+            "status": "skipped",
+            "reason": "no_source_rows",
+            "fetched_at": fetched_at.isoformat(),
+            "latest_source_at": latest_source_at.isoformat(),
+            "sensors_updated": 0,
+        }
+    day_of_week, hour_of_day = _melbourne_day_hour(window.window_end)
 
     with engine.begin() as connection:
         active_sensor_ids = fetch_active_sensor_ids(connection)
@@ -354,7 +485,7 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
     return {
         "status": "updated" if inserted else "skipped",
         "fetched_at": fetched_at.isoformat(),
-        "source_rows": len(raw_rows),
+        "latest_source_at": window.window_end.isoformat(),
         "active_sensors": len(rows),
         "sensors_with_15min_data": len(window.sensor_15min),
         "sensors_with_60min_data": len(window.sensor_60min),

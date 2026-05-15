@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from decimal import Decimal
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -67,6 +68,83 @@ def test_aggregate_sensor_windows_keeps_zero_counts():
 
     assert window.sensor_15min == {1: 0}
     assert window.sensor_60min == {1}
+
+
+def test_fetch_sensor_window_uses_server_side_aggregation_instead_of_deep_pagination():
+    payloads = [
+        {
+            "results": [
+                {
+                    "latest_sensing_datetime": "2026-05-15T09:10:00+00:00",
+                }
+            ]
+        },
+        {
+            "total_count": 2,
+            "results": [
+                {"location_id": 1, "total_count": 10},
+                {"location_id": 2, "total_count": 0},
+            ],
+        },
+        {
+            "total_count": 3,
+            "results": [
+                {"location_id": 1, "total_count": 15},
+                {"location_id": 2, "total_count": 0},
+                {"location_id": 3, "total_count": 7},
+            ],
+        },
+    ]
+    opened_urls: list[str] = []
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return None
+
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        opened_urls.append(request.full_url)
+        return FakeResponse(payloads.pop(0))
+
+    now = datetime(2026, 5, 15, 9, 20, tzinfo=timezone.utc)
+    with patch("jobs.pedestrian_live.urllib.request.urlopen", side_effect=fake_urlopen):
+        window = pedestrian_live.fetch_sensor_window(now=now)
+
+    assert window.sensor_15min == {1: 10, 2: 0}
+    assert window.sensor_60min == {1, 2, 3}
+    assert window.window_start == datetime(2026, 5, 15, 8, 55, tzinfo=timezone.utc)
+    assert window.window_end == datetime(2026, 5, 15, 9, 10, tzinfo=timezone.utc)
+    assert len(opened_urls) == 3
+    assert all("offset=10000" not in url for url in opened_urls)
+    assert any("group_by=location_id" in url for url in opened_urls)
+    assert any("sensing_datetime+" in url and "%3E%3D" in url for url in opened_urls)
+
+
+def test_run_update_skips_without_truncating_when_source_is_stale():
+    stale_latest = datetime(2026, 5, 15, 6, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 5, 15, 9, 0, tzinfo=timezone.utc)
+
+    with patch("jobs.pedestrian_live.fetch_latest_sensing_datetime", return_value=stale_latest), patch(
+        "jobs.pedestrian_live.engine"
+    ) as engine:
+        result = pedestrian_live.run_update(now=now)
+
+    assert result == {
+        "status": "skipped",
+        "reason": "source_stale",
+        "fetched_at": "2026-05-15T09:00:00+00:00",
+        "latest_source_at": "2026-05-15T06:00:00+00:00",
+        "sensors_updated": 0,
+    }
+    engine.begin.assert_not_called()
 
 
 @pytest.mark.parametrize(
