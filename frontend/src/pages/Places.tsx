@@ -20,6 +20,7 @@ import { toast } from "sonner";
 
 import { MapFilterOverlay } from "@/components/MapFilterOverlay";
 import { LiveFootTrafficLayer } from "@/components/LiveFootTrafficLayer";
+import { LiveFootTrafficControl } from "@/components/LiveFootTrafficControl";
 
 import {
   getPlaceMarkerBorderColor,
@@ -105,9 +106,6 @@ type LocalitySuggestion = {
   match_type: "postcode" | "locality";
 };
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ??
-  "https://iudtxtawti.execute-api.ap-southeast-4.amazonaws.com";
 
 const isPostcodeLike = (value: string) => /^\d+$/.test(value.trim());
 // ---------------------------------------------------------------------------
@@ -294,9 +292,6 @@ function PlaceListSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Place card
-// ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // Place card
 // ---------------------------------------------------------------------------
@@ -1118,6 +1113,9 @@ const Places = () => {
             moodOptions={moodOptions}
             selectedMoodTags={selectedMoodTags}
             setSelectedMoodTags={setSelectedMoodTags}
+          />
+
+          <LiveFootTrafficControl
             showLiveFootTraffic={showLiveFootTraffic}
             setShowLiveFootTraffic={setShowLiveFootTraffic}
             liveFootTrafficLastUpdated={liveFootTrafficLastUpdated}
