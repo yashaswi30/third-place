@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, field_serializer
+
+# The pedestrian-live ingestion job (see `jobs/pedestrian_live.py`) calls
+# `_naive_melbourne(...)` on every window_start / window_end / fetched_at value
+# before insert, so the database column holds a *naive Melbourne local* time.
+# We tag it with the Melbourne offset on the way out so the wire format is
+# unambiguous (e.g. "+10:00" / "+11:00" during DST) and JS `new Date(...)`
+# parses it to the correct UTC instant instead of treating the naive string as
+# either client-local or UTC.
+_MELBOURNE_TZ = ZoneInfo("Australia/Melbourne")
 
 
 class PedestrianLiveSensor(BaseModel):
@@ -27,10 +37,6 @@ class PedestrianLiveSensor(BaseModel):
     def _format_datetime(self, value: datetime | None) -> str | None:
         if value is None:
             return None
-        # The ingestion job stores naive UTC datetimes. Tag them as UTC on the
-        # way out so JS `new Date(...)` parses them as UTC instead of falling
-        # back to the browser's local timezone (per the ES2017 spec, ISO
-        # strings without an offset are treated as local).
         if value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
+            value = value.replace(tzinfo=_MELBOURNE_TZ)
         return value.isoformat()
