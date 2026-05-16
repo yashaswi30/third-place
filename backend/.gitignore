@@ -5,6 +5,7 @@ __pycache__
 .venv
 *.egg-info
 .env
+.deploy/
 
 # CDK asset staging directory
 .cdk.staging
