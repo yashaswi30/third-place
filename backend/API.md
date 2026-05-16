@@ -33,6 +33,7 @@ Frontend handoff document for the Third Places backend API.
 | ------ | ---- | ---------------- | ----------- |
 | GET | `/api/places` | `locality` (string) — filter by locality name<br>`category` (string) — filter by category slug<br>`theme` (string) — filter by theme name<br>`status` (string) — filter by business status<br>`search` (string) — search by place name<br>`mood` (string) — comma-separated mood tags active today in Melbourne time<br>`page` (int, default `1`) — page number<br>`size` (int, default `20`, max `100`) — items per page | List all places with optional filtering, pagination, summary opening hours, and active mood tags. |
 | GET | `/api/places/{place_id}` | — | Get a single place with full details including opening hours, nearby amenities, and active mood tags. |
+| GET | `/api/places/{place_id}/historical-traffic` | — | CSV-backed mock: hourly average pedestrian counts for **seven days** (Monday=0 … Sunday=6) from the nearest mapped sensor. Returns **404** when the place has no sensor mapping. |
 | GET | `/api/places/{place_id}/mood-tags` | — | Get today's active mood tag counts for one place. |
 | POST | `/api/places/{place_id}/mood-tags` | JSON body | Submit a mood tag for a place after presence confirmation and geolocation validation. |
 

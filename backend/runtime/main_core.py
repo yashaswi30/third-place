@@ -6,6 +6,7 @@ Handles high-traffic, lightweight ORM queries:
   - GET  /api/places
   - GET  /api/places/<place_id>
   - GET  /api/places/<place_id>/busyness
+  - GET  /api/places/<place_id>/historical-traffic
   - GET  /api/pedestrian-live
   - GET  /api/pedestrian-live/<sensor_id>
   - GET  /api/places/<place_id>/historical-traffic
@@ -30,7 +31,22 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, CORSConfig
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
+<<<<<<< HEAD
 from api import ai_planner, categories, events, historical_traffic, localities, mood_tags, pedestrian_live, place_busyness, places, uploads, waitlist
+=======
+from api import (
+    categories,
+    events,
+    historical_traffic,
+    localities,
+    mood_tags,
+    pedestrian_live,
+    place_busyness,
+    places,
+    uploads,
+    waitlist,
+)
+>>>>>>> 9fe72cd (Feat: historical traffic chart with csv data on place detail page)
 
 # ---------------------------------------------------------------------------
 # Resolver setup

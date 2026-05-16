@@ -5,7 +5,7 @@
  * JSON parsing, error throwing, and retry logic.
  */
 
-import { apiClient } from "./api-client";
+import { apiClient, ApiError } from "./api-client";
 import type {
   CancelCommunityEventRequest,
   AmenityParams,
@@ -13,6 +13,7 @@ import type {
   CreateCommunityEventRequest,
   EventItem,
   EventLocationOption,
+  HistoricalTrafficResponse,
   LiveFootTrafficSensor,
   LocalityResponse,
   NearbyAmenitiesResponse,
@@ -60,6 +61,22 @@ export const api = {
 
   /** Single place detail with hours + nearby amenities. */
   place: (id: string) => apiClient.get(`api/places/${id}`).json<PlaceDetail>(),
+
+  /** CSV-backed hourly averages by nearest sensor; `null` when place has no mapping (404). */
+  placeHistoricalTraffic: async (id: string) => {
+    const res = await apiClient.get(
+      `api/places/${encodeURIComponent(id)}/historical-traffic`,
+      { throwHttpErrors: false },
+    );
+    if (res.status === 404) {
+      return null;
+    }
+    if (!res.ok) {
+      const body = await res.text();
+      throw new ApiError(res.status, body);
+    }
+    return res.json<HistoricalTrafficResponse>();
+  },
 
   /** All localities with place counts. */
   localities: () => apiClient.get("api/localities").json<LocalityResponse[]>(),

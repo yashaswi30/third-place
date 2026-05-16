@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { moodTagsOptions, placeDetailOptions } from "@/queries/places";
 import Navbar from "@/components/Navbar";
+import { PlaceHistoricalTrafficSection } from "@/components/PlaceHistoricalTrafficSection";
 
 type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
@@ -459,30 +460,31 @@ return (
       </div>
     </div>
 
-  
-<div className="rounded-[1.25rem] bg-[#f7f9f5] p-4">
-  <div className="space-y-3">
-    {amenityCards.length ? (
-      amenityCards.map((item) => (
-        <div
-          key={item.key}
-          className="flex items-center gap-4 rounded-[1rem] bg-white px-4 py-3"
-        >
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#dce8cf] text-lg">
-            {item.icon}
-          </div>
+    <PlaceHistoricalTrafficSection placeId={place.place_id} />
 
-          <div>
-            <p className="font-semibold text-[#163b2d]">{item.title}</p>
-            <p className="text-sm text-[#6b7a72]">{item.subtitle}</p>
-          </div>
-        </div>
-      ))
-    ) : (
-      <p className="text-sm text-[#6b7a72]">No amenities found.</p>
-    )}
-  </div>
-</div>
+    <div className="rounded-[1.25rem] bg-[#f7f9f5] p-4">
+      <div className="space-y-3">
+        {amenityCards.length ? (
+          amenityCards.map((item) => (
+            <div
+              key={item.key}
+              className="flex items-center gap-4 rounded-[1rem] bg-white px-4 py-3"
+            >
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#dce8cf] text-lg">
+                {item.icon}
+              </div>
+
+              <div>
+                <p className="font-semibold text-[#163b2d]">{item.title}</p>
+                <p className="text-sm text-[#6b7a72]">{item.subtitle}</p>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="text-sm text-[#6b7a72]">No amenities found.</p>
+        )}
+      </div>
+    </div>
   </div>
 </section>
     </main>
