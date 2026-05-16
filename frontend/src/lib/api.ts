@@ -134,3 +134,69 @@ export const api = {
   liveFootTraffic: () =>
     apiClient.get("api/pedestrian-live").json<LiveFootTrafficSensor[]>(),
 };
+
+
+import type {
+  ItineraryAnchor,
+  ItineraryResponse,
+  PlannerAnswers,
+  RecommendationResponse,
+} from "../types/aiPlanner";
+
+export async function getAiPlannerRecommendations(payload: {
+  answers: PlannerAnswers;
+  top_n?: number;
+}) {
+  const response = await fetch(
+    "http://localhost:8000/api/ai-planner/recommendations",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("AI planner recommendations failed:", {
+      status: response.status,
+      body: errorText,
+      payload,
+    });
+
+    throw new Error(`Failed to load recommendations: ${response.status}`);
+  }
+
+  return response.json() as Promise<RecommendationResponse>;
+}
+
+export async function getAiPlannerItinerary(payload: {
+  anchor: ItineraryAnchor;
+  answers: PlannerAnswers;
+}) {
+  const response = await fetch(
+    "http://localhost:8000/api/ai-planner/itinerary",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("AI planner itinerary failed:", {
+      status: response.status,
+      body: errorText,
+      payload,
+    });
+
+    throw new Error(`Failed to load itinerary: ${response.status}`);
+  }
+
+  return response.json() as Promise<ItineraryResponse>;
+}
