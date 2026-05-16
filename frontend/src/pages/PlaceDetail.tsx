@@ -195,16 +195,21 @@ return (
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between mt-18">
           <div className="flex flex-row gap-4">
                 <div className="mb-5">
-        <button
+        
+      </div>
+      <div className="flex items-center">
+           <button
           type="button"
           onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd6] bg-white px-4 py-2 text-sm font-semibold text-[#1f3b2f] transition hover:bg-[#f2f5ef]"
+          className="inline-flex items- h-10 flex-end gap-2 rounded-full border border-[#d8ddd6] bg-white px-4 py-2 text-sm font-semibold text-[#1f3b2f] transition hover:bg-[#f2f5ef]"
         >
           <span>←</span>
           <span>Back</span>
         </button>
       </div>
+   
           <div>
+            
             <h1 className="text-4xl font-bold tracking-[-0.03em] text-[#18261f]">
               {place.place_name ?? "Unnamed place"}
             </h1>
@@ -251,7 +256,7 @@ return (
             href={place.place_google_maps_url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-[1rem] bg-[#0e5a43] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#0a4634]"
+            className="inline-flex items-center gap-2 rounded-full bg-[#244739] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#0a4634]"
           >
             <span>↗</span>
             <span>Get Directions</span>
