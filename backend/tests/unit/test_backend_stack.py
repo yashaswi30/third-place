@@ -278,6 +278,14 @@ class TestBackendStack:
             "AWS::ApiGatewayV2::Route",
             {"RouteKey": "GET /api/places/{place_id}/busyness"},
         )
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/places/{place_id}/historical-traffic"},
+        )
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/pedestrian-live/{sensor_id}"},
+        )
 
     def test_event_routes_created(self):
         template = _synth_template()

@@ -7,7 +7,7 @@ from typing import Any
 
 from aws_lambda_powertools import Logger
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response
-from aws_lambda_powertools.event_handler.exceptions import BadRequestError
+from aws_lambda_powertools.event_handler.exceptions import BadRequestError, NotFoundError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -104,6 +104,31 @@ def _live_statement(has_location_filter: bool):
     )
 
 
+def _single_live_statement():
+    return text(
+        f"""
+        SELECT
+            s.sensor_id,
+            s.sensor_description,
+            s.sensor_name,
+            s.latitude,
+            s.longitude,
+            COALESCE(pl.total_count, 0) AS total_count,
+            COALESCE(pl.crowd_level, 'Stale') AS crowd_level,
+            COALESCE(pl.colour, 'Grey') AS colour,
+            COALESCE(pl.vs_typical, 'Unknown') AS vs_typical,
+            pl.window_start,
+            pl.window_end,
+            pl.fetched_at
+        FROM {DATABASE_SCHEMA}.pedestrian_sensor s
+        LEFT JOIN {DATABASE_SCHEMA}.pedestrian_live pl
+            ON pl.sensor_id = s.sensor_id
+        WHERE s.is_active = TRUE
+          AND s.sensor_id = :sensor_id;
+        """
+    )
+
+
 def _to_float(value: Any) -> float | None:
     if value is None:
         return None
@@ -151,6 +176,43 @@ def register(app: APIGatewayHttpResolver) -> None:
                 _to_sensor(row).model_dump(mode="json")
                 for row in rows
             ]
+        except SQLAlchemyError:
+            logger.exception(f"{route_name}.error")
+            return Response(
+                status_code=500,
+                content_type="application/json",
+                body=json.dumps({"message": "Unable to load pedestrian live data."}),
+            )
+        finally:
+            session.close()
+
+    @app.get("/api/pedestrian-live/<sensor_id>")
+    def get_pedestrian_live_sensor(sensor_id: str) -> dict | Response:
+        route_name = "pedestrian_live.get"
+        try:
+            parsed_sensor_id = int(sensor_id)
+        except ValueError:
+            return Response(
+                status_code=400,
+                content_type="application/json",
+                body=json.dumps({"message": "sensor_id must be a valid integer"}),
+            )
+
+        session = SessionLocal()
+        try:
+            row = (
+                session.execute(
+                    _single_live_statement(),
+                    {"sensor_id": parsed_sensor_id},
+                )
+                .mappings()
+                .first()
+            )
+            if row is None:
+                raise NotFoundError(f"No active pedestrian sensor found for id {parsed_sensor_id}")
+            return _to_sensor(row).model_dump(mode="json")
+        except NotFoundError:
+            raise
         except SQLAlchemyError:
             logger.exception(f"{route_name}.error")
             return Response(
