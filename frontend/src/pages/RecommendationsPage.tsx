@@ -166,7 +166,7 @@ const getDirectionsToItem = (item: RecommendationItem) => {
   };
 
   return (
-    <main className="min-h-screen bg-[#f7f6f3] text-[#1f352c]">
+    <main className="min-h-screen  text-[#1f352c]">
       <section className="mx-auto max-w-7xl px-6 py-10">
         <div className="mt-12 grid gap-9 lg:grid-cols-[280px_1fr]">
           <CriteriaCard
@@ -239,7 +239,7 @@ function CriteriaCard({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold text-[#203f32]">
-            Your match profile
+            Your Criteria
           </h2>
         </div>
 

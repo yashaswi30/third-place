@@ -200,3 +200,4 @@ export async function getAiPlannerItinerary(payload: {
 
   return response.json() as Promise<ItineraryResponse>;
 }
+

@@ -89,7 +89,7 @@ export default function AiPlannerPage() {
           </div>
 
           <p className="fade-up mt-4 text-xs text-[#bbb] [animation-delay:0.42s]">
-            5 questions · under a minute
+            6 questions · under a minute
           </p>
         </div>
       </div>
