@@ -44,9 +44,9 @@ def test_core_lambda_registers_pedestrian_live_endpoint():
             "crowd_level": "Calm",
             "colour": "Green",
             "vs_typical": "Quieter",
-            "window_start": "2026-05-15T00:15:00",
-            "window_end": "2026-05-15T00:30:00",
-            "fetched_at": "2026-05-15T00:30:00",
+            "window_start": "2026-05-15T00:15:00+10:00",
+            "window_end": "2026-05-15T00:30:00+10:00",
+            "fetched_at": "2026-05-15T00:30:00+10:00",
         }
     ]
 
