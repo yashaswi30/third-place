@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { savePlannerPayload } from "../lib/aiPlannerStorage";
+import { api } from "../lib/api";
 import {
   ArrowLeft,
   ArrowRight,
@@ -366,21 +367,16 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
     try {
       setIsLoadingSuburbs(true);
 
-      const response = await fetch(
-        `http://localhost:8000/api/localities/suggestions?q=${encodeURIComponent(
-          query
-        )}`
-      );
+     const data = await api.localitySuggestions(query);
 
-      if (!response.ok) {
-        throw new Error(`Failed to load suburb suggestions: ${response.status}`);
-      }
+const maybeData = data as {
+  items?: LocalitySuggestion[];
+  suggestions?: LocalitySuggestion[];
+};
 
-      const data = await response.json();
-
-      const suggestions = Array.isArray(data)
-        ? data
-        : data.items ?? data.suggestions ?? [];
+const suggestions = Array.isArray(data)
+  ? data
+  : maybeData.items ?? maybeData.suggestions ?? [];
 
       setSuburbSuggestions(suggestions);
     } catch (error) {
@@ -409,7 +405,7 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
   };
 
   const clearSavedAnswers = () => {
-    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
     setAnswers(defaultAnswers);
     setCustomDateTime("");
     setSuburbQuery("");
@@ -698,7 +694,7 @@ function QuestionStep({
 
 function getSavedPlannerState() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = sessionStorage.getItem(STORAGE_KEY);
 
     if (!saved) {
       return null;
@@ -711,7 +707,7 @@ function getSavedPlannerState() {
 }
 
 function savePlannerState(state: SavedPlannerState) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
 function cleanMultiAnswer(values: string[]) {
