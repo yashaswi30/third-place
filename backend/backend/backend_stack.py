@@ -176,7 +176,7 @@ class BackendStack(Stack):
             f"CloudinarySecret-{stage}",
             cloudinary_secret_name,
         )
-        default_eventfinda_secret_name = "third-places/eventfinda-prod"
+        default_eventfinda_secret_name = "thirdplace/eventfinda"
         eventfinda_secret_name = (
             self.node.try_get_context("eventfindaSecretName")
             or default_eventfinda_secret_name

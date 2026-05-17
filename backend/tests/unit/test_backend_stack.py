@@ -241,7 +241,7 @@ class TestBackendStack:
                 "Environment": {
                     "Variables": assertions.Match.object_like(
                         {
-                            "EVENTFINDA_SECRET_ID": "third-places/eventfinda-prod",
+                            "EVENTFINDA_SECRET_ID": "thirdplace/eventfinda",
                             "POWERTOOLS_SERVICE_NAME": "third-places-public-events-prod",
                         }
                     ),

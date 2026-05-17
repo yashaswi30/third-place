@@ -59,7 +59,9 @@ def test_build_basic_auth_header_encodes_eventfinda_credentials():
     expected = base64.b64encode(b"thirdplace:secret").decode("ascii")
     assert headers == {
         "Accept": "application/json",
+        "Accept-Encoding": "identity",
         "Authorization": f"Basic {expected}",
+        "User-Agent": "ThirdPlacePublicEvents/1.0",
     }
 
 
@@ -141,7 +143,46 @@ def test_fetch_events_uses_pagination_and_rate_limit(monkeypatch):
     assert [event["id"] for event in events] == [1, 2, 3]
     assert "offset=0" in opened_urls[0]
     assert "offset=2" in opened_urls[1]
+    assert "location=20" in opened_urls[0]
+    assert "location_id=20" not in opened_urls[0]
     assert slept == [0.25]
+
+
+def test_fetch_events_retries_transient_timeouts(monkeypatch):
+    attempts = []
+    slept = []
+    payload = {"@attributes": {"count": 1}, "events": [{"id": 400001}]}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+        def __exit__(self, exc_type, exc, tb):
+            return None
+        def read(self):
+            return json.dumps(payload).encode("utf-8")
+
+    def flaky_urlopen(request, timeout):
+        attempts.append(timeout)
+        if len(attempts) == 1:
+            raise TimeoutError("read timed out")
+        return FakeResponse()
+
+    monkeypatch.setattr(public_events.urllib.request, "urlopen", flaky_urlopen)
+    monkeypatch.setattr(public_events.random, "uniform", lambda start, end: 0.1)
+    monkeypatch.setattr(public_events.time, "sleep", lambda seconds: slept.append(seconds))
+
+    events = public_events.fetch_eventfinda_events(
+        username="user",
+        password="pass",
+        date_start="2026-05-15",
+        date_end="2026-06-14",
+        rows_per_page=1,
+        rate_limit_seconds=0.25,
+    )
+
+    assert events == [{"id": 400001}]
+    assert attempts == [public_events.REQUEST_TIMEOUT_SECONDS, public_events.REQUEST_TIMEOUT_SECONDS]
+    assert slept == [public_events.RETRY_BASE_DELAY_SECONDS + 0.1]
 
 
 def test_replace_event_rows_writes_tables_in_foreign_key_order():

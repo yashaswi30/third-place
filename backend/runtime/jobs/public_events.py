@@ -5,8 +5,11 @@ from __future__ import annotations
 import base64
 import html
 import json
+import random
 import re
+import socket
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
@@ -29,6 +32,12 @@ LOCATION_ID = 20
 TRANSFORM_ID = 35
 ROWS_PER_PAGE = 20
 RATE_LIMIT_SECONDS = 1.0
+REQUEST_TIMEOUT_SECONDS = 30
+MAX_REQUEST_ATTEMPTS = 3
+RETRY_BASE_DELAY_SECONDS = 1.0
+RETRY_MAX_DELAY_SECONDS = 8.0
+RETRY_JITTER_SECONDS = 0.25
+RETRYABLE_HTTP_STATUS_CODES = {429, 500, 502, 503, 504}
 DAYS_AHEAD = 30
 VENUE_MATCH_METRES = 50
 MELBOURNE_TZ = ZoneInfo("Australia/Melbourne")
@@ -93,7 +102,9 @@ def build_eventfinda_headers(username: str, password: str) -> dict[str, str]:
     token = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
     return {
         "Accept": "application/json",
+        "Accept-Encoding": "identity",
         "Authorization": f"Basic {token}",
+        "User-Agent": "ThirdPlacePublicEvents/1.0",
     }
 
 
@@ -127,15 +138,14 @@ def fetch_eventfinda_events(
             {
                 "rows": rows_per_page,
                 "offset": offset,
-                "location_id": LOCATION_ID,
+                "location": LOCATION_ID,
                 "start_date": date_start,
                 "end_date": date_end,
                 "order": "date",
             }
         )
         request = urllib.request.Request(f"{base_url}?{query}", headers=headers)
-        with urllib.request.urlopen(request, timeout=30) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        payload = _load_eventfinda_page(request)
 
         events = payload.get("events") or []
         if total is None:
@@ -153,6 +163,36 @@ def fetch_eventfinda_events(
         time.sleep(rate_limit_seconds)
 
     return all_events
+
+
+def _load_eventfinda_page(request: urllib.request.Request, *, timeout: int = REQUEST_TIMEOUT_SECONDS) -> dict[str, Any]:
+    last_error: Exception | None = None
+    for attempt in range(1, MAX_REQUEST_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code not in RETRYABLE_HTTP_STATUS_CODES:
+                raise
+            last_error = exc
+        except (TimeoutError, socket.timeout, urllib.error.URLError) as exc:
+            last_error = exc
+        if attempt == MAX_REQUEST_ATTEMPTS:
+            break
+        delay = _retry_delay_seconds(attempt)
+        logger.warning(
+            "public_events.fetch.retry",
+            extra={"attempt": attempt, "max_attempts": MAX_REQUEST_ATTEMPTS, "delay_seconds": delay},
+        )
+        time.sleep(delay)
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("Unable to fetch Eventfinda page.")
+
+
+def _retry_delay_seconds(attempt: int) -> float:
+    backoff = min(RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1)), RETRY_MAX_DELAY_SECONDS)
+    return backoff + random.uniform(0, RETRY_JITTER_SECONDS)
 
 
 def _clean_text(value: Any) -> str | None:

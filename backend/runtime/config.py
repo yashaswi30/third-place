@@ -128,8 +128,16 @@ def get_eventfinda_config() -> dict[str, str]:
         if not isinstance(parsed, dict):
             raise RuntimeError("Eventfinda secret must be a JSON object.")
         values = {
-            "username": parsed.get("EF_USERNAME") or parsed.get("EVENTFINDA_USERNAME"),
-            "password": parsed.get("EF_PASSWORD") or parsed.get("EVENTFINDA_PASSWORD"),
+            "username": (
+                parsed.get("EF_USERNAME")
+                or parsed.get("EVENTFINDA_USERNAME")
+                or parsed.get("username")
+            ),
+            "password": (
+                parsed.get("EF_PASSWORD")
+                or parsed.get("EVENTFINDA_PASSWORD")
+                or parsed.get("password")
+            ),
         }
     else:
         values = {
