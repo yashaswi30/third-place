@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { savePlannerPayload } from "../lib/aiPlannerStorage";
 import {
   ArrowLeft,
   ArrowRight,
@@ -54,18 +55,57 @@ type LocalitySuggestion = {
   locality_lng?: number | string;
 };
 
+type SavedPlannerState = {
+  answers: PlannerAnswers;
+  customDateTime: string;
+  selectedSuburb: LocalitySuggestion | null;
+  suburbQuery: string;
+};
+
+const STORAGE_KEY = "third-place-ai-planner-answers";
+
 const PLANNER_STEPS: PlannerStep[] = [
   {
     id: "location",
     question: "Where should we start looking?",
     sub: "Choose the area where you want recommendations.",
     options: [
-      { label: "Near me", value: "near_me", icon: "📍", desc: "Use your current location" },
-      { label: "Melbourne CBD", value: "melbourne_cbd", icon: "🏙️", desc: "Central Melbourne" },
-      { label: "Carlton", value: "carlton", icon: "☕", desc: "Libraries, cafes, parks and culture" },
-      { label: "Docklands", value: "docklands", icon: "🌊", desc: "Waterfront and open spaces" },
-      { label: "Southbank", value: "southbank", icon: "🎭", desc: "Arts, river walks and events" },
-      { label: "Pick another area", value: "custom_area", icon: "🗺️", desc: "Search for a suburb" },
+      {
+        label: "Near me",
+        value: "near_me",
+        icon: "📍",
+        desc: "Use your current location",
+      },
+      {
+        label: "Melbourne CBD",
+        value: "melbourne_cbd",
+        icon: "🏙️",
+        desc: "Central Melbourne",
+      },
+      {
+        label: "Carlton",
+        value: "carlton",
+        icon: "☕",
+        desc: "Libraries, cafes, parks and culture",
+      },
+      {
+        label: "Docklands",
+        value: "docklands",
+        icon: "🌊",
+        desc: "Waterfront and open spaces",
+      },
+      {
+        label: "Southbank",
+        value: "southbank",
+        icon: "🎭",
+        desc: "Arts, river walks and events",
+      },
+      {
+        label: "Pick another area",
+        value: "custom_area",
+        icon: "🗺️",
+        desc: "Search for a suburb",
+      },
     ],
   },
   {
@@ -85,13 +125,41 @@ const PLANNER_STEPS: PlannerStep[] = [
     question: "What brings you out today?",
     sub: "Tell us the main reason you are looking for a place.",
     options: [
-      { label: "I need some quiet time by myself", value: "quiet_time", icon: "🤫" },
-      { label: "I want to study, read, or get work done", value: "study_work", icon: "📚" },
-      { label: "I’m meeting someone for a catch-up", value: "catch_up", icon: "☕" },
-      { label: "I’m going out with a group", value: "group_outing", icon: "👥" },
-      { label: "I’m planning something with kids or family", value: "family_kids", icon: "🧒" },
-      { label: "I’m looking for an event or activity", value: "event_activity", icon: "🎟️" },
-      { label: "I feel like discovering somewhere new", value: "discover_new", icon: "✨" },
+      {
+        label: "I need some quiet time by myself",
+        value: "quiet_time",
+        icon: "🤫",
+      },
+      {
+        label: "I want to study, read, or get work done",
+        value: "study_work",
+        icon: "📚",
+      },
+      {
+        label: "I’m meeting someone for a catch-up",
+        value: "catch_up",
+        icon: "☕",
+      },
+      {
+        label: "I’m going out with a group",
+        value: "group_outing",
+        icon: "👥",
+      },
+      {
+        label: "I’m planning something with kids or family",
+        value: "family_kids",
+        icon: "🧒",
+      },
+      {
+        label: "I’m looking for an event or activity",
+        value: "event_activity",
+        icon: "🎟️",
+      },
+      {
+        label: "I feel like discovering somewhere new",
+        value: "discover_new",
+        icon: "✨",
+      },
     ],
   },
   {
@@ -101,9 +169,17 @@ const PLANNER_STEPS: PlannerStep[] = [
     options: [
       { label: "Calm and quiet", value: "calm_quiet", icon: "🌿" },
       { label: "Cosy and relaxed", value: "cosy_relaxed", icon: "☕" },
-      { label: "Social and comfortable", value: "social_comfortable", icon: "🧡" },
+      {
+        label: "Social and comfortable",
+        value: "social_comfortable",
+        icon: "🧡",
+      },
       { label: "Busy and lively", value: "busy_lively", icon: "🎶" },
-      { label: "Creative or cultural", value: "creative_cultural", icon: "🖼️" },
+      {
+        label: "Creative or cultural",
+        value: "creative_cultural",
+        icon: "🖼️",
+      },
       { label: "Outdoors or open-air", value: "outdoors_open", icon: "🌳" },
     ],
   },
@@ -131,25 +207,40 @@ const PLANNER_STEPS: PlannerStep[] = [
       { label: "Too crowded", value: "too_crowded", icon: "👥" },
       { label: "Too expensive", value: "too_expensive", icon: "💳" },
       { label: "Too formal", value: "too_formal", icon: "🎩" },
-      { label: "Too much walking around", value: "too_much_walking", icon: "🚶" },
+      {
+        label: "Too much walking around",
+        value: "too_much_walking",
+        icon: "🚶",
+      },
       { label: "Nothing really", value: "none", icon: "👌" },
     ],
   },
 ];
 
+const defaultAnswers: PlannerAnswers = {
+  must_haves: [],
+  avoidances: [],
+};
+
 export default function PlannerModal({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
 
-  const [stepIndex, setStepIndex] = useState(0);
-  const [answers, setAnswers] = useState<PlannerAnswers>({
-    must_haves: [],
-    avoidances: [],
-  });
+  const savedState = getSavedPlannerState();
 
-  const [customDateTime, setCustomDateTime] = useState("");
-  const [suburbQuery, setSuburbQuery] = useState("");
-  const [suburbSuggestions, setSuburbSuggestions] = useState<LocalitySuggestion[]>([]);
-  const [selectedSuburb, setSelectedSuburb] = useState<LocalitySuggestion | null>(null);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [answers, setAnswers] = useState<PlannerAnswers>(
+    savedState?.answers ?? defaultAnswers
+  );
+
+  const [customDateTime, setCustomDateTime] = useState(
+    savedState?.customDateTime ?? ""
+  );
+  const [suburbQuery, setSuburbQuery] = useState(savedState?.suburbQuery ?? "");
+  const [suburbSuggestions, setSuburbSuggestions] = useState<
+    LocalitySuggestion[]
+  >([]);
+  const [selectedSuburb, setSelectedSuburb] =
+    useState<LocalitySuggestion | null>(savedState?.selectedSuburb ?? null);
   const [isLoadingSuburbs, setIsLoadingSuburbs] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -157,6 +248,15 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
   const currentAnswer = answers[currentStep.id];
 
   const totalProgress = PLANNER_STEPS.length;
+
+  useEffect(() => {
+    savePlannerState({
+      answers,
+      customDateTime,
+      selectedSuburb,
+      suburbQuery,
+    });
+  }, [answers, customDateTime, selectedSuburb, suburbQuery]);
 
   const completedProgress = PLANNER_STEPS.filter((step) => {
     const value = answers[step.id];
@@ -267,7 +367,9 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
       setIsLoadingSuburbs(true);
 
       const response = await fetch(
-        `http://localhost:8000/api/localities/suggestions?q=${encodeURIComponent(query)}`
+        `http://localhost:8000/api/localities/suggestions?q=${encodeURIComponent(
+          query
+        )}`
       );
 
       if (!response.ok) {
@@ -306,6 +408,16 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
     submitPlanner();
   };
 
+  const clearSavedAnswers = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setAnswers(defaultAnswers);
+    setCustomDateTime("");
+    setSuburbQuery("");
+    setSuburbSuggestions([]);
+    setSelectedSuburb(null);
+    setStepIndex(0);
+  };
+
   const submitPlanner = async () => {
     try {
       setIsSubmitting(true);
@@ -330,6 +442,10 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
         locationName = getSuburbName(selectedSuburb);
       }
 
+      if (answers.location && answers.location !== "near_me" && answers.location !== "custom_area") {
+        locationName = getLocationLabel(answers.location);
+      }
+
       const plannerPayload = {
         answers: {
           intent: answers.intent,
@@ -348,14 +464,26 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
         top_n: 12,
       };
 
-      navigate("/recommendations", {
-        state: {
-          plannerAnswers: plannerPayload,
-        },
+      savePlannerState({
+        answers: plannerPayload.answers,
+        customDateTime,
+        selectedSuburb,
+        suburbQuery,
       });
+
+      savePlannerPayload(plannerPayload);
+
+navigate("/recommendations", {
+  state: {
+    plannerAnswers: plannerPayload,
+  },
+});
+      
     } finally {
       setIsSubmitting(false);
     }
+
+    
   };
 
   return (
@@ -391,11 +519,7 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
             stepIndex={stepIndex}
             totalSteps={PLANNER_STEPS.length}
             isSelected={isSelected}
-            hasAnswer={hasAnswer()}
             onPick={pickOption}
-            onNext={next}
-            onBack={back}
-            isSubmitting={isSubmitting}
           />
 
           {showCustomDateTime && (
@@ -412,7 +536,7 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
               />
 
               <p className="mt-2 text-xs text-[#737b75]">
-                This will be sent as your custom planning time.
+                This will be saved and sent as your custom planning time.
               </p>
             </div>
           )}
@@ -476,6 +600,41 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
               )}
             </div>
           )}
+
+          <div className="mt-[22px] flex items-center justify-between border-t border-[#f0f0ee] pt-[18px]">
+            <button
+              type="button"
+              onClick={back}
+              disabled={stepIndex === 0}
+              className="flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm text-[#999] transition hover:text-[#18181b] disabled:cursor-default disabled:opacity-30"
+            >
+              <ArrowLeft size={14} /> Back
+            </button>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={clearSavedAnswers}
+                className="text-sm font-medium text-[#999] transition hover:text-[#8c3a22]"
+              >
+                Clear
+              </button>
+
+              <button
+                type="button"
+                onClick={next}
+                disabled={!hasAnswer() || isSubmitting}
+                className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border-0 bg-[#0f3b2f] px-[22px] py-[11px] text-sm font-medium text-white transition hover:-translate-y-0.5 hover:bg-[#333] hover:shadow-[0_8px_24px_rgba(0,0,0,0.18)] disabled:cursor-default disabled:opacity-35 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+              >
+                {stepIndex === PLANNER_STEPS.length - 1
+                  ? isSubmitting
+                    ? "Finding matches..."
+                    : "Show recommendations"
+                  : "Next"}
+                <ArrowRight size={14} />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -487,24 +646,14 @@ function QuestionStep({
   stepIndex,
   totalSteps,
   isSelected,
-  hasAnswer,
   onPick,
-  onNext,
-  onBack,
-  isSubmitting,
 }: {
   step: PlannerStep;
   stepIndex: number;
   totalSteps: number;
   isSelected: (value: string) => boolean;
-  hasAnswer: boolean;
   onPick: (value: string) => void;
-  onNext: () => void;
-  onBack: () => void;
-  isSubmitting: boolean;
 }) {
-  const isLastStep = stepIndex === totalSteps - 1;
-
   return (
     <div className="fade-up">
       <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#ccc]">
@@ -543,33 +692,26 @@ function QuestionStep({
           </button>
         ))}
       </div>
-
-      <div className="mt-[22px] flex items-center justify-between border-t border-[#f0f0ee] pt-[18px]">
-        <button
-          type="button"
-          onClick={onBack}
-          disabled={stepIndex === 0}
-          className="flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm text-[#999] transition hover:text-[#18181b] disabled:cursor-default disabled:opacity-30"
-        >
-          <ArrowLeft size={14} /> Back
-        </button>
-
-        <button
-          type="button"
-          onClick={onNext}
-          disabled={!hasAnswer || isSubmitting}
-          className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border-0 bg-[#0f3b2f] px-[22px] py-[11px] text-sm font-medium text-white transition hover:-translate-y-0.5 hover:bg-[#333] hover:shadow-[0_8px_24px_rgba(0,0,0,0.18)] disabled:cursor-default disabled:opacity-35 disabled:hover:translate-y-0 disabled:hover:shadow-none"
-        >
-          {isLastStep
-            ? isSubmitting
-              ? "Finding matches..."
-              : "Show recommendations"
-            : "Next"}
-          <ArrowRight size={14} />
-        </button>
-      </div>
     </div>
   );
+}
+
+function getSavedPlannerState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (!saved) {
+      return null;
+    }
+
+    return JSON.parse(saved) as SavedPlannerState;
+  } catch {
+    return null;
+  }
+}
+
+function savePlannerState(state: SavedPlannerState) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
 function cleanMultiAnswer(values: string[]) {
@@ -590,6 +732,19 @@ function getSuburbName(suburb: LocalitySuggestion) {
     suburb.suburb ??
     "Unnamed suburb"
   );
+}
+
+function getLocationLabel(location: string) {
+  const labels: Record<string, string> = {
+    near_me: "Near me",
+    melbourne_cbd: "Melbourne CBD",
+    carlton: "Carlton",
+    docklands: "Docklands",
+    southbank: "Southbank",
+    custom_area: "Custom area",
+  };
+
+  return labels[location] ?? location;
 }
 
 async function getSuburbFromCoordinates(lat: number, lng: number) {

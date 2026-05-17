@@ -1,33 +1,138 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import PlannerModal from "../components/PlannerModal";
-import { Compass, ArrowRight, ArrowLeft, X, MapPin } from "lucide-react";
-
-
-
+import { Compass } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getSavedPlannerPayload } from "../lib/aiPlannerStorage";
 
 const COLLAGE: {
-  top?: string; bottom?: string; left?: string; right?: string;
-  rotate: string; w: number; bg: string; label: string; sub: string;
+  top?: string;
+  bottom?: string;
+  left?: string;
+  right?: string;
+  rotate: string;
+  w: number;
+  bg: string;
+  label: string;
+  sub: string;
 }[] = [
-  { top: "15%",    left: "11%",    rotate: "0deg",  w: 178, bg: "#e8f5e9", label: "☕  café au lait",    sub: "the corner table is free" },
-  { top: "42%",    left: "21%",   rotate: "0deg",   w: 162, bg: "#fff8e1", label: "📍  third places",    sub: "beyond home & work" },
-  { top: "63%",    right: "17%",  rotate: "0deg",  w: 172, bg: "#fce4ec", label: "🎶  background jazz", sub: "low volume, perfect" },
-  { top: "44%",    right: "11%",   rotate: "0deg",   w: 154, bg: "#ede7f6", label: "🌳  park bench",      sub: "sun is out today" },
-  { bottom: "24%", left: "10%",    rotate: "0deg",   w: 176, bg: "#e3f2fd", label: "📖  reading nook",    sub: "no wifi, no problem" },
-  { bottom: "7%", left: "19%",   rotate: "0deg",  w: 164, bg: "#f3e5f5", label: "🧡  regulars spot",   sub: "they remember your order" },
-  { top: "13%", right: "16%",  rotate: "0deg",   w: 168, bg: "#fff3e0", label: "🌿  plant corner",    sub: "slow afternoon light" },
-  { bottom: "15%", right: "5%",   rotate: "0deg", w: 158, bg: "#e8eaf6", label: "✦   community",      sub: "the third place effect" },
-  { top: "30%",   left: "%36",    rotate: "0deg",  w: 138, bg: "#f9fbe7", label: "🕐  open late",       sub: "until 11pm" },
-  { top: "24%",   right: "5%",   rotate: "0deg",   w: 138, bg: "#fbe9e7", label: "🚶  5 min walk",      sub: "from anywhere" },
+  {
+    top: "15%",
+    left: "11%",
+    rotate: "0deg",
+    w: 178,
+    bg: "#e8f5e9",
+    label: "☕  café au lait",
+    sub: "the corner table is free",
+  },
+  {
+    top: "42%",
+    left: "21%",
+    rotate: "0deg",
+    w: 162,
+    bg: "#fff8e1",
+    label: "📍  third places",
+    sub: "beyond home & work",
+  },
+  {
+    top: "63%",
+    right: "17%",
+    rotate: "0deg",
+    w: 172,
+    bg: "#fce4ec",
+    label: "🎶  background jazz",
+    sub: "low volume, perfect",
+  },
+  {
+    top: "44%",
+    right: "11%",
+    rotate: "0deg",
+    w: 154,
+    bg: "#ede7f6",
+    label: "🌳  park bench",
+    sub: "sun is out today",
+  },
+  {
+    bottom: "24%",
+    left: "10%",
+    rotate: "0deg",
+    w: 176,
+    bg: "#e3f2fd",
+    label: "📖  reading nook",
+    sub: "no wifi, no problem",
+  },
+  {
+    bottom: "7%",
+    left: "19%",
+    rotate: "0deg",
+    w: 164,
+    bg: "#f3e5f5",
+    label: "🧡  regulars spot",
+    sub: "they remember your order",
+  },
+  {
+    top: "13%",
+    right: "16%",
+    rotate: "0deg",
+    w: 168,
+    bg: "#fff3e0",
+    label: "🌿  plant corner",
+    sub: "slow afternoon light",
+  },
+  {
+    bottom: "15%",
+    right: "5%",
+    rotate: "0deg",
+    w: 158,
+    bg: "#e8eaf6",
+    label: "✦   community",
+    sub: "the third place effect",
+  },
+  {
+    top: "30%",
+    left: "36%",
+    rotate: "0deg",
+    w: 138,
+    bg: "#f9fbe7",
+    label: "🕐  open late",
+    sub: "until 11pm",
+  },
+  {
+    top: "24%",
+    right: "5%",
+    rotate: "0deg",
+    w: 138,
+    bg: "#fbe9e7",
+    label: "🚶  5 min walk",
+    sub: "from anywhere",
+  },
 ];
 
 export default function AiPlannerPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    const forcePlanner = location.state?.forcePlanner === true;
+
+    if (forcePlanner) {
+      return;
+    }
+
+    const savedPayload = getSavedPlannerPayload();
+
+    if (savedPayload) {
+      navigate("/recommendations", {
+        replace: true,
+        state: {
+          plannerAnswers: savedPayload,
+        },
+      });
+    }
+  }, [location.state, navigate]);
+
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#f5f2ean] font-sans">
-      {/* Collage cards */}
+    <main className="relative min-h-screen overflow-hidden bg-[#f5f2ea] font-sans">
       {COLLAGE.map((c, i) => (
         <div
           key={i}
@@ -53,12 +158,10 @@ export default function AiPlannerPage() {
         </div>
       ))}
 
-      {/* Frosted glass centre panel */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
         <div className="h-[min(420px,72vh)] w-[min(500px,84vw)] rounded-[32px] border border-white/95 bg-[#f7f6f3]/80 shadow-[0_8px_48px_rgba(0,0,0,0.06)] backdrop-blur-[22px]" />
       </div>
 
-      {/* Hero */}
       <div className="relative z-10 flex min-h-screen items-center justify-center px-6 py-10">
         <div className="max-w-[420px] text-center">
           <div className="fade-up">
@@ -74,8 +177,8 @@ export default function AiPlannerPage() {
           </h1>
 
           <p className="fade-up mt-5 text-base leading-[1.65] text-[#71717a] [animation-delay:0.2s]">
-            Tell us how you feel. We'll find your third place <br/> That perfect
-            spot between home and work.
+            Tell us how you feel. We'll find your third place <br /> That
+            perfect spot between home and work.
           </p>
 
           <div className="fade-up mt-9 [animation-delay:0.3s]">
@@ -98,7 +201,3 @@ export default function AiPlannerPage() {
     </main>
   );
 }
-
-
-
-

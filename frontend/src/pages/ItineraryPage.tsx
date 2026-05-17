@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import jsPDF from "jspdf";
 
-import { getAiPlannerItinerary } from "../lib/api";
+import { api } from "../lib/api";
 import type {
   ItineraryAnchor,
   ItineraryResponse,
@@ -64,7 +64,7 @@ export default function ItineraryPage() {
         setIsLoading(true);
         setErrorMessage(null);
 
-        const data = await getAiPlannerItinerary({
+        const data = await api.aiPlannerItinerary({
           anchor,
           answers: plannerAnswers.answers,
         });

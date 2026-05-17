@@ -8,7 +8,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { getAiPlannerRecommendations } from "../lib/api";
+import { api } from "../lib/api";
 import type {
   PlannerPayload,
   RecommendationItem,
@@ -87,7 +87,7 @@ export default function RecommendationsPage() {
         setIsLoading(true);
         setErrorMessage(null);
 
-        const data = await getAiPlannerRecommendations({
+        const data = await api.aiPlannerRecommendations({
           answers: plannerPayload.answers,
           top_n: 12,
         });

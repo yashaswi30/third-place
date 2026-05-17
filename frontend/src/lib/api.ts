@@ -31,6 +31,14 @@ import type {
   MoodOption,
 } from "@/types/api";
 
+import type {
+  ItineraryAnchor,
+  ItineraryResponse,
+  PlannerAnswers,
+  RecommendationResponse,
+} from "../types/aiPlanner";
+
+
 /** Remove undefined values from an object so Ky doesn't send "key=undefined". */
 function cleanParams(
   params: Record<string, unknown>,
@@ -166,71 +174,36 @@ export const api = {
     }
     return res.json<LiveFootTrafficSensor>();
   },
+
+
+    /** AI Planner recommendations from questionnaire answers. */
+  aiPlannerRecommendations: (body: {
+    answers: PlannerAnswers;
+    top_n?: number;
+  }) =>
+    apiClient
+      .post("api/ai-planner/recommendations", { json: body })
+      .json<RecommendationResponse>(),
+
+  /** AI Planner before-main-after itinerary around a selected anchor. */
+  aiPlannerItinerary: (body: {
+    anchor: ItineraryAnchor;
+    answers: PlannerAnswers;
+  }) =>
+    apiClient
+      .post("api/ai-planner/itinerary", { json: body })
+      .json<ItineraryResponse>(),
+
+  /** Search locality/suburb suggestions for AI Planner custom area. */
+  localitySuggestions: (query: string) =>
+    apiClient
+      .get("api/localities/suggestions", {
+        searchParams: { q: query },
+      })
+      .json(),
+
 };
 
 
-import type {
-  ItineraryAnchor,
-  ItineraryResponse,
-  PlannerAnswers,
-  RecommendationResponse,
-} from "../types/aiPlanner";
 
-export async function getAiPlannerRecommendations(payload: {
-  answers: PlannerAnswers;
-  top_n?: number;
-}) {
-  const response = await fetch(
-    "http://localhost:8000/api/ai-planner/recommendations",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    }
-  );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    console.error("AI planner recommendations failed:", {
-      status: response.status,
-      body: errorText,
-      payload,
-    });
-
-    throw new Error(`Failed to load recommendations: ${response.status}`);
-  }
-
-  return response.json() as Promise<RecommendationResponse>;
-}
-
-export async function getAiPlannerItinerary(payload: {
-  anchor: ItineraryAnchor;
-  answers: PlannerAnswers;
-}) {
-  const response = await fetch(
-    "http://localhost:8000/api/ai-planner/itinerary",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    }
-  );
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    console.error("AI planner itinerary failed:", {
-      status: response.status,
-      body: errorText,
-      payload,
-    });
-
-    throw new Error(`Failed to load itinerary: ${response.status}`);
-  }
-
-  return response.json() as Promise<ItineraryResponse>;
-}
 
