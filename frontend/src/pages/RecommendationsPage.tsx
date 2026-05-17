@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-
+import { clearAllPlannerSession } from "../lib/aiPlannerStorage";
 import { api } from "../lib/api";
 import type {
   PlannerPayload,
@@ -172,7 +172,15 @@ const getDirectionsToItem = (item: RecommendationItem) => {
           <CriteriaCard
             answers={answers}
             counts={response?.counts}
-            onChange={() => navigate("/ai-planner")}
+            onChange={() => {
+  clearAllPlannerSession();
+
+  navigate("/ai-planner", {
+    state: {
+      forcePlanner: true,
+    },
+  });
+}}
           />
 
           <div className="space-y-14">
