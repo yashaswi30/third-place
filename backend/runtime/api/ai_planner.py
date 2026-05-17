@@ -17,6 +17,7 @@ from api.places import _place_to_summary
 from database import SessionLocal
 from models.place import Place
 from schemas.events import EventItem, EventSession, EventVenue
+from time_utils import as_melbourne, now_melbourne
 
 logger = Logger(child=True)
 
@@ -114,7 +115,7 @@ def _radius_from_answers(answers: dict) -> int:
 
 
 def _time_window(when: str | None) -> tuple[datetime | None, datetime | None]:
-    now = datetime.now()
+    now = now_melbourne()
     if when == "right_now":
         return now - timedelta(hours=1), now + timedelta(hours=4)
     if when == "this_afternoon":
@@ -145,12 +146,17 @@ def _event_sessions(item: dict) -> list[datetime]:
     for session in sessions:
         raw = session.get("session_start") if isinstance(session, dict) else None
         if isinstance(raw, datetime):
-            starts.append(raw)
+            starts.append(as_melbourne(raw))
         elif isinstance(raw, str):
+            parsed = None
             try:
-                starts.append(datetime.strptime(raw, "%Y-%m-%d %H:%M:%S"))
+                parsed = datetime.fromisoformat(raw)
             except ValueError:
-                continue
+                try:
+                    parsed = datetime.strptime(raw, "%Y-%m-%d %H:%M:%S")
+                except ValueError:
+                    continue
+            starts.append(as_melbourne(parsed))
     return starts
 
 

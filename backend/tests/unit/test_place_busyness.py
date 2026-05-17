@@ -46,7 +46,7 @@ def test_core_lambda_registers_place_busyness_endpoint():
             "crowdLevel": "Calm",
             "colour": "Green",
             "vsTypical": "Quieter",
-            "fetchedAt": "2026-05-15T00:30:00",
+            "fetchedAt": "2026-05-15T00:30:00+10:00",
         },
     }
 

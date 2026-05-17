@@ -66,7 +66,7 @@ def test_build_basic_auth_header_encodes_eventfinda_credentials():
 
 
 def test_extract_records_normalises_eventfinda_payload():
-    records = public_events.extract_records([_sample_event()], ingested_at=datetime(2026, 5, 15, 1, 2, 3))
+    records = public_events.extract_records([_sample_event()], ingested_at=datetime(2026, 5, 15, 1, 2, 3, tzinfo=timezone.utc))
 
     assert records.venues == [
         public_events.VenueRecord(
@@ -84,6 +84,7 @@ def test_extract_records_normalises_eventfinda_payload():
     assert records.events[0].price_min == Decimal("12.50")
     assert records.events[0].price_max == Decimal("25")
     assert records.events[0].image_url == "https://example.com/full.jpg"
+    assert records.events[0].ingested_at == datetime(2026, 5, 15, 11, 2, 3)
     assert records.sessions == [
         public_events.SessionRecord(
             ef_event_id=400001,
@@ -243,4 +244,5 @@ def test_run_update_skips_database_write_when_eventfinda_returns_no_events(monke
 
     assert result["status"] == "skipped"
     assert result["reason"] == "no_source_events"
+    assert result["fetched_at"] == "2026-05-15T10:00:00+10:00"
     begin.assert_not_called()

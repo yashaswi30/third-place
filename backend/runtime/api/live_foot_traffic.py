@@ -14,6 +14,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 from typing import Any
+from datetime import datetime
 
 from aws_lambda_powertools import Logger
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, Response
@@ -81,6 +82,19 @@ def _parse_float(value: str | None) -> float | None:
         return None
 
 
+def _parse_datetime(value: str | None) -> datetime | None:
+    cleaned = _clean(value)
+    if cleaned is None:
+        return None
+    try:
+        return datetime.fromisoformat(cleaned)
+    except ValueError:
+        try:
+            return datetime.strptime(cleaned, "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            return None
+
+
 def _row_to_sensor(row: dict[str, str]) -> LiveFootTrafficSensor | None:
     """Convert one CSV row to a sensor payload, or None when unusable."""
     sensor_id = _parse_int(row.get("sensor_id"))
@@ -105,9 +119,9 @@ def _row_to_sensor(row: dict[str, str]) -> LiveFootTrafficSensor | None:
             crowd_level=crowd_level,
             colour=colour,
             vs_typical=_clean(row.get("vs_typical")),
-            window_start=_clean(row.get("window_start")),
-            window_end=_clean(row.get("window_end")),
-            fetched_at=_clean(row.get("fetched_at")),
+            window_start=_parse_datetime(row.get("window_start")),
+            window_end=_parse_datetime(row.get("window_end")),
+            fetched_at=_parse_datetime(row.get("fetched_at")),
         )
     except ValidationError:
         return None

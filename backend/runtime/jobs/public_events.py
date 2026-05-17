@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable
-from zoneinfo import ZoneInfo
 
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -25,6 +24,7 @@ from sqlalchemy.engine import Connection
 
 from config import DATABASE_SCHEMA, get_eventfinda_config
 from database import engine
+from time_utils import MELBOURNE_TZ, melbourne_iso, naive_melbourne
 
 
 BASE_URL = "https://api.eventfinda.com.au/v2/events.json"
@@ -40,7 +40,6 @@ RETRY_JITTER_SECONDS = 0.25
 RETRYABLE_HTTP_STATUS_CODES = {429, 500, 502, 503, 504}
 DAYS_AHEAD = 30
 VENUE_MATCH_METRES = 50
-MELBOURNE_TZ = ZoneInfo("Australia/Melbourne")
 VIRTUAL_TERMS = ("virtual", "online", "virtual location", "online virtual")
 DATETIME_FORMATS = (
     "%Y-%m-%d %H:%M:%S",
@@ -367,7 +366,7 @@ def extract_records(raw_events: Iterable[dict[str, Any]], *, ingested_at: dateti
                 is_sold_out=bool(event.get("is_sold_out")),
                 restrictions=_clean_text(event.get("restrictions")),
                 image_url=_image_url(event),
-                ingested_at=ingested_at.replace(tzinfo=None),
+                ingested_at=naive_melbourne(ingested_at),
             )
         )
 
@@ -600,7 +599,7 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
         return {
             "status": "skipped",
             "reason": "no_source_events",
-            "fetched_at": fetched_at.isoformat(),
+            "fetched_at": melbourne_iso(fetched_at),
             "source_events": 0,
         }
 
@@ -610,7 +609,7 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
         return {
             "status": "skipped",
             "reason": "no_valid_events",
-            "fetched_at": fetched_at.isoformat(),
+            "fetched_at": melbourne_iso(fetched_at),
             "source_events": len(raw_events),
         }
 
@@ -619,7 +618,7 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
 
     return {
         "status": "updated",
-        "fetched_at": fetched_at.isoformat(),
+        "fetched_at": melbourne_iso(fetched_at),
         "date_start": date_start,
         "date_end": date_end,
         "source_events": len(raw_events),

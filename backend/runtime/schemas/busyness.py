@@ -6,6 +6,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_serializer
 
+from time_utils import melbourne_iso
+
 
 class HistoricalBusyness(BaseModel):
     avg_count: float | None = Field(serialization_alias="avgCount")
@@ -22,9 +24,7 @@ class LiveBusyness(BaseModel):
 
     @field_serializer("fetched_at", when_used="json")
     def _format_fetched_at(self, value: datetime | None) -> str | None:
-        if value is None:
-            return None
-        return value.isoformat()
+        return melbourne_iso(value)
 
 
 class PlaceBusynessAvailable(BaseModel):

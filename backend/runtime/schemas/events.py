@@ -6,6 +6,8 @@ from datetime import datetime
 
 from pydantic import AliasChoices, BaseModel, Field, field_serializer, field_validator
 
+from time_utils import melbourne_iso
+
 
 class EventSession(BaseModel):
     """A single scheduled session for an event."""
@@ -15,13 +17,11 @@ class EventSession(BaseModel):
 
     @field_serializer("session_start", when_used="json")
     def _format_session_start(self, value: datetime) -> str:
-        return value.strftime("%Y-%m-%d %H:%M:%S")
+        return melbourne_iso(value) or ""
 
     @field_serializer("session_end", when_used="json")
     def _format_session_end(self, value: datetime | None) -> str | None:
-        if value is None:
-            return None
-        return value.strftime("%Y-%m-%d %H:%M:%S")
+        return melbourne_iso(value)
 
 
 class EventVenue(BaseModel):

@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field, field_serializer
 
-_MELBOURNE_TZ = ZoneInfo("Australia/Melbourne")
+from time_utils import melbourne_iso
 
 
 class HistoricalTrafficHour(BaseModel):
@@ -18,11 +17,7 @@ class HistoricalTrafficHour(BaseModel):
 
     @field_serializer("last_calculated", when_used="json")
     def _format_last_calculated(self, value: datetime | None) -> str | None:
-        if value is None:
-            return None
-        if value.tzinfo is None:
-            value = value.replace(tzinfo=_MELBOURNE_TZ)
-        return value.isoformat()
+        return melbourne_iso(value)
 
 
 class HistoricalTrafficDay(BaseModel):

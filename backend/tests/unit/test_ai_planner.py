@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
 from conftest import FakeLambdaContext, build_apigw_v2_event
@@ -144,3 +145,22 @@ def test_itinerary_handles_anchor_not_found():
     assert body["anchor"] == {"type": "place", "id": "UNKNOWN_ID", "data": None}
     assert body["itinerary"] == []
     assert body["message"] == "Anchor place/event was not found."
+
+
+def test_event_filter_uses_melbourne_time_for_iso_offset_sessions():
+    from api import ai_planner
+
+    event = {
+        **EVENT,
+        "sessions": [
+            {
+                "session_start": "2026-05-15T18:30:00+10:00",
+                "session_end": "2026-05-15T20:30:00+10:00",
+            }
+        ],
+    }
+    answers = {"when": "tonight"}
+
+    fixed_now = datetime(2026, 5, 15, 16, 0, tzinfo=ZoneInfo("Australia/Melbourne"))
+    with patch("api.ai_planner.now_melbourne", return_value=fixed_now):
+        assert ai_planner._event_in_time_window(event, answers) is True

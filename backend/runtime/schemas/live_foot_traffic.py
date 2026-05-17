@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from datetime import datetime
+
+from pydantic import BaseModel, field_serializer
+
+from time_utils import melbourne_iso
 
 
 class LiveFootTrafficSensor(BaseModel):
@@ -17,6 +21,10 @@ class LiveFootTrafficSensor(BaseModel):
     crowd_level: str
     colour: str
     vs_typical: str | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    fetched_at: str | None = None
+    window_start: datetime | None = None
+    window_end: datetime | None = None
+    fetched_at: datetime | None = None
+
+    @field_serializer("window_start", "window_end", "fetched_at", when_used="json")
+    def _format_datetime(self, value: datetime | None) -> str | None:
+        return melbourne_iso(value)

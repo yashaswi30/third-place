@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Iterable
-from zoneinfo import ZoneInfo
 
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -19,6 +18,7 @@ from sqlalchemy.engine import Connection
 
 from config import DATABASE_SCHEMA
 from database import engine
+from time_utils import MELBOURNE_TZ, melbourne_iso, naive_melbourne
 
 
 CALM_MAX = 40
@@ -37,7 +37,6 @@ PAGE_SIZE = 100
 MAX_PAGES = 300
 AGGREGATE_PAGE_SIZE = 20000
 SOURCE_STALE_AFTER_MINUTES = 90
-MELBOURNE_TZ = ZoneInfo("Australia/Melbourne")
 
 logger = Logger()
 tracer = Tracer()
@@ -83,15 +82,11 @@ def _first_present(row: dict[str, Any], *keys: str) -> Any:
 
 
 def _naive_melbourne(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=MELBOURNE_TZ)
-    return value.astimezone(MELBOURNE_TZ).replace(tzinfo=None)
+    return naive_melbourne(value)
 
 
 def _melbourne_iso(value: datetime) -> str:
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=MELBOURNE_TZ)
-    return value.astimezone(MELBOURNE_TZ).isoformat()
+    return melbourne_iso(value) or ""
 
 
 def _city_api_get(params: dict[str, Any], *, base_url: str = BASE_URL) -> dict[str, Any]:

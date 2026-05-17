@@ -83,6 +83,8 @@ def test_public_events_endpoint_uses_category_name_from_database_row():
     target = next((item for item in body if item["event_id"] == 399474), None)
     assert target is not None
     assert target["category_name"] == "Performing Arts"
+    assert target["sessions"][0]["session_start"] == "2026-05-01T19:00:00+10:00"
+    assert target["sessions"][0]["session_end"] == "2026-05-01T21:00:00+10:00"
 
 
 def _community_event_payload(**overrides):
@@ -144,7 +146,7 @@ def test_create_community_event_inserts_database_row_and_returns_event_json():
     assert body["category_name"] == "Social"
     assert body["is_free"] is True
     assert body["max_attendees"] == 30
-    assert body["sessions"][0]["session_start"] == "2026-06-01 18:00:00"
+    assert body["sessions"][0]["session_start"] == "2026-06-01T18:00:00+10:00"
     session.add.assert_called_once()
     session.commit.assert_called_once()
 
