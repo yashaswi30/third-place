@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-<<<<<<< HEAD
 from datetime import datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -9,16 +8,11 @@ from unittest.mock import MagicMock, patch
 
 from conftest import FakeLambdaContext, build_apigw_v2_event
 from sqlalchemy.exc import SQLAlchemyError
-=======
-
-from conftest import FakeLambdaContext, build_apigw_v2_event
->>>>>>> 9fe72cd (Feat: historical traffic chart with csv data on place detail page)
 
 
 def test_historical_traffic_returns_seven_days_for_mapped_place():
     from main_core import handler
 
-<<<<<<< HEAD
     mapping_row = SimpleNamespace(
         sensor_id=101,
         sensor_description="Melbourne Central",
@@ -75,31 +69,11 @@ def test_historical_traffic_returns_seven_days_for_mapped_place():
         "sample_count": 0,
         "last_calculated": None,
     }
-=======
-    place_id = "ChIJiavqcMpC1moRB0RGxmCrKmA"
-    path = f"/api/places/{place_id}/historical-traffic"
-    result = handler(build_apigw_v2_event(path=path), FakeLambdaContext())
-
-    assert result["statusCode"] == 200
-    body = json.loads(result["body"])
-    assert body["sensor_id"] == 1
-    assert "Bourke Street Mall" in body["sensor_description"]
-    assert body["proximity_label"] == "exact"
-    assert len(body["days"]) == 7
-    monday = next(d for d in body["days"] if d["day_of_week"] == 0)
-    assert len(monday["hours"]) == 24
-    h0 = monday["hours"][0]
-    assert h0["hour"] == 0
-    assert h0["avg_count"] == 49.71
-    assert h0["sample_count"] == 75
-    assert "2026-05-12" in (h0["last_calculated"] or "")
->>>>>>> 9fe72cd (Feat: historical traffic chart with csv data on place detail page)
 
 
 def test_historical_traffic_returns_404_when_place_unmapped():
     from main_core import handler
 
-<<<<<<< HEAD
     session = MagicMock()
     session.execute.return_value.mappings.return_value.first.return_value = None
 
@@ -126,9 +100,3 @@ def test_historical_traffic_database_error_returns_json_response():
 
     assert result["statusCode"] == 500
     assert json.loads(result["body"]) == {"message": "Unable to load historical traffic data."}
-=======
-    path = "/api/places/ChIJ_UNKNOWN_PLACE_NOT_IN_MAP/historical-traffic"
-    result = handler(build_apigw_v2_event(path=path), FakeLambdaContext())
-
-    assert result["statusCode"] == 404
->>>>>>> 9fe72cd (Feat: historical traffic chart with csv data on place detail page)

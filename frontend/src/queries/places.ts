@@ -84,6 +84,15 @@ export const placeHistoricalTrafficOptions = (id: string) =>
     staleTime: Infinity,
   });
 
+export const pedestrianLiveSensorOptions = (sensorId: number) =>
+  queryOptions({
+    queryKey: ["pedestrian-live", "sensor", sensorId] as const,
+    queryFn: () => api.pedestrianLiveSensor(sensorId),
+    enabled: Number.isFinite(sensorId) && sensorId > 0,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+
 // ---------------------------------------------------------------------------
 // Reference data (rarely changes → staleTime: Infinity)
 // ---------------------------------------------------------------------------

@@ -122,9 +122,9 @@ export interface HistoricalTrafficDay {
 /** GET /api/places/{place_id}/historical-traffic (mirrors `HistoricalTrafficResponse`). */
 export interface HistoricalTrafficResponse {
   sensor_id: number;
-  sensor_description: string;
-  distance_m: number;
-  proximity_label: string;
+  sensor_description: string | null;
+  distance_m: number | null;
+  proximity_label: string | null;
   days: HistoricalTrafficDay[];
 }
 

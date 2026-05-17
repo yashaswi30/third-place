@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bar,
@@ -10,7 +10,14 @@ import {
   YAxis,
 } from "recharts";
 import { HelpCircle } from "lucide-react";
-import { placeHistoricalTrafficOptions } from "@/queries/places";
+import {
+  formatRelativeTime,
+  liveTrafficPillText,
+} from "@/lib/liveFootTrafficFormat";
+import {
+  pedestrianLiveSensorOptions,
+  placeHistoricalTrafficOptions,
+} from "@/queries/places";
 import type { HistoricalTrafficHour } from "@/types/api";
 import {
   getMelbourneHourH23,
@@ -52,34 +59,15 @@ export function PlaceHistoricalTrafficSection({
   const { data, isLoading, isError } = useQuery(
     placeHistoricalTrafficOptions(placeId),
   );
+  const sensorId = data?.sensor_id ?? 0;
+  const {
+    data: liveSensor,
+    isLoading: liveLoading,
+    isError: liveError,
+  } = useQuery(pedestrianLiveSensorOptions(sensorId));
   const [selectedDow, setSelectedDow] = useState(() =>
     getMelbourneWeekdayMonday0(),
   );
-  const [helpOpen, setHelpOpen] = useState(false);
-  const helpWrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!helpOpen) return;
-    const onPointerDown = (event: MouseEvent | TouchEvent) => {
-      const el = helpWrapRef.current;
-      if (el && !el.contains(event.target as Node)) {
-        setHelpOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setHelpOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("touchstart", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("touchstart", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [helpOpen]);
 
   const melbourneDow = getMelbourneWeekdayMonday0();
   const melbourneHour = getMelbourneHourH23();
@@ -128,27 +116,26 @@ export function PlaceHistoricalTrafficSection({
               </option>
             ))}
           </select>
-          <div ref={helpWrapRef} className="relative">
+          <div className="group relative">
             <button
               type="button"
-              onClick={() => setHelpOpen((open) => !open)}
               className="flex h-4 w-4 items-center justify-center rounded-full border border-[#c5d4c0] bg-white text-[#5f6a65] shadow-sm transition hover:bg-[#f7f9f5]"
-              aria-expanded={helpOpen}
-              aria-controls="historical-traffic-help-tooltip"
+              aria-describedby="historical-traffic-help-tooltip"
               aria-label="Where this traffic data comes from"
             >
               <HelpCircle className="h-4 w-4" aria-hidden />
             </button>
-            {helpOpen ? (
-              <div
-                id="historical-traffic-help-tooltip"
-                role="tooltip"
-                className="absolute right-0 top-[calc(100%+0.5rem)] z-20 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-[#c5d4c0] bg-white p-3 text-left text-xs leading-snug text-[#6b7a72] shadow-lg"
-              >
-                Average pedestrain counts near {data.sensor_description} ·{" "}
-                {Math.round(data.distance_m)} meters from here
-              </div>
-            ) : null}
+            <div
+              id="historical-traffic-help-tooltip"
+              role="tooltip"
+              className="pointer-events-none invisible absolute right-0 top-[calc(100%+0.5rem)] z-20 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-[#c5d4c0] bg-white p-3 text-left text-xs leading-snug text-[#6b7a72] opacity-0 shadow-lg transition-opacity duration-150 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100"
+            >
+              Average pedestrian counts near{" "}
+              {data.sensor_description ?? "the nearest sensor"}
+              {data.distance_m != null
+                ? ` · ${Math.round(data.distance_m)} metres from here`
+                : null}
+            </div>
           </div>
         </div>
       </div>
@@ -200,6 +187,56 @@ export function PlaceHistoricalTrafficSection({
             </Bar>
           </BarChart>
         </ResponsiveContainer>
+      </div>
+
+      <div className="mt-6 border-t border-dashed border-[#b8c4b0] pt-5">
+        <div className="place-historical-traffic__live-row mb-3 flex flex-wrap items-center gap-2">
+          <div className="live-foot-traffic-tooltip__pill live-foot-traffic-tooltip__pill--live shrink-0">
+            Live
+          </div>
+          {liveLoading ? (
+            <p className="text-sm font-medium text-[#6b7a72]">
+              Loading live traffic…
+            </p>
+          ) : liveError ? (
+            <p className="text-sm font-medium text-[#8b4a43]">
+              Could not load live traffic for this sensor.
+            </p>
+          ) : liveSensor != null ? (
+            liveSensor.colour === "Grey" ? (
+              <div className="live-foot-traffic-tooltip__line">
+                No recent live data
+              </div>
+            ) : (
+              <div
+                className={`live-foot-traffic-tooltip__pill live-foot-traffic-tooltip__pill--${liveSensor.colour.toLowerCase()}`}
+              >
+                {liveTrafficPillText(liveSensor)}
+              </div>
+            )
+          ) : !liveLoading && sensorId > 0 ? (
+            <p className="text-sm font-medium text-[#6b7a72]">
+              Live traffic is not available for this sensor right now.
+            </p>
+          ) : null}
+        </div>
+        {liveSensor != null && liveSensor.colour !== "Grey" ? (
+          <div className="live-foot-traffic-tooltip text-[#42504b]">
+            <div className="live-foot-traffic-tooltip__count">
+              <span className="live-foot-traffic-tooltip__count-number">
+                {liveSensor.total_count}
+              </span>
+              <span className="live-foot-traffic-tooltip__count-unit">
+                people / 15 minutes
+              </span>
+            </div>
+            {formatRelativeTime(liveSensor.fetched_at) ? (
+              <div className="live-foot-traffic-tooltip__line mt-1">
+                Last updated {formatRelativeTime(liveSensor.fetched_at)}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

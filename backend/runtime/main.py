@@ -18,10 +18,8 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, CORSConfig
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-<<<<<<< HEAD
-from api import ai_planner, amenities, categories, events, historical_traffic, localities, mood_tags, pedestrian_live, place_busyness, places, suburb_stats, uploads, waitlist
-=======
 from api import (
+    ai_planner,
     amenities,
     categories,
     events,
@@ -29,12 +27,12 @@ from api import (
     localities,
     mood_tags,
     pedestrian_live,
+    place_busyness,
     places,
     suburb_stats,
     uploads,
     waitlist,
 )
->>>>>>> 9fe72cd (Feat: historical traffic chart with csv data on place detail page)
 
 # ---------------------------------------------------------------------------
 # Resolver setup
@@ -58,13 +56,9 @@ places.register(app)
 localities.register(app)
 categories.register(app)
 mood_tags.register(app)
-<<<<<<< HEAD
 place_busyness.register(app)
 historical_traffic.register(app)
 pedestrian_live.register(app)
-=======
-historical_traffic.register(app)
->>>>>>> 9fe72cd (Feat: historical traffic chart with csv data on place detail page)
 amenities.register(app)
 suburb_stats.register(app)
 waitlist.register(app)
