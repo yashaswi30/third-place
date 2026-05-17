@@ -23,6 +23,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L, { type SVGOverlay as LeafletSVGOverlay } from "leaflet";
 import { CircleMarker, SVGOverlay, useMap, useMapEvents } from "react-leaflet";
 
+import {
+  formatRelativeTime,
+  formatVsTypical,
+} from "@/lib/liveFootTrafficFormat";
 import type { LiveFootTrafficSensor } from "@/types/api";
 
 const GLOW_MIN_ZOOM = 15;
@@ -51,41 +55,6 @@ type LiveFootTrafficLayerProps = {
    * "layer is off" from "layer is on but viewport is empty".
    */
   onVisibleCountChange?: (count: number | null) => void;
-};
-
-const formatRelativeTime = (iso: string | null): string | null => {
-  if (!iso) return null;
-
-  const date = new Date(iso.replace(" ", "T"));
-  if (Number.isNaN(date.getTime())) return null;
-
-  const diffMs = Date.now() - date.getTime();
-  if (diffMs < 0) return "just now";
-
-  const minutes = Math.round(diffMs / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hr ago`;
-
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-};
-
-const formatVsTypical = (
-  vsTypical: LiveFootTrafficSensor["vs_typical"],
-): string | null => {
-  switch (vsTypical) {
-    case "Quieter":
-      return "Quieter than typical";
-    case "Typical":
-      return "Typical for this time";
-    case "Busier":
-      return "Busier than typical";
-    default:
-      return null;
-  }
 };
 
 const escapeHtml = (value: string): string =>

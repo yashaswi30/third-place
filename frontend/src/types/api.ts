@@ -105,6 +105,29 @@ export interface PlaceDetail {
   mood_tags: MoodTagSummary[];
 }
 
+/** Hourly bucket for historical traffic (mirrors `HistoricalTrafficHour`). */
+export interface HistoricalTrafficHour {
+  hour: number;
+  avg_count: number;
+  sample_count: number;
+  last_calculated: string | null;
+}
+
+/** One weekday of hourly data (mirrors `HistoricalTrafficDay`). */
+export interface HistoricalTrafficDay {
+  day_of_week: number;
+  hours: HistoricalTrafficHour[];
+}
+
+/** GET /api/places/{place_id}/historical-traffic (mirrors `HistoricalTrafficResponse`). */
+export interface HistoricalTrafficResponse {
+  sensor_id: number;
+  sensor_description: string | null;
+  distance_m: number | null;
+  proximity_label: string | null;
+  days: HistoricalTrafficDay[];
+}
+
 // ---------------------------------------------------------------------------
 // Localities
 // ---------------------------------------------------------------------------

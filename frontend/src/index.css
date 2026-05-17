@@ -225,12 +225,21 @@
 }
 
 .live-foot-traffic-tooltip__pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   margin-top: 4px;
   padding: 3px 10px;
   border-radius: 9999px;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.25;
+  box-sizing: border-box;
+}
+
+/* Place detail live row: pills sit side-by-side — drop tooltip-only top margin */
+.place-historical-traffic__live-row .live-foot-traffic-tooltip__pill {
+  margin-top: 0;
 }
 
 .live-foot-traffic-tooltip__pill--red {
@@ -246,6 +255,14 @@
 .live-foot-traffic-tooltip__pill--green {
   background: #e8f5ee;
   color: #1e8449;
+}
+
+/* Place detail “LIVE” label — same padding / radius / type scale as other pills */
+.live-foot-traffic-tooltip__pill--live {
+  background: #0e5a43;
+  color: #ffffff;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
 }
 
 .live-foot-traffic-tooltip__divider {

@@ -272,6 +272,13 @@ class TestBackendStack:
             {"RouteKey": "POST /api/places/{place_id}/mood-tags"},
         )
 
+    def test_historical_traffic_route_created(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/places/{place_id}/historical-traffic"},
+        )
+
     def test_place_busyness_route_created(self):
         template = _synth_template()
         template.has_resource_properties(
