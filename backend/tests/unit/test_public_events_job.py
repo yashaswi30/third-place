@@ -4,7 +4,7 @@ import base64
 import json
 from datetime import datetime, timezone
 from decimal import Decimal
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 from jobs import public_events
 
@@ -92,6 +92,47 @@ def test_extract_records_normalises_eventfinda_payload():
             session_end=datetime(2026, 5, 1, 21, 0),
         )
     ]
+
+
+def test_extract_records_uses_eventfinda_parent_id_for_broad_category():
+    category_lookup = {
+        1: public_events.EventfindaCategory(id=1, name="Performing Arts", parent_id=246),
+        48: public_events.EventfindaCategory(id=48, name="Comedy", parent_id=1),
+        246: public_events.EventfindaCategory(id=246, name="All Events", parent_id=None),
+    }
+
+    records = public_events.extract_records(
+        [_sample_event(category={"id": 48, "name": "Comedy", "parent_id": 1})],
+        ingested_at=datetime(2026, 5, 15, tzinfo=timezone.utc),
+        category_lookup=category_lookup,
+    )
+
+    assert records.events[0].category_name == "Performing Arts"
+    assert records.events[0].sub_category_name == "Comedy"
+
+
+def test_extract_records_uses_parents_array_for_broad_category():
+    records = public_events.extract_records(
+        [
+            _sample_event(
+                category={
+                    "id": 147,
+                    "name": "Jazz",
+                    "parent_id": 6,
+                    "parents": {
+                        "categories": [
+                            {"id": 246, "name": "All Events"},
+                            {"id": 6, "name": "Concerts & Gig Guide"},
+                        ]
+                    },
+                }
+            )
+        ],
+        ingested_at=datetime(2026, 5, 15, tzinfo=timezone.utc),
+    )
+
+    assert records.events[0].category_name == "Concerts & Gig Guide"
+    assert records.events[0].sub_category_name == "Jazz"
 
 
 def test_extract_records_skips_virtual_and_coordinate_less_events():
@@ -186,6 +227,59 @@ def test_fetch_events_retries_transient_timeouts(monkeypatch):
     assert slept == [public_events.RETRY_BASE_DELAY_SECONDS + 0.1]
 
 
+def test_fetch_eventfinda_categories_uses_pagination(monkeypatch):
+    opened_urls = []
+    slept = []
+    payloads = [
+        {
+            "@attributes": {"count": 3},
+            "categories": [
+                {"id": 246, "name": "All Events", "parent_id": None},
+                {"id": 6, "name": "Concerts & Gig Guide", "parent_id": 246},
+            ],
+        },
+        {
+            "@attributes": {"count": 3},
+            "categories": [
+                {"id": 147, "name": "Jazz", "parent_id": 6},
+            ],
+        },
+    ]
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.payload = payload
+        def __enter__(self):
+            return self
+        def __exit__(self, exc_type, exc, tb):
+            return None
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        opened_urls.append(request.full_url)
+        return FakeResponse(payloads.pop(0))
+
+    monkeypatch.setattr(public_events.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(public_events.time, "sleep", lambda seconds: slept.append(seconds))
+
+    categories = public_events.fetch_eventfinda_categories(
+        username="user",
+        password="pass",
+        rows_per_page=2,
+        rate_limit_seconds=0.25,
+    )
+
+    assert categories[147] == public_events.EventfindaCategory(
+        id=147,
+        name="Jazz",
+        parent_id=6,
+    )
+    assert "offset=0" in opened_urls[0]
+    assert "offset=2" in opened_urls[1]
+    assert slept == [0.25]
+
+
 def test_replace_event_rows_writes_tables_in_foreign_key_order():
     connection = Mock()
     records = public_events.EventRecords(
@@ -246,3 +340,30 @@ def test_run_update_skips_database_write_when_eventfinda_returns_no_events(monke
     assert result["reason"] == "no_source_events"
     assert result["fetched_at"] == "2026-05-15T10:00:00+10:00"
     begin.assert_not_called()
+
+
+def test_run_update_resolves_broad_categories_before_database_write(monkeypatch):
+    written_records = []
+    begin = MagicMock()
+
+    monkeypatch.setattr(public_events, "get_eventfinda_config", lambda: {"username": "u", "password": "p"})
+    monkeypatch.setattr(public_events, "fetch_eventfinda_events", lambda **kwargs: [
+        _sample_event(category={"id": 147, "name": "Jazz", "parent_id": 6})
+    ])
+    monkeypatch.setattr(public_events, "fetch_eventfinda_categories", lambda **kwargs: {
+        6: public_events.EventfindaCategory(id=6, name="Concerts & Gig Guide", parent_id=246),
+        147: public_events.EventfindaCategory(id=147, name="Jazz", parent_id=6),
+        246: public_events.EventfindaCategory(id=246, name="All Events", parent_id=None),
+    })
+    monkeypatch.setattr(
+        public_events,
+        "replace_event_rows",
+        lambda connection, records: written_records.append(records) or {"venues": 1, "events": 1, "sessions": 1},
+    )
+    monkeypatch.setattr(public_events.engine, "begin", begin)
+
+    result = public_events.run_update(now=datetime(2026, 5, 15, tzinfo=timezone.utc))
+
+    assert result["status"] == "updated"
+    assert written_records[0].events[0].category_name == "Concerts & Gig Guide"
+    assert written_records[0].events[0].sub_category_name == "Jazz"

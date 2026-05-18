@@ -28,9 +28,12 @@ from time_utils import MELBOURNE_TZ, melbourne_iso, naive_melbourne
 
 
 BASE_URL = "https://api.eventfinda.com.au/v2/events.json"
+CATEGORIES_URL = "https://api.eventfinda.com.au/v2/categories.json"
 LOCATION_ID = 20
+ROOT_CATEGORY_ID = 246
 TRANSFORM_ID = 35
 ROWS_PER_PAGE = 20
+CATEGORY_ROWS_PER_PAGE = 20
 RATE_LIMIT_SECONDS = 1.0
 REQUEST_TIMEOUT_SECONDS = 30
 MAX_REQUEST_ATTEMPTS = 3
@@ -95,6 +98,13 @@ class EventRecords:
     venues: list[VenueRecord] = field(default_factory=list)
     events: list[PublicEventRecord] = field(default_factory=list)
     sessions: list[SessionRecord] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class EventfindaCategory:
+    id: int
+    name: str
+    parent_id: int | None
 
 
 def build_eventfinda_headers(username: str, password: str) -> dict[str, str]:
@@ -164,6 +174,53 @@ def fetch_eventfinda_events(
     return all_events
 
 
+def fetch_eventfinda_categories(
+    *,
+    username: str,
+    password: str,
+    rows_per_page: int = CATEGORY_ROWS_PER_PAGE,
+    rate_limit_seconds: float = RATE_LIMIT_SECONDS,
+    base_url: str = CATEGORIES_URL,
+) -> dict[int, EventfindaCategory]:
+    """Fetch Eventfinda category metadata used to resolve broad event categories."""
+    headers = build_eventfinda_headers(username, password)
+    categories: dict[int, EventfindaCategory] = {}
+    offset = 0
+    total: int | None = None
+
+    while True:
+        query = urllib.parse.urlencode({"rows": rows_per_page, "offset": offset})
+        request = urllib.request.Request(f"{base_url}?{query}", headers=headers)
+        payload = _load_eventfinda_page(request)
+
+        rows = payload.get("categories") or []
+        if total is None:
+            total = int((payload.get("@attributes") or {}).get("count") or 0)
+
+        if not rows:
+            break
+
+        for row in rows:
+            category_id = _parse_int(row.get("id"))
+            name = _clean_text(row.get("name"))
+            if category_id is None or not name:
+                continue
+            categories[category_id] = EventfindaCategory(
+                id=category_id,
+                name=name,
+                parent_id=_parse_int(row.get("parent_id")),
+            )
+
+        offset += len(rows)
+        if total is not None and offset >= total:
+            break
+        if len(rows) < rows_per_page:
+            break
+        time.sleep(rate_limit_seconds)
+
+    return categories
+
+
 def _load_eventfinda_page(request: urllib.request.Request, *, timeout: int = REQUEST_TIMEOUT_SECONDS) -> dict[str, Any]:
     last_error: Exception | None = None
     for attempt in range(1, MAX_REQUEST_ATTEMPTS + 1):
@@ -223,6 +280,63 @@ def _parse_int(value: Any) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _extract_category_list(value: Any) -> list[dict[str, Any]]:
+    if isinstance(value, dict):
+        categories = value.get("categories")
+        if isinstance(categories, list):
+            return [item for item in categories if isinstance(item, dict)]
+        return []
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)]
+    return []
+
+
+def _resolve_broad_category_name(
+    category: dict[str, Any],
+    category_lookup: dict[int, EventfindaCategory] | None,
+) -> str | None:
+    parent = category.get("parent")
+    if isinstance(parent, dict):
+        parent_name = _clean_text(parent.get("name"))
+        if parent_name and _parse_int(parent.get("id")) != ROOT_CATEGORY_ID:
+            return parent_name
+
+    parents = _extract_category_list(category.get("parents"))
+    for candidate in reversed(parents):
+        candidate_id = _parse_int(candidate.get("id"))
+        candidate_name = _clean_text(candidate.get("name"))
+        if candidate_name and candidate_id != ROOT_CATEGORY_ID:
+            return candidate_name
+
+    category_id = _parse_int(category.get("id"))
+    if category_id is not None and category_lookup:
+        resolved = _top_level_category(category_id, category_lookup)
+        if resolved is not None:
+            return resolved.name
+
+    return _clean_text(category.get("name"))
+
+
+def _top_level_category(
+    category_id: int,
+    category_lookup: dict[int, EventfindaCategory],
+) -> EventfindaCategory | None:
+    current = category_lookup.get(category_id)
+    seen: set[int] = set()
+    while current is not None and current.id not in seen:
+        seen.add(current.id)
+        parent_id = current.parent_id
+        if parent_id is None:
+            return current
+        if parent_id == ROOT_CATEGORY_ID:
+            return current
+        parent = category_lookup.get(parent_id)
+        if parent is None:
+            return current
+        current = parent
+    return None
 
 
 def _parse_datetime(value: Any) -> datetime | None:
@@ -312,7 +426,12 @@ def _dedupe_venues_by_coordinate(
     return canonical_venues, remapped_event_keys
 
 
-def extract_records(raw_events: Iterable[dict[str, Any]], *, ingested_at: datetime) -> EventRecords:
+def extract_records(
+    raw_events: Iterable[dict[str, Any]],
+    *,
+    ingested_at: datetime,
+    category_lookup: dict[int, EventfindaCategory] | None = None,
+) -> EventRecords:
     venues_by_key: dict[tuple[str, str], VenueRecord] = {}
     event_rows: list[PublicEventRecord] = []
     session_rows: list[SessionRecord] = []
@@ -347,13 +466,12 @@ def extract_records(raw_events: Iterable[dict[str, Any]], *, ingested_at: dateti
         event_venue_keys[event_id] = source_key
 
         category = event.get("category") or {}
-        parent = category.get("parent") or {}
         price_min, price_max = _price_range(event)
         event_rows.append(
             PublicEventRecord(
                 ef_event_id=event_id,
                 venue_source_key=source_key,
-                category_name=_clean_text(parent.get("name") or category.get("name")),
+                category_name=_resolve_broad_category_name(category, category_lookup),
                 sub_category_name=_clean_text(category.get("name")),
                 name=event_name,
                 url=event.get("url"),
@@ -603,7 +721,11 @@ def run_update(*, now: datetime | None = None) -> dict[str, Any]:
             "source_events": 0,
         }
 
-    records = extract_records(raw_events, ingested_at=fetched_at)
+    category_lookup = fetch_eventfinda_categories(
+        username=config["username"],
+        password=config["password"],
+    )
+    records = extract_records(raw_events, ingested_at=fetched_at, category_lookup=category_lookup)
     if not records.events:
         logger.warning("public_events.transform.empty")
         return {
