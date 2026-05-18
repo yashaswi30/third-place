@@ -173,11 +173,10 @@ const getDirectionsToItem = (item: RecommendationItem) => {
             answers={answers}
             counts={response?.counts}
             onChange={() => {
-  clearAllPlannerSession();
-
   navigate("/ai-planner", {
     state: {
       forcePlanner: true,
+      openPlanner: true,
     },
   });
 }}
