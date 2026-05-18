@@ -167,7 +167,7 @@ const getDirectionsToItem = (item: RecommendationItem) => {
 
   return (
     <main className="min-h-screen  text-[#1f352c]">
-      <section className="mx-auto max-w-7xl px-6 py-10">
+      <section className="mx-auto max-w-8xl px-20 py-10">
         <div className="mt-12 grid gap-9 lg:grid-cols-[280px_1fr]">
           <CriteriaCard
             answers={answers}
