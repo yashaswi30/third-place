@@ -76,14 +76,18 @@ class CreateCommunityEventRequest(BaseModel):
     venue_id: int | None = Field(default=None, validation_alias=AliasChoices("venue_id", "book_venue_id"))
     locality_id: int | None = None
     category_name: str = Field(min_length=1, max_length=120)
-    description: str = Field(min_length=1, validation_alias=AliasChoices("description", "event_desc"))
+    description: str = Field(
+        min_length=1,
+        max_length=2000,
+        validation_alias=AliasChoices("description", "event_desc"),
+    )
     event_date: str = Field(min_length=10, max_length=10)
     start_time: str = Field(min_length=5, max_length=5)
     end_time: str = Field(min_length=5, max_length=5)
     is_free: bool
     price: float | None = None
     all_ages: bool
-    restriction_text: str | None = None
+    restriction_text: str | None = Field(default=None, max_length=180)
     max_attendees: int | None = Field(default=None, ge=1, le=100000)
     image_url: str | None = None
 

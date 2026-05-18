@@ -136,9 +136,9 @@ type CreateFormFieldKey =
   | "restriction_text"
   | "image";
 
-const EVENT_TITLE_WORD_LIMIT = 20;
-const AGE_RESTRICTION_WORD_LIMIT = 20;
-const EVENT_DESCRIPTION_WORD_LIMIT = 200;
+const EVENT_TITLE_CHAR_LIMIT = 180;
+const AGE_RESTRICTION_CHAR_LIMIT = 180;
+const EVENT_DESCRIPTION_CHAR_LIMIT = 2000;
 const MAX_EVENT_IMAGE_BYTES = 10 * 1024 * 1024;
 
 const initialCreateFormState: CreateEventFormState = {
@@ -196,10 +196,9 @@ const parseCreatorCodeErrorMessage = (error: unknown) => {
   return CREATOR_CODE_INVALID_MESSAGE;
 };
 
-const wordCount = (value: string) =>
-  value.trim().split(/\s+/).filter(Boolean).length;
+const charLimitBlurMessage = (maxChars: number) =>
+  `Must be within ${maxChars} characters`;
 
-/** Empty, 0, or non-positive after parse => free; positive => paid. */
 const getCreateFormPricePayload = (priceInput: string) => {
   const t = priceInput.trim();
   if (!t) return { is_free: true, price: null as number | null };
@@ -207,9 +206,6 @@ const getCreateFormPricePayload = (priceInput: string) => {
   if (n <= 0) return { is_free: true, price: null as number | null };
   return { is_free: false, price: n };
 };
-
-const wordLimitBlurMessage = (maxWords: number) =>
-  `Must be within ${maxWords} words`;
 
 const RequiredFieldLabel = ({
   children,
@@ -353,12 +349,12 @@ const Events = () => {
     string | null
   >(null);
   const [creatorCodeVerifying, setCreatorCodeVerifying] = useState(false);
-  const [titleWordLimitBlurError, setTitleWordLimitBlurError] = useState(false);
+  const [titleCharLimitBlurError, setTitleCharLimitBlurError] = useState(false);
   const [
-    ageRestrictionWordLimitBlurError,
-    setAgeRestrictionWordLimitBlurError,
+    ageRestrictionCharLimitBlurError,
+    setAgeRestrictionCharLimitBlurError,
   ] = useState(false);
-  const [descriptionWordLimitBlurError, setDescriptionWordLimitBlurError] =
+  const [descriptionCharLimitBlurError, setDescriptionCharLimitBlurError] =
     useState(false);
   const [eventImageFile, setEventImageFile] = useState<File | null>(null);
   const [imageFileError, setImageFileError] = useState<string | null>(null);
@@ -744,9 +740,9 @@ const Events = () => {
     setCreateFieldErrors({});
     setCreateForm(initialCreateFormState);
     setEditContext(null);
-    setTitleWordLimitBlurError(false);
-    setAgeRestrictionWordLimitBlurError(false);
-    setDescriptionWordLimitBlurError(false);
+    setTitleCharLimitBlurError(false);
+    setAgeRestrictionCharLimitBlurError(false);
+    setDescriptionCharLimitBlurError(false);
     setEventImageFile(null);
     setImageFileError(null);
     setIsImageUploading(false);
@@ -763,9 +759,9 @@ const Events = () => {
       setCreateError(null);
       setCreateForm(initialCreateFormState);
       setEditContext(null);
-      setTitleWordLimitBlurError(false);
-      setAgeRestrictionWordLimitBlurError(false);
-      setDescriptionWordLimitBlurError(false);
+      setTitleCharLimitBlurError(false);
+      setAgeRestrictionCharLimitBlurError(false);
+      setDescriptionCharLimitBlurError(false);
       setEventImageFile(null);
       setImageFileError(null);
       setIsImageUploading(false);
@@ -850,8 +846,8 @@ const Events = () => {
     const errors: Partial<Record<CreateFormFieldKey, string>> = {};
     if (!createForm.title.trim()) {
       errors.title = "Event title is required.";
-    } else if (wordCount(createForm.title) > EVENT_TITLE_WORD_LIMIT) {
-      errors.title = `Event title must be ${EVENT_TITLE_WORD_LIMIT} words or fewer.`;
+    } else if (createForm.title.length > EVENT_TITLE_CHAR_LIMIT) {
+      errors.title = `Event title must be ${EVENT_TITLE_CHAR_LIMIT} characters or fewer.`;
     }
     if (!selectedLocationOption) {
       errors.location = "Please select a location from the list.";
@@ -861,10 +857,8 @@ const Events = () => {
     }
     if (!createForm.description.trim()) {
       errors.description = "Event description is required.";
-    } else if (
-      wordCount(createForm.description) > EVENT_DESCRIPTION_WORD_LIMIT
-    ) {
-      errors.description = `Event description must be ${EVENT_DESCRIPTION_WORD_LIMIT} words or fewer.`;
+    } else if (createForm.description.length > EVENT_DESCRIPTION_CHAR_LIMIT) {
+      errors.description = `Event description must be ${EVENT_DESCRIPTION_CHAR_LIMIT} characters or fewer.`;
     }
     if (!createForm.event_date) {
       errors.event_date = "Event date is required.";
@@ -890,9 +884,9 @@ const Events = () => {
         "Restriction detail is required when event is not for all ages.";
     } else if (
       !createForm.all_ages &&
-      wordCount(createForm.restriction_text) > AGE_RESTRICTION_WORD_LIMIT
+      createForm.restriction_text.length > AGE_RESTRICTION_CHAR_LIMIT
     ) {
-      errors.restriction_text = `Age restriction must be ${AGE_RESTRICTION_WORD_LIMIT} words or fewer.`;
+      errors.restriction_text = `Age restriction must be ${AGE_RESTRICTION_CHAR_LIMIT} characters or fewer.`;
     }
     if (
       createForm.start_time &&
@@ -1050,9 +1044,9 @@ const Events = () => {
     });
     setCreateError(null);
     setCreateFieldErrors({});
-    setTitleWordLimitBlurError(false);
-    setAgeRestrictionWordLimitBlurError(false);
-    setDescriptionWordLimitBlurError(false);
+    setTitleCharLimitBlurError(false);
+    setAgeRestrictionCharLimitBlurError(false);
+    setDescriptionCharLimitBlurError(false);
     setEventImageFile(null);
     setImageFileError(null);
     setIsImageUploading(false);
@@ -1337,7 +1331,7 @@ const Events = () => {
               >
                 ×
               </button>
-              <div className="my-2 mx-2 flex items-center gap-3">
+              <div className="my-4 mx-2 flex items-center gap-3">
                 <span className="text-sm font-semibold text-[#3f4745]">
                   All Ages
                 </span>
@@ -1357,7 +1351,7 @@ const Events = () => {
                   />
                 </button>
               </div>
-              <div className="my-3 mx-2 flex items-center gap-3">
+              {/* <div className="my-3 mx-2 flex items-center gap-3">
                 <span className="text-sm font-semibold text-[#3f4745]">
                   Show Cancelled Events
                 </span>
@@ -1378,7 +1372,7 @@ const Events = () => {
                     }`}
                   />
                 </button>
-              </div>
+              </div> */}
               <div className="my-3 flex flex-wrap gap-2">
                 {filterCategoryOptions.map((category) => {
                   const selected = selectedCategories.includes(category);
@@ -1639,7 +1633,7 @@ const Events = () => {
       ) : (
         <>
           <section className="mt-7">
-            <h3 className="text-lg font-semibold text-[#1f312d]">
+            <h3 className="text-2xl font-semibold text-[#1f312d] mb-5">
               Community Events
             </h3>
             {filteredCommunityEvents.length === 0 ? (
@@ -1661,18 +1655,18 @@ const Events = () => {
                   ))}
                 </div>
                 {communityTotalPages > 1 && (
-                  <div className="mt-4 flex items-center justify-end gap-2">
+                  <div className="mt-5 flex items-center justify-end gap-3">
                     <button
                       type="button"
                       onClick={() =>
                         setCommunityPage((current) => Math.max(1, current - 1))
                       }
                       disabled={effectiveCommunityPage === 1}
-                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-xl border border-[#d7d2c7] bg-[#f8f5ee] px-4 py-2 text-sm font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Prev
                     </button>
-                    <span className="text-xs text-[#5f6963]">
+                    <span className="min-w-[8.5rem] text-center text-sm font-medium text-[#5f6963]">
                       Page {effectiveCommunityPage} of {communityTotalPages}
                     </span>
                     <button
@@ -1683,7 +1677,7 @@ const Events = () => {
                         )
                       }
                       disabled={effectiveCommunityPage === communityTotalPages}
-                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-xl border border-[#d7d2c7] bg-[#f8f5ee] px-4 py-2 text-sm font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Next
                     </button>
@@ -1693,8 +1687,8 @@ const Events = () => {
             )}
           </section>
 
-          <section className="mt-8">
-            <h3 className="text-lg font-semibold text-[#1f312d]">
+          <section className="mt-15">
+            <h3 className="text-2xl font-semibold text-[#1f312d] mb-5">
               Other Public Events
             </h3>
             {filteredPublicEvents.length === 0 ? (
@@ -1716,18 +1710,18 @@ const Events = () => {
                   ))}
                 </div>
                 {publicTotalPages > 1 && (
-                  <div className="mt-4 flex items-center justify-end gap-2">
+                  <div className="mt-5 flex items-center justify-end gap-3">
                     <button
                       type="button"
                       onClick={() =>
                         setPublicPage((current) => Math.max(1, current - 1))
                       }
                       disabled={effectivePublicPage === 1}
-                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-xl border border-[#d7d2c7] bg-[#f8f5ee] px-4 py-2 text-sm font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Prev
                     </button>
-                    <span className="text-xs text-[#5f6963]">
+                    <span className="min-w-[8.5rem] text-center text-sm font-medium text-[#5f6963]">
                       Page {effectivePublicPage} of {publicTotalPages}
                     </span>
                     <button
@@ -1738,7 +1732,7 @@ const Events = () => {
                         )
                       }
                       disabled={effectivePublicPage === publicTotalPages}
-                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-xl border border-[#d7d2c7] bg-[#f8f5ee] px-4 py-2 text-sm font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Next
                     </button>
@@ -1756,9 +1750,9 @@ const Events = () => {
           setCreateError(null);
           setCreateFieldErrors({});
           setEditContext(null);
-          setTitleWordLimitBlurError(false);
-          setAgeRestrictionWordLimitBlurError(false);
-          setDescriptionWordLimitBlurError(false);
+          setTitleCharLimitBlurError(false);
+          setAgeRestrictionCharLimitBlurError(false);
+          setDescriptionCharLimitBlurError(false);
           setEventImageFile(null);
           setImageFileError(null);
           setIsImageUploading(false);
@@ -1816,7 +1810,8 @@ const Events = () => {
                 <RequiredFieldLabel>Event title</RequiredFieldLabel>
                 <input
                   type="text"
-                  placeholder="Event title (Max 20 words)"
+                  maxLength={EVENT_TITLE_CHAR_LIMIT}
+                  placeholder={`Event title (max ${EVENT_TITLE_CHAR_LIMIT} characters)`}
                   value={createForm.title}
                   onChange={(event) => {
                     const nextTitle = event.target.value;
@@ -1825,24 +1820,25 @@ const Events = () => {
                       title: nextTitle,
                     }));
                     clearCreateFieldError("title");
-                    if (wordCount(nextTitle) <= EVENT_TITLE_WORD_LIMIT) {
-                      setTitleWordLimitBlurError(false);
+                    if (nextTitle.length <= EVENT_TITLE_CHAR_LIMIT) {
+                      setTitleCharLimitBlurError(false);
                     }
                   }}
                   onBlur={() =>
-                    setTitleWordLimitBlurError(
-                      wordCount(createForm.title) > EVENT_TITLE_WORD_LIMIT,
+                    setTitleCharLimitBlurError(
+                      createForm.title.length > EVENT_TITLE_CHAR_LIMIT,
                     )
                   }
-                  onFocus={() => setTitleWordLimitBlurError(false)}
+                  onFocus={() => setTitleCharLimitBlurError(false)}
                   className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("title")}`}
                 />
                 <p className="ml-3 text-xs text-[#6f776f]">
-                  {wordCount(createForm.title)} / {EVENT_TITLE_WORD_LIMIT} words
+                  {createForm.title.length} / {EVENT_TITLE_CHAR_LIMIT}{" "}
+                  characters
                 </p>
-                {titleWordLimitBlurError && (
+                {titleCharLimitBlurError && (
                   <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
-                    {wordLimitBlurMessage(EVENT_TITLE_WORD_LIMIT)}
+                    {charLimitBlurMessage(EVENT_TITLE_CHAR_LIMIT)}
                   </p>
                 )}
                 {createFieldErrors.title && (
@@ -2053,7 +2049,8 @@ const Events = () => {
                     </RequiredFieldLabel>
                     <input
                       type="text"
-                      placeholder="Minimum age and reasons (Max 20 words)"
+                      maxLength={AGE_RESTRICTION_CHAR_LIMIT}
+                      placeholder={`Minimum age and reasons (max ${AGE_RESTRICTION_CHAR_LIMIT} characters)`}
                       value={createForm.restriction_text}
                       disabled={createForm.all_ages}
                       onChange={(event) => {
@@ -2067,20 +2064,19 @@ const Events = () => {
                         }));
                         clearCreateFieldError("restriction_text");
                         if (
-                          wordCount(nextRestriction) <=
-                          AGE_RESTRICTION_WORD_LIMIT
+                          nextRestriction.length <= AGE_RESTRICTION_CHAR_LIMIT
                         ) {
-                          setAgeRestrictionWordLimitBlurError(false);
+                          setAgeRestrictionCharLimitBlurError(false);
                         }
                       }}
                       onBlur={() => {
                         if (createForm.all_ages) return;
-                        setAgeRestrictionWordLimitBlurError(
-                          wordCount(createForm.restriction_text) >
-                            AGE_RESTRICTION_WORD_LIMIT,
+                        setAgeRestrictionCharLimitBlurError(
+                          createForm.restriction_text.length >
+                            AGE_RESTRICTION_CHAR_LIMIT,
                         );
                       }}
-                      onFocus={() => setAgeRestrictionWordLimitBlurError(false)}
+                      onFocus={() => setAgeRestrictionCharLimitBlurError(false)}
                       className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none disabled:bg-[#f2f2ef] ${createFieldRing("restriction_text")}`}
                     />
                   </div>
@@ -2098,7 +2094,7 @@ const Events = () => {
                             ? ""
                             : current.restriction_text,
                         }));
-                        if (checked) setAgeRestrictionWordLimitBlurError(false);
+                        if (checked) setAgeRestrictionCharLimitBlurError(false);
                         clearCreateFieldError("restriction_text");
                       }}
                     />
@@ -2106,12 +2102,12 @@ const Events = () => {
                   </label>
                 </div>
                 <p className="ml-3 text-xs text-[#6f776f]">
-                  {wordCount(createForm.restriction_text)} /{" "}
-                  {AGE_RESTRICTION_WORD_LIMIT} words
+                  {createForm.restriction_text.length} /{" "}
+                  {AGE_RESTRICTION_CHAR_LIMIT} characters
                 </p>
-                {ageRestrictionWordLimitBlurError && (
+                {ageRestrictionCharLimitBlurError && (
                   <p className="mt-1 w-full text-sm text-[#8b3a2f]">
-                    {wordLimitBlurMessage(AGE_RESTRICTION_WORD_LIMIT)}
+                    {charLimitBlurMessage(AGE_RESTRICTION_CHAR_LIMIT)}
                   </p>
                 )}
                 {createFieldErrors.restriction_text && (
@@ -2124,6 +2120,7 @@ const Events = () => {
               <div>
                 <RequiredFieldLabel>Description</RequiredFieldLabel>
                 <textarea
+                  maxLength={EVENT_DESCRIPTION_CHAR_LIMIT}
                   placeholder="Describe activities, detailed locations, etc."
                   value={createForm.description}
                   onChange={(event) => {
@@ -2134,28 +2131,28 @@ const Events = () => {
                     }));
                     clearCreateFieldError("description");
                     if (
-                      wordCount(nextDescription) <= EVENT_DESCRIPTION_WORD_LIMIT
+                      nextDescription.length <= EVENT_DESCRIPTION_CHAR_LIMIT
                     ) {
-                      setDescriptionWordLimitBlurError(false);
+                      setDescriptionCharLimitBlurError(false);
                     }
                   }}
                   onBlur={() =>
-                    setDescriptionWordLimitBlurError(
-                      wordCount(createForm.description) >
-                        EVENT_DESCRIPTION_WORD_LIMIT,
+                    setDescriptionCharLimitBlurError(
+                      createForm.description.length >
+                        EVENT_DESCRIPTION_CHAR_LIMIT,
                     )
                   }
-                  onFocus={() => setDescriptionWordLimitBlurError(false)}
+                  onFocus={() => setDescriptionCharLimitBlurError(false)}
                   rows={4}
                   className={`w-full resize-none rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("description")}`}
                 />
                 <p className="ml-3 text-xs text-[#6f776f]">
-                  {wordCount(createForm.description)} /{" "}
-                  {EVENT_DESCRIPTION_WORD_LIMIT} words
+                  {createForm.description.length} /{" "}
+                  {EVENT_DESCRIPTION_CHAR_LIMIT} characters
                 </p>
-                {descriptionWordLimitBlurError && (
+                {descriptionCharLimitBlurError && (
                   <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
-                    {wordLimitBlurMessage(EVENT_DESCRIPTION_WORD_LIMIT)}
+                    {charLimitBlurMessage(EVENT_DESCRIPTION_CHAR_LIMIT)}
                   </p>
                 )}
                 {createFieldErrors.description && (
