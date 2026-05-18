@@ -7,6 +7,8 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from conftest import FakeLambdaContext, build_apigw_v2_event
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -215,12 +217,24 @@ def test_list_community_events_database_error_returns_json_response():
     assert body == {"message": "Unable to load community events."}
 
 
-def test_validate_event_title_rejects_more_than_20_words():
-    from api.events import _validate_event_title
+def test_create_community_event_request_rejects_title_over_180_characters():
+    from pydantic import ValidationError
 
-    long_title = (
-        "one two three four five six seven eight nine ten eleven twelve thirteen "
-        "fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone"
-    )
-    message = _validate_event_title(long_title)
-    assert message == "Event title must be 20 words or fewer."
+    from schemas.events import CreateCommunityEventRequest
+
+    base = {
+        "title": "a" * 180,
+        "location_name": "Park",
+        "location_type": "place",
+        "place_id": "ChIJ_TEST_001",
+        "category_name": "Social",
+        "description": "Short description for the event.",
+        "event_date": "2026-06-01",
+        "start_time": "18:00",
+        "end_time": "20:00",
+        "is_free": True,
+        "all_ages": True,
+    }
+    CreateCommunityEventRequest.model_validate(base)
+    with pytest.raises(ValidationError):
+        CreateCommunityEventRequest.model_validate({**base, "title": "a" * 181})

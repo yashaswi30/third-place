@@ -67,9 +67,6 @@ COMMUNITY_EVENT_HEADERS = [
     "creator_code",
 ]
 
-EVENT_TITLE_WORD_LIMIT = 20
-
-
 def _parse_int(value: str | None) -> int | None:
     if value is None:
         return None
@@ -145,18 +142,6 @@ def _format_summary(session_start: datetime, session_end: datetime) -> str:
     start_part = session_start.strftime("%a %d %b %Y, %I:%M %p")
     end_part = session_end.strftime("%I:%M %p")
     return f"{start_part} - {end_part}"
-
-
-def _word_count(value: str) -> int:
-    return len([part for part in value.strip().split() if part])
-
-
-def _validate_event_title(value: str) -> str | None:
-    if not value.strip():
-        return "Event title is required."
-    if _word_count(value) > EVENT_TITLE_WORD_LIMIT:
-        return f"Event title must be {EVENT_TITLE_WORD_LIMIT} words or fewer."
-    return None
 
 
 def _to_float(value: Any) -> float | None:
@@ -977,14 +962,6 @@ def register(app: APIGatewayHttpResolver) -> None:
                 message="venue_id is required for venue locations.",
             )
 
-        title_error = _validate_event_title(request.title)
-        if title_error:
-            return _json_error_response(
-                route_name,
-                status_code=400,
-                message=title_error,
-            )
-
         if request.is_free and request.price is not None:
             return _json_error_response(
                 route_name,
@@ -1005,13 +982,6 @@ def register(app: APIGatewayHttpResolver) -> None:
                 status_code=400,
                 message="Event description is required.",
             )
-        if _word_count(normalized_description) > 200:
-            return _json_error_response(
-                route_name,
-                status_code=400,
-                message="Event description must be 200 words or fewer.",
-            )
-
         normalized_restriction = (request.restriction_text or "").strip()
         if request.all_ages and normalized_restriction:
             return _json_error_response(
