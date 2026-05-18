@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import os
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -15,6 +18,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from api import events as event_api
 from api.places import _place_to_summary
 from database import SessionLocal
+from ml.ai_planner.semantic_ranker import SemanticConfig, add_deterministic_scores, rerank_candidates
+from ml.ai_planner.semantic_service import apply_semantic_scores, score_with_remote_semantic_lambda, semantic_function_name
 from models.place import Place
 from schemas.events import EventItem, EventSession, EventVenue
 from time_utils import as_melbourne, now_melbourne
@@ -24,6 +29,9 @@ logger = Logger(child=True)
 DEFAULT_TOP_N = 12
 MAX_TOP_N = 50
 DEFAULT_RADIUS_M = 2500
+DEFAULT_SEMANTIC_SHORTLIST_SIZE = 50
+DEFAULT_PLANNER_WEIGHT = 0.5
+DEFAULT_SEMANTIC_WEIGHT = 0.5
 
 LOCATION_DEFAULTS: dict[str, tuple[float, float]] = {
     "melbourne_cbd": (-37.8136, 144.9631),
@@ -66,6 +74,58 @@ SEATING_TERMS = {"cafe", "restaurant", "library", "museum", "theatre", "cinema"}
 KIDS_TERMS = {"park", "playground", "family", "children", "community"}
 NOISY_TERMS = {"bar", "nightclub", "concert", "music", "festival"}
 FORMAL_TERMS = {"fine dining", "theatre", "opera", "formal"}
+FOOD_TERMS = {"cafe", "coffee", "bakery", "restaurant", "food", "dining", "bar"}
+OUTDOOR_TERMS = {"park", "garden", "playground", "recreation", "outdoor"}
+CULTURE_TERMS = {
+    "museum",
+    "gallery",
+    "exhibition",
+    "art",
+    "cultural",
+    "library",
+    "theatre",
+    "cinema",
+    "performance",
+    "workshop",
+}
+EVENT_TERMS = {"event", "festival", "market", "concert", "music", "performance", "workshop", "exhibition"}
+NIGHT_TERMS = {"restaurant", "bar", "dining", "cinema", "theatre", "concert", "music", "performance"}
+
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_float(name: str, default: float) -> float:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    try:
+        return float(value)
+    except ValueError:
+        return default
+
+
+def _env_int(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        return default
+
+
+def _semantic_config() -> SemanticConfig:
+    return SemanticConfig(
+        model_name=os.getenv("AI_PLANNER_SEMANTIC_MODEL", "BAAI/bge-small-en-v1.5"),
+        planner_weight=_env_float("AI_PLANNER_PLANNER_WEIGHT", DEFAULT_PLANNER_WEIGHT),
+        semantic_weight=_env_float("AI_PLANNER_SEMANTIC_WEIGHT", DEFAULT_SEMANTIC_WEIGHT),
+        shortlist_size=_env_int("AI_PLANNER_SHORTLIST_SIZE", DEFAULT_SEMANTIC_SHORTLIST_SIZE),
+    )
 
 
 def _json_response(status_code: int, payload: dict) -> Response:
@@ -97,6 +157,10 @@ def _normalise_text(*values: Any) -> str:
 
 def _overlaps(text: str, terms: set[str]) -> bool:
     return any(term in text for term in terms)
+
+
+def _role_overlaps(text: str, terms: set[str]) -> bool:
+    return any(re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", text) for term in terms)
 
 
 def _location_from_answers(answers: dict) -> tuple[float, float]:
@@ -396,11 +460,260 @@ def _score_candidate(item: dict, answers: dict) -> int:
     return score
 
 
+def _candidate_text(item: dict) -> str:
+    return _normalise_text(
+        item.get("category_name"),
+        item.get("theme_name"),
+        item.get("place_name"),
+        item.get("name"),
+        item.get("event_title"),
+        item.get("description"),
+    )
+
+
+def _candidate_role(item: dict) -> str:
+    text = _candidate_text(item)
+    if _role_overlaps(text, FOOD_TERMS):
+        return "food"
+    if item.get("candidate_type") == "event" or _role_overlaps(text, EVENT_TERMS):
+        return "event"
+    if _role_overlaps(text, CULTURE_TERMS):
+        return "culture"
+    if _role_overlaps(text, OUTDOOR_TERMS):
+        return "outdoor"
+    return str(item.get("category_name") or item.get("theme_name") or "other").lower()
+
+
+def _complement_roles(anchor_role: str, slot: str, answers: dict) -> set[str]:
+    when = str(answers.get("when") or "")
+    intent = str(answers.get("intent") or "")
+    atmosphere = str(answers.get("atmosphere") or "")
+
+    if anchor_role == "outdoor":
+        roles = {"food", "culture", "event"}
+    elif anchor_role == "food":
+        roles = {"outdoor", "culture", "event"}
+    elif anchor_role in {"culture", "event"}:
+        roles = {"food", "outdoor", "culture" if anchor_role == "event" else "event"}
+    else:
+        roles = {"food", "outdoor", "culture", "event"}
+
+    if slot == "after" and when == "tonight":
+        roles = {"food", "event", "culture"}
+    if intent in {"catch_up", "group_outing"}:
+        roles.add("food")
+    if intent == "family_kids":
+        roles.update({"outdoor", "culture", "event"})
+    if atmosphere == "creative_cultural":
+        roles.update({"culture", "event"})
+    return roles
+
+
+def _itinerary_radius_from_answers(answers: dict) -> int:
+    radius_m = _radius_from_answers(answers)
+    expanded = max(radius_m, min(6000, max(3500, int(radius_m * 1.5))))
+    return expanded
+
+
+def _slot_reason(slot: str, item: dict, anchor_role: str, answers: dict) -> str:
+    role = _candidate_role(item)
+    distance = item.get("distance_m")
+    distance_text = "nearby"
+    if isinstance(distance, (int, float)):
+        distance_text = "nearby" if distance <= _radius_from_answers(answers) else "a little further away"
+    if slot == "before":
+        if role == "food":
+            return f"Good {distance_text} stop before your main visit."
+        if role in {"culture", "event"}:
+            return f"Adds a different kind of stop before your main visit."
+        return f"Fits your preferences before the main stop."
+    if role == "food":
+        return f"Good follow-up for food or drinks after your main stop."
+    if role in {"culture", "event"}:
+        return f"Adds a different follow-up after your main stop."
+    if role != anchor_role:
+        return f"Balances the plan with a different kind of nearby stop."
+    return f"Good follow-up option nearby."
+
+
+def _anchor_role_bonus(anchor_item: dict, role: str, slot: str) -> int:
+    roles = ["food", "culture", "event", "outdoor"]
+    if role not in roles:
+        return 0
+    anchor_seed = str(anchor_item.get("candidate_id") or anchor_item.get("place_id") or anchor_item.get("event_id") or "")
+    digest = hashlib.sha256(f"{anchor_seed}:{slot}:role".encode("utf-8")).hexdigest()
+    offset = int(digest[:8], 16) % len(roles)
+    rotated = roles[offset:] + roles[:offset]
+    return max(0, 36 - (rotated.index(role) * 12))
+
+
+def _itinerary_slot_score(item: dict, anchor_item: dict, slot: str, answers: dict, used_roles: set[str]) -> int:
+    anchor_role = _candidate_role(anchor_item)
+    role = _candidate_role(item)
+    base = int(item.get("confidence") or item.get("planner_score") or 0)
+    score = base
+
+    if role in _complement_roles(anchor_role, slot, answers):
+        score += 45
+        score += _anchor_role_bonus(anchor_item, role, slot)
+    if role == anchor_role:
+        score -= 120
+    if role in used_roles:
+        score -= 25
+
+    distance = item.get("distance_m")
+    radius_m = _radius_from_answers(answers)
+    itinerary_radius_m = _itinerary_radius_from_answers(answers)
+    if isinstance(distance, (int, float)):
+        if distance <= radius_m:
+            score += 10
+        elif distance <= itinerary_radius_m:
+            score -= min(20, int((distance - radius_m) // 250) * 2)
+        else:
+            score -= 80
+
+    text = _candidate_text(item)
+    if slot == "after" and str(answers.get("when") or "") == "tonight" and _role_overlaps(text, NIGHT_TERMS):
+        score += 20
+    if "low_cost" in set(answers.get("must_haves") or []) and not _is_free_or_low_cost(item):
+        score -= 20
+    if "too_noisy" in set(answers.get("avoidances") or []) and _overlaps(text, NOISY_TERMS):
+        score -= 25
+    return score
+
+
+def _stable_offset(seed: str, slot: str, size: int) -> int:
+    if size <= 1:
+        return 0
+    digest = hashlib.sha256(f"{seed}:{slot}".encode("utf-8")).hexdigest()
+    return (int(digest[-8:], 16) + len(seed)) % size
+
+
+def _copy_with_anchor_distance(item: dict, anchor_item: dict) -> dict | None:
+    anchor_lat, anchor_lng = _candidate_lat_lng(anchor_item)
+    item_lat, item_lng = _candidate_lat_lng(item)
+    if anchor_lat is None or anchor_lng is None or item_lat is None or item_lng is None:
+        return None
+    payload = dict(item)
+    payload["distance_m"] = _haversine_m(anchor_lat, anchor_lng, item_lat, item_lng)
+    return payload
+
+
+def _rank_slot_candidates(
+    candidates: list[dict],
+    anchor_item: dict,
+    slot: str,
+    answers: dict,
+    used_roles: set[str],
+) -> list[tuple[dict, int]]:
+    scored = [(item, _itinerary_slot_score(item, anchor_item, slot, answers, used_roles)) for item in candidates]
+    scored.sort(
+        key=lambda pair: (
+            -pair[1],
+            -int(pair[0].get("confidence") or 0),
+            pair[0].get("distance_m") or 999999,
+            pair[0].get("candidate_id") or "",
+        )
+    )
+    return scored
+
+
+def _choose_slot_candidate(
+    candidates: list[dict],
+    anchor_item: dict,
+    slot: str,
+    answers: dict,
+    used_roles: set[str],
+) -> dict | None:
+    ranked = _rank_slot_candidates(candidates, anchor_item, slot, answers, used_roles)
+    if not ranked:
+        return None
+
+    anchor_role = _candidate_role(anchor_item)
+    non_anchor_role = [pair for pair in ranked if _candidate_role(pair[0]) != anchor_role]
+    if non_anchor_role:
+        ranked = non_anchor_role
+
+    best_score = ranked[0][1]
+    anchor_seed = str(anchor_item.get("candidate_id") or anchor_item.get("place_id") or anchor_item.get("event_id") or "")
+    different_role = [
+        pair
+        for pair in ranked
+        if _candidate_role(pair[0]) not in used_roles and pair[1] >= best_score - 40
+    ]
+    near_best = different_role or [pair for pair in ranked if pair[1] >= best_score - 40]
+    choice_pool = near_best[: min(5, len(near_best))]
+    return choice_pool[_stable_offset(anchor_seed, slot, len(choice_pool))][0]
+
+
+def _select_itinerary_extras(ranked: list[dict], anchor_item: dict, answers: dict) -> tuple[dict | None, dict | None]:
+    itinerary_radius_m = _itinerary_radius_from_answers(answers)
+    candidates: list[dict] = []
+    for item in ranked:
+        if item.get("candidate_id") == anchor_item.get("candidate_id"):
+            continue
+        candidate = _copy_with_anchor_distance(item, anchor_item)
+        if candidate is not None and candidate["distance_m"] <= itinerary_radius_m:
+            candidates.append(candidate)
+    if not candidates:
+        return None, None
+
+    used_roles = {_candidate_role(anchor_item)}
+    before = _choose_slot_candidate(candidates, anchor_item, "before", answers, used_roles)
+    if before is None:
+        return None, None
+    used_roles.add(_candidate_role(before))
+    remaining = [item for item in candidates if item.get("candidate_id") != before.get("candidate_id")]
+    if not remaining:
+        return before, None
+    after = _choose_slot_candidate(remaining, anchor_item, "after", answers, used_roles)
+    return before, after
+
+
 def _reason_for(item: dict, answers: dict) -> str:
     location = str(answers.get("location") or "your selected area").replace("_", " ")
-    if item.get("candidate_type") == "place":
-        return f"Matches your preferences and is near {location}."
-    return f"Fits your preferences with a suitable event near {location}."
+    text = _normalise_text(
+        item.get("category_name"),
+        item.get("theme_name"),
+        item.get("place_name"),
+        item.get("name"),
+        item.get("event_title"),
+        item.get("description"),
+    )
+    reasons: list[str] = []
+    intent = str(answers.get("intent") or "")
+    atmosphere = str(answers.get("atmosphere") or "")
+    must_haves = set(answers.get("must_haves") or [])
+    avoidances = set(answers.get("avoidances") or [])
+
+    if _overlaps(text, INTENT_TERMS.get(intent, set())):
+        reasons.append(f"matches your {intent.replace('_', ' ')} preference")
+    if _overlaps(text, ATMOSPHERE_TERMS.get(atmosphere, set())):
+        reasons.append(f"fits a {atmosphere.replace('_', ' ')} atmosphere")
+    if "low_cost" in must_haves and _is_free_or_low_cost(item):
+        reasons.append("looks low-cost")
+    if "seating" in must_haves and _overlaps(text, SEATING_TERMS):
+        reasons.append("is likely to have seating")
+    if "kids" in must_haves and _overlaps(text, KIDS_TERMS):
+        reasons.append("looks suitable for kids")
+    if "too_noisy" in avoidances and not _overlaps(text, NOISY_TERMS):
+        reasons.append("avoids obviously noisy categories")
+    if "too_formal" in avoidances and not _overlaps(text, FORMAL_TERMS):
+        reasons.append("does not look overly formal")
+
+    distance = item.get("distance_m")
+    if isinstance(distance, (int, float)):
+        if distance < 1000:
+            reasons.append(f"is close to {location}")
+        else:
+            reasons.append(f"is within your search area near {location}")
+
+    if not reasons:
+        if item.get("candidate_type") == "place":
+            return f"Matches your preferences and is near {location}."
+        return f"Fits your preferences with a suitable event near {location}."
+
+    return f"{', '.join(reasons[:4]).capitalize()}."
 
 
 def _rank_candidates(
@@ -443,9 +756,76 @@ def _rank_candidates(
         candidate["_planner_score"] = _score_candidate(candidate, answers)
         candidate["reason"] = _reason_for(candidate, answers)
     candidates.sort(key=lambda item: (-item["_planner_score"], item["distance_m"], item.get("candidate_id") or ""))
+
+    semantic_config = _semantic_config()
+    if _env_bool("AI_PLANNER_SEMANTIC_ENABLED", False):
+        try:
+            if semantic_function_name():
+                shortlist_size = max(1, min(semantic_config.shortlist_size, len(candidates)))
+                shortlist = candidates[:shortlist_size]
+                remaining = candidates[shortlist_size:]
+                add_deterministic_scores(candidates, semantic_config)
+                semantic_scores = score_with_remote_semantic_lambda(shortlist, answers, semantic_config)
+                apply_semantic_scores(shortlist, semantic_scores, semantic_config)
+                shortlist.sort(
+                    key=lambda item: (
+                        -int(item.get("confidence") or 0),
+                        -int(item.get("planner_score") or 0),
+                        item["distance_m"],
+                        item.get("candidate_id") or "",
+                    )
+                )
+                candidates = shortlist + remaining
+            else:
+                candidates = rerank_candidates(candidates, answers, semantic_config)
+        except Exception:
+            logger.exception("ai_planner.semantic_rerank_failed")
+            add_deterministic_scores(candidates, semantic_config)
+            candidates.sort(
+                key=lambda item: (
+                    -int(item.get("confidence") or 0),
+                    -int(item.get("planner_score") or 0),
+                    item["distance_m"],
+                    item.get("candidate_id") or "",
+                )
+            )
+    else:
+        add_deterministic_scores(candidates, semantic_config)
+        candidates.sort(
+            key=lambda item: (
+                -int(item.get("confidence") or 0),
+                -int(item.get("planner_score") or 0),
+                item["distance_m"],
+                item.get("candidate_id") or "",
+            )
+        )
     for candidate in candidates:
         candidate.pop("_planner_score", None)
     return candidates, _filter_payload(answers, target_types), counts
+
+
+def _score_single_candidate(candidate: dict, answers: dict) -> dict:
+    candidate["_planner_score"] = _score_candidate(candidate, answers)
+    candidate["reason"] = _reason_for(candidate, answers)
+    semantic_config = _semantic_config()
+    if _env_bool("AI_PLANNER_SEMANTIC_ENABLED", False):
+        try:
+            if semantic_function_name():
+                add_deterministic_scores([candidate], semantic_config)
+                semantic_scores = score_with_remote_semantic_lambda([candidate], answers, semantic_config)
+                apply_semantic_scores([candidate], semantic_scores, semantic_config)
+                scored = candidate
+            else:
+                scored = rerank_candidates([candidate], answers, semantic_config)[0]
+        except Exception:
+            logger.exception("ai_planner.anchor_semantic_score_failed")
+            add_deterministic_scores([candidate], semantic_config)
+            scored = candidate
+    else:
+        add_deterministic_scores([candidate], semantic_config)
+        scored = candidate
+    scored.pop("_planner_score", None)
+    return scored
 
 
 def _find_anchor(anchor: dict, places: list[dict], public_events: list[dict], community_events: list[dict], answers: dict) -> dict | None:
@@ -455,12 +835,14 @@ def _find_anchor(anchor: dict, places: list[dict], public_events: list[dict], co
     if anchor_type == "place":
         for place in places:
             if str(place.get("place_id")) == anchor_id:
-                return _add_candidate_metadata(place, "place", lat, lng)
+                candidate = _add_candidate_metadata(place, "place", lat, lng)
+                return _score_single_candidate(candidate, answers) if candidate is not None else None
     if anchor_type == "event":
         source = anchor.get("source")
         for event in [*public_events, *community_events]:
             if str(event.get("event_id")) == anchor_id and (source is None or event.get("source") == source):
-                return _add_candidate_metadata(event, "event", lat, lng)
+                candidate = _add_candidate_metadata(event, "event", lat, lng)
+                return _score_single_candidate(candidate, answers) if candidate is not None else None
     return None
 
 
@@ -518,20 +900,38 @@ def register(app: APIGatewayHttpResolver) -> None:
                 "message": "Anchor place/event was not found.",
             }
 
+        itinerary_answers = dict(answers)
+        itinerary_answers["radius_m"] = _itinerary_radius_from_answers(answers)
         ranked, filter_payload, counts = _rank_candidates(
             places,
             public_events,
             community_events,
-            answers,
+            itinerary_answers,
             target_types=["place", "event"],
         )
-        extras = [item for item in ranked if item.get("candidate_id") != anchor_item.get("candidate_id")]
+        before_item, after_item = _select_itinerary_extras(ranked, anchor_item, answers)
+        if before_item is not None:
+            before_item = _score_single_candidate(before_item, answers)
+        if after_item is not None:
+            after_item = _score_single_candidate(after_item, answers)
         itinerary_items = []
-        if extras:
-            itinerary_items.append({"slot": "before", "item": extras[0], "reason": "Nearby option before your main stop."})
+        if before_item is not None:
+            itinerary_items.append(
+                {
+                    "slot": "before",
+                    "item": before_item,
+                    "reason": _slot_reason("before", before_item, _candidate_role(anchor_item), answers),
+                }
+            )
         itinerary_items.append({"slot": "main", "item": anchor_item, "reason": "Selected by user."})
-        if len(extras) > 1:
-            itinerary_items.append({"slot": "after", "item": extras[1], "reason": "Good follow-up option nearby."})
+        if after_item is not None:
+            itinerary_items.append(
+                {
+                    "slot": "after",
+                    "item": after_item,
+                    "reason": _slot_reason("after", after_item, _candidate_role(anchor_item), answers),
+                }
+            )
 
         return {
             "anchor": {"type": anchor.get("type"), "id": anchor.get("id"), "data": anchor_item},

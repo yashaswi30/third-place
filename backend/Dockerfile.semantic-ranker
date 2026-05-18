@@ -1,0 +1,20 @@
+FROM public.ecr.aws/lambda/python:3.11
+
+ENV HF_HOME=/tmp/huggingface
+ENV TRANSFORMERS_CACHE=/tmp/huggingface
+ENV SENTENCE_TRANSFORMERS_HOME=/tmp/huggingface
+
+RUN python -m pip install --no-cache-dir --upgrade pip && \
+    python -m pip install --no-cache-dir \
+      --extra-index-url https://download.pytorch.org/whl/cpu \
+      numpy==2.2.6 \
+      scipy==1.16.3 \
+      scikit-learn==1.7.2 \
+      torch==2.6.0+cpu \
+      sentence-transformers==5.5.0
+
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-small-en-v1.5')"
+
+COPY runtime/ml /var/task/ml
+
+CMD ["ml.ai_planner.semantic_lambda.handler"]
