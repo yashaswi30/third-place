@@ -71,6 +71,10 @@ const AMENITY_GROUP_ORDER = [
 
 type AmenityGroupKey = (typeof AMENITY_GROUP_ORDER)[number];
 
+/** Max width for the chip row so it never covers Leaflet zoom (+/−); reserve scales with viewport. */
+const MAP_FILTER_CHIP_ROW_MAX_WIDTH =
+  "calc(100% - clamp(2.75rem, 6vw + 1.5rem, 5rem))";
+
 const getAmenityGroupKey = (type: string): AmenityGroupKey => {
   if ((AMENITY_GROUPS.essentials.types as readonly string[]).includes(type)) {
     return "essentials";
@@ -161,8 +165,11 @@ export function MapFilterOverlay({
   }, [amenityChips]);
 
   return (
-    <div className="pointer-events-none absolute left-4 right-4 top-4 z-[1000]">
-      <div className="pointer-events-auto flex max-w-full flex-wrap justify-end gap-2">
+    <div className="pointer-events-none absolute left-4 right-4 top-4 z-[1000] flex justify-end">
+      <div
+        className="pointer-events-auto inline-flex min-w-0 flex-wrap justify-end gap-2"
+        style={{ maxWidth: MAP_FILTER_CHIP_ROW_MAX_WIDTH }}
+      >
         {CATEGORY_GROUP_ORDER.map((groupKey) => {
           const group = CATEGORY_GROUPS[groupKey];
           const groupCategories = group.categories as readonly string[];
