@@ -39,6 +39,10 @@ export type RecommendationItem = {
   distance_m?: number;
   reason?: string;
 
+  confidence?: number;
+planner_score?: number;
+semantic_score?: number;
+
   place_id?: string;
 place_name?: string;
 place_address?: string;

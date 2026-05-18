@@ -72,10 +72,10 @@ const PLANNER_STEPS: PlannerStep[] = [
     sub: "Choose the area where you want recommendations.",
     options: [
       {
-        label: "Near me",
-        value: "near_me",
-        icon: "📍",
-        desc: "Use your current location",
+        label: "Pick an area",
+        value: "custom_area",
+        icon: "🗺️",
+        desc: "Search for a locality",
       },
       {
         label: "Melbourne CBD",
@@ -101,12 +101,7 @@ const PLANNER_STEPS: PlannerStep[] = [
         icon: "🎭",
         desc: "Arts, river walks and events",
       },
-      {
-        label: "Pick another area",
-        value: "custom_area",
-        icon: "🗺️",
-        desc: "Search for a suburb",
-      },
+      
     ],
   },
   {
@@ -509,7 +504,7 @@ navigate("/recommendations", {
           </button>
         </div>
 
-        <div className="max-h-[72vh] overflow-y-auto px-[26px] pb-[22px] pt-7">
+        <div className="max-h-[72vh] overflow-y-auto px-[26px] pb-[22px] pt-2">
           <QuestionStep
             step={currentStep}
             stepIndex={stepIndex}
@@ -552,7 +547,7 @@ navigate("/recommendations", {
                   type="text"
                   value={suburbQuery}
                   onChange={(event) => searchSuburbs(event.target.value)}
-                  placeholder="Try Brunswick, Richmond, Footscray..."
+                  placeholder="Try St Kilda, South Yarra, North Melbourne..."
                   className="w-full rounded-xl border border-[#d8d4ca] bg-white py-3 pl-10 pr-4 text-sm text-[#203f32] outline-none focus:border-[#0f3b2f]"
                 />
               </div>

@@ -429,6 +429,11 @@ function MutedText({ children }: { children: ReactNode }) {
   return <p className="text-sm text-[#8a8f8b]">{children}</p>;
 }
 
+
+
+
+
+
 function RecommendationSection({
   title,
   children,
@@ -442,7 +447,9 @@ function RecommendationSection({
         <h2 className="text-2xl font-semibold text-[#203f32]">{title}</h2>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">{children}</div>
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {children}
+      </div>
     </section>
   );
 }
@@ -464,6 +471,7 @@ function RecommendedPlaceCard({
     place.formatted_address ??
     place.address ??
     "Address not available";
+
   const category = place.category_name ?? place.theme_name ?? "Place";
   const status = place.status ?? place.operational_status ?? "Status unknown";
   const photo = place.place_first_photo_ref ?? place.photo_url;
@@ -472,8 +480,8 @@ function RecommendedPlaceCard({
   const distance = formatDistance(place.distance_m);
 
   return (
-    <article className="flex min-w-[380px] max-w-[380px] snap-start flex-col overflow-hidden rounded-2xl border border-[#e4e1d8] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg md:min-w-[420px] md:max-w-[420px]">
-      <div className="relative h-48 shrink-0 bg-[#e8ede7]">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#e4e1d8] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+      <div className="relative h-44 shrink-0 bg-[#e8ede7]">
         {photo ? (
           <img
             src={photo}
@@ -501,27 +509,31 @@ function RecommendedPlaceCard({
 
       <div className="flex flex-1 flex-col p-5">
         <div>
-          <h3 className="text-xl font-semibold text-[#173b30]">{placeName}</h3>
+          <h3 className="line-clamp-2 text-lg font-semibold text-[#173b30]">
+            {placeName}
+          </h3>
 
           <p className="mt-1 text-sm font-medium text-[#6f7772]">
             {category}
             {distance ? ` · ${distance}` : ""}
           </p>
 
+          <ConfidenceScore item={place} />
+
           {place.today_hours && (
-            <p className="mt-2 text-sm font-medium text-[#6f7772]">
+            <p className="mt-3 text-sm font-medium text-[#6f7772]">
               Today: {place.today_hours}
             </p>
           )}
 
           <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-[#4f5a55]">
             <MapPin size={16} className="mt-1 shrink-0 text-[#7b837e]" />
-            {address}
+            <span className="line-clamp-2">{address}</span>
           </p>
 
           {place.mood_tags && place.mood_tags.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
-              {place.mood_tags.slice(0, 4).map((mood, index) => {
+              {place.mood_tags.slice(0, 3).map((mood, index) => {
                 const moodName = mood.mood_name ?? mood.name ?? "Mood";
                 const emoji = mood.mood_emoji ?? mood.emoji ?? "✨";
 
@@ -538,7 +550,6 @@ function RecommendedPlaceCard({
             </div>
           )}
 
-          <RecommendationReason reason={place.reason} />
         </div>
 
         <div className="mt-auto pt-5">
@@ -558,7 +569,7 @@ function RecommendedPlaceCard({
               onClick={() => onPlanDay(place)}
               className="rounded-full bg-[#0f3b2f] px-5 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#0a2d24] hover:shadow-md"
             >
-              Plan my day around this
+Make a day plan
             </button>
           </div>
         </div>
@@ -602,8 +613,8 @@ function RecommendedEventCard({
   const distance = formatDistance(event.distance_m);
 
   return (
-    <article className="flex min-w-[380px] max-w-[380px] snap-start flex-col overflow-hidden rounded-2xl border border-[#e4e1d8] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg md:min-w-[420px] md:max-w-[420px]">
-      <div className="relative h-48 shrink-0 bg-gradient-to-br from-[#11372f] via-[#526f56] to-[#eda423]">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#e4e1d8] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+      <div className="relative h-44 shrink-0 bg-gradient-to-br from-[#11372f] via-[#526f56] to-[#eda423]">
         {event.image_url ? (
           <img
             src={event.image_url}
@@ -627,19 +638,22 @@ function RecommendedEventCard({
 
       <div className="flex flex-1 flex-col p-5">
         <div>
-          <h3 className="text-xl font-semibold text-[#173b30]">{title}</h3>
+          <h3 className="line-clamp-2 text-lg font-semibold text-[#173b30]">
+            {title}
+          </h3>
 
           <p className="mt-1 text-sm font-medium text-[#6f7772]">
             {category} · {price}
             {distance ? ` · ${distance}` : ""}
           </p>
 
+          <ConfidenceScore item={event} />
+
           <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-[#4f5a55]">
             <MapPin size={16} className="mt-1 shrink-0 text-[#7b837e]" />
-            {eventLocation}
+            <span className="line-clamp-2">{eventLocation}</span>
           </p>
 
-          <RecommendationReason reason={event.reason} />
         </div>
 
         <div className="mt-auto pt-5">
@@ -647,7 +661,7 @@ function RecommendedEventCard({
             <button
               type="button"
               onClick={() => onGetDirections(event)}
-              className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[#d8d4ca] bg-white text-[#0f3b2f] transition hover:bg-[#eef3ef]"
+              className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#d8d4ca] bg-white text-[#0f3b2f] transition hover:bg-[#eef3ef]"
               aria-label={`Get directions to ${title}`}
               title="Get directions"
             >
@@ -657,14 +671,55 @@ function RecommendedEventCard({
             <button
               type="button"
               onClick={() => onPlanDay(event)}
-              className="rounded-xl bg-[#0f3b2f] px-5 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#0a2d24] hover:shadow-md"
+              className="rounded-full bg-[#0f3b2f] px-5 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#0a2d24] hover:shadow-md"
             >
-              Plan my day around this
+Make a day plan
             </button>
           </div>
         </div>
       </div>
     </article>
+  );
+}
+
+function getConfidencePercent(item: RecommendationItem) {
+  const raw = item.confidence ?? item.planner_score;
+
+  if (typeof raw !== "number") {
+    return null;
+  }
+
+  const percent = raw <= 1 ? raw * 100 : raw;
+
+  return Math.max(0, Math.min(100, Math.round(percent)));
+}
+
+function ConfidenceScore({ item }: { item: RecommendationItem }) {
+  const confidence = getConfidencePercent(item);
+
+  if (confidence === null) {
+    return null;
+  }
+
+  return (
+    <div className="mt-4 rounded-xl bg-[#f7f6f3] p-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8d918c]">
+          AI confidence
+        </p>
+
+        <span className="rounded-full bg-[#1f5e4d] px-3 py-1 text-xs font-bold text-white">
+          {confidence}%
+        </span>
+      </div>
+
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e3e0d8]">
+        <div
+          className="h-full rounded-full bg-[#ebbc6a]"
+          style={{ width: `${confidence}%` }}
+        />
+      </div>
+    </div>
   );
 }
 
