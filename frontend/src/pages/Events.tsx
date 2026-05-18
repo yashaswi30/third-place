@@ -857,9 +857,7 @@ const Events = () => {
     }
     if (!createForm.description.trim()) {
       errors.description = "Event description is required.";
-    } else if (
-      createForm.description.length > EVENT_DESCRIPTION_CHAR_LIMIT
-    ) {
+    } else if (createForm.description.length > EVENT_DESCRIPTION_CHAR_LIMIT) {
       errors.description = `Event description must be ${EVENT_DESCRIPTION_CHAR_LIMIT} characters or fewer.`;
     }
     if (!createForm.event_date) {
@@ -1635,7 +1633,7 @@ const Events = () => {
       ) : (
         <>
           <section className="mt-7">
-            <h3 className="text-lg font-semibold text-[#1f312d]">
+            <h3 className="text-2xl font-semibold text-[#1f312d] mb-5">
               Community Events
             </h3>
             {filteredCommunityEvents.length === 0 ? (
@@ -1657,18 +1655,18 @@ const Events = () => {
                   ))}
                 </div>
                 {communityTotalPages > 1 && (
-                  <div className="mt-4 flex items-center justify-end gap-2">
+                  <div className="mt-5 flex items-center justify-end gap-3">
                     <button
                       type="button"
                       onClick={() =>
                         setCommunityPage((current) => Math.max(1, current - 1))
                       }
                       disabled={effectiveCommunityPage === 1}
-                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-xl border border-[#d7d2c7] bg-[#f8f5ee] px-4 py-2 text-sm font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Prev
                     </button>
-                    <span className="text-xs text-[#5f6963]">
+                    <span className="min-w-[8.5rem] text-center text-sm font-medium text-[#5f6963]">
                       Page {effectiveCommunityPage} of {communityTotalPages}
                     </span>
                     <button
@@ -1679,7 +1677,7 @@ const Events = () => {
                         )
                       }
                       disabled={effectiveCommunityPage === communityTotalPages}
-                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-xl border border-[#d7d2c7] bg-[#f8f5ee] px-4 py-2 text-sm font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Next
                     </button>
@@ -1689,8 +1687,8 @@ const Events = () => {
             )}
           </section>
 
-          <section className="mt-8">
-            <h3 className="text-lg font-semibold text-[#1f312d]">
+          <section className="mt-15">
+            <h3 className="text-2xl font-semibold text-[#1f312d] mb-5">
               Other Public Events
             </h3>
             {filteredPublicEvents.length === 0 ? (
@@ -1712,18 +1710,18 @@ const Events = () => {
                   ))}
                 </div>
                 {publicTotalPages > 1 && (
-                  <div className="mt-4 flex items-center justify-end gap-2">
+                  <div className="mt-5 flex items-center justify-end gap-3">
                     <button
                       type="button"
                       onClick={() =>
                         setPublicPage((current) => Math.max(1, current - 1))
                       }
                       disabled={effectivePublicPage === 1}
-                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-xl border border-[#d7d2c7] bg-[#f8f5ee] px-4 py-2 text-sm font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Prev
                     </button>
-                    <span className="text-xs text-[#5f6963]">
+                    <span className="min-w-[8.5rem] text-center text-sm font-medium text-[#5f6963]">
                       Page {effectivePublicPage} of {publicTotalPages}
                     </span>
                     <button
@@ -1734,7 +1732,7 @@ const Events = () => {
                         )
                       }
                       disabled={effectivePublicPage === publicTotalPages}
-                      className="rounded-lg border border-[#d7d2c7] bg-[#f8f5ee] px-3 py-1 text-xs font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-xl border border-[#d7d2c7] bg-[#f8f5ee] px-4 py-2 text-sm font-semibold text-[#33413d] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Next
                     </button>
