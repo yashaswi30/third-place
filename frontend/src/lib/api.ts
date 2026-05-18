@@ -176,13 +176,16 @@ export const api = {
   },
 
 
-    /** AI Planner recommendations from questionnaire answers. */
+  /** AI Planner recommendations from questionnaire answers. */
   aiPlannerRecommendations: (body: {
     answers: PlannerAnswers;
     top_n?: number;
   }) =>
     apiClient
-      .post("api/ai-planner/recommendations", { json: body })
+      .post("api/ai-planner/recommendations", {
+        json: body,
+        timeout: 60_000,
+      })
       .json<RecommendationResponse>(),
 
   /** AI Planner before-main-after itinerary around a selected anchor. */
@@ -191,7 +194,10 @@ export const api = {
     answers: PlannerAnswers;
   }) =>
     apiClient
-      .post("api/ai-planner/itinerary", { json: body })
+      .post("api/ai-planner/itinerary", {
+        json: body,
+        timeout: 60_000,
+      })
       .json<ItineraryResponse>(),
 
   /** Search locality/suburb suggestions for AI Planner custom area. */
