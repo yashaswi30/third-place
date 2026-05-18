@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from database import SessionLocal
+from time_utils import naive_melbourne, now_melbourne
 from models.events import (
     BookableVenue,
     CommunityEvent,
@@ -253,6 +254,8 @@ def _public_event_sessions_statement():
 
 
 def _community_events_statement(event_status: str):
+    """List community rows; omits events whose end time is already past in Melbourne."""
+    melbourne_now_naive = naive_melbourne(now_melbourne())
     return (
         select(
             CommunityEvent.event_id,
@@ -285,6 +288,7 @@ def _community_events_statement(event_status: str):
         .outerjoin(BookableVenue, BookableVenue.book_venue_id == CommunityEvent.book_venue_id)
         .outerjoin(Locality, Locality.locality_id == CommunityEvent.locality_id)
         .where(CommunityEvent.event_status == event_status)
+        .where(CommunityEvent.event_end_time > melbourne_now_naive)
         .order_by(CommunityEvent.event_start_time, CommunityEvent.event_id)
     )
 

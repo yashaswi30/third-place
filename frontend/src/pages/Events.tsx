@@ -64,6 +64,18 @@ const parseSessionDate = (value: string | null | undefined) => {
 const getEventStartDate = (event: EventItem) =>
   parseSessionDate(event.sessions[0]?.session_start);
 
+/** True when every session has ended (end time strictly before `now`). */
+const communityEventHasFullyEnded = (event: EventItem, now: Date) => {
+  if (!event.sessions?.length) return true;
+  const nowMs = now.getTime();
+  return !event.sessions.some((session) => {
+    const end =
+      parseSessionDate(session.session_end) ??
+      parseSessionDate(session.session_start);
+    return end !== null && end.getTime() > nowMs;
+  });
+};
+
 const getDatePartFromSession = (value: string | null | undefined) => {
   if (!value) return "";
   const [datePart] = value.split(" ");
@@ -301,6 +313,12 @@ const Events = () => {
     isError: isCommunityError,
     error: communityError,
   } = useQuery(communityEventsOptions());
+
+  const activeCommunityEvents = useMemo(() => {
+    const now = new Date();
+    return communityEvents.filter((e) => !communityEventHasFullyEnded(e, now));
+  }, [communityEvents]);
+
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
@@ -379,12 +397,12 @@ const Events = () => {
     () =>
       Array.from(
         new Set(
-          [...publicEvents, ...communityEvents]
+          [...publicEvents, ...activeCommunityEvents]
             .map((event) => event.category_name?.trim())
             .filter((value): value is string => Boolean(value)),
         ),
       ).sort((a, b) => a.localeCompare(b)),
-    [communityEvents, publicEvents],
+    [activeCommunityEvents, publicEvents],
   );
 
   const selectedLocationOption = useMemo(
@@ -490,9 +508,9 @@ const Events = () => {
       return true;
     };
 
-    return communityEvents.filter(matches);
+    return activeCommunityEvents.filter(matches);
   }, [
-    communityEvents,
+    activeCommunityEvents,
     filterAllAgesOnly,
     keywordFilter,
     priceMaxFilter,
@@ -633,11 +651,11 @@ const Events = () => {
 
   const featuredEvents = useMemo(() => {
     const now = new Date();
-    const fromCommunity = communityEvents.filter((e) =>
+    const fromCommunity = activeCommunityEvents.filter((e) =>
       isFeaturedHeroEligible(e, now),
     );
     const communityIds = new Set(
-      communityEvents.map((event) => event.event_id),
+      activeCommunityEvents.map((event) => event.event_id),
     );
     const fromPublic = publicEvents.filter(
       (e) => isFeaturedHeroEligible(e, now) && !communityIds.has(e.event_id),
@@ -652,7 +670,7 @@ const Events = () => {
       picked.push(event);
     }
     return picked;
-  }, [communityEvents, publicEvents]);
+  }, [activeCommunityEvents, publicEvents]);
 
   const whatFilterActive =
     selectedCategories.length > 0 || filterAllAgesOnly || showCancelledEvents;
