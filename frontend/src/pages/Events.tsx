@@ -233,9 +233,32 @@ const parseCreatorCodeErrorMessage = (error: unknown) => {
 const charLimitBlurMessage = (maxChars: number) =>
   `Must be within ${maxChars} characters`;
 
+/** Keeps only digits and at most one decimal point with up to 2 fractional digits. */
+const sanitizePriceInput = (raw: string): string => {
+  if (raw === "") return "";
+
+  let value = raw.replace(/[^\d.]/g, "");
+  if (value.startsWith(".")) {
+    value = `0${value}`;
+  }
+
+  const dotIndex = value.indexOf(".");
+  if (dotIndex === -1) {
+    return value;
+  }
+
+  const intPart = value.slice(0, dotIndex);
+  const decimalPart = value.slice(dotIndex + 1).replace(/\./g, "").slice(0, 2);
+  return `${intPart}.${decimalPart}`;
+};
+
 const getPriceFieldError = (priceInput: string): string | null => {
   const trimmed = priceInput.trim();
   if (!trimmed) return "Price is required.";
+
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+    return "Price can have at most 2 decimal places.";
+  }
 
   const parsedPrice = Number(trimmed);
   if (Number.isNaN(parsedPrice) || !Number.isFinite(parsedPrice)) {
@@ -2182,14 +2205,12 @@ const Events = () => {
               <div className="w-full max-w-[14rem]">
                 <RequiredFieldLabel>Price (0 for free)</RequiredFieldLabel>
                 <input
-                  type="number"
-                  min="0"
-                  max={MAX_COMMUNITY_EVENT_PRICE}
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="Max $1,000"
                   value={createForm.price}
                   onChange={(event) => {
-                    const nextPrice = event.target.value;
+                    const nextPrice = sanitizePriceInput(event.target.value);
                     setCreateForm((current) => ({
                       ...current,
                       price: nextPrice,
