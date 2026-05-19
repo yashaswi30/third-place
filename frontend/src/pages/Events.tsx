@@ -7,6 +7,7 @@ import EventDetailsModal from "@/components/EventDetailsModal";
 import { getEventCategoryColor } from "@/components/eventCategoryColors";
 import { ApiError } from "@/lib/api-client";
 import { api } from "@/lib/api";
+import { parseCommunityEventApiError } from "@/lib/communityEventApiErrors";
 import { uploadEventImageToCloudinary } from "@/lib/cloudinaryUpload";
 import { getEventPriceRange } from "@/lib/eventPriceDisplay";
 import {
@@ -140,6 +141,8 @@ const EVENT_TITLE_CHAR_LIMIT = 180;
 const AGE_RESTRICTION_CHAR_LIMIT = 180;
 const EVENT_DESCRIPTION_CHAR_LIMIT = 2000;
 const MAX_EVENT_IMAGE_BYTES = 10 * 1024 * 1024;
+/** Paid community events cannot exceed this amount (AUD). */
+const MAX_COMMUNITY_EVENT_PRICE = 1_000;
 
 const initialCreateFormState: CreateEventFormState = {
   title: "",
@@ -156,23 +159,27 @@ const initialCreateFormState: CreateEventFormState = {
   image_url: "",
 };
 
-const parseCreateErrorMessage = (error: unknown) => {
-  if (!(error instanceof Error)) return "Unable to create event.";
-  const raw = error.message.trim();
-  const jsonStart = raw.indexOf("{");
-  if (jsonStart >= 0) {
-    const jsonPart = raw.slice(jsonStart);
-    try {
-      const parsed = JSON.parse(jsonPart) as { message?: string };
-      if (parsed.message) return parsed.message;
-    } catch {
-      // Fall back to message below.
-    }
-  }
-  return raw || "Unable to create event.";
-};
-
 const CREATOR_CODE_INVALID_MESSAGE = "The code is incorrect.";
+
+const applyCreateFormApiError = (
+  error: unknown,
+  setters: {
+    setCreateError: (message: string | null) => void;
+    setCreateFieldErrors: (
+      errors: Partial<Record<CreateFormFieldKey, string>>,
+    ) => void;
+    setToast: (toast: ToastState) => void;
+  },
+) => {
+  const { message, fieldErrors } = parseCommunityEventApiError(error);
+  const mapped: Partial<Record<CreateFormFieldKey, string>> = {};
+  for (const [key, msg] of Object.entries(fieldErrors)) {
+    mapped[key as CreateFormFieldKey] = msg;
+  }
+  setters.setCreateFieldErrors(mapped);
+  setters.setCreateError(message);
+  setters.setToast({ kind: "error", message });
+};
 
 const parseCreatorCodeErrorMessage = (error: unknown) => {
   if (error instanceof ApiError) {
@@ -198,6 +205,21 @@ const parseCreatorCodeErrorMessage = (error: unknown) => {
 
 const charLimitBlurMessage = (maxChars: number) =>
   `Must be within ${maxChars} characters`;
+
+const getPriceFieldError = (priceInput: string): string | null => {
+  const trimmed = priceInput.trim();
+  if (!trimmed) return "Price is required.";
+
+  const parsedPrice = Number(trimmed);
+  if (Number.isNaN(parsedPrice) || !Number.isFinite(parsedPrice)) {
+    return "Please enter a valid price (use 0 for a free event).";
+  }
+  if (parsedPrice < 0) return "Price cannot be negative.";
+  if (parsedPrice > MAX_COMMUNITY_EVENT_PRICE) {
+    return `Price cannot exceed $${MAX_COMMUNITY_EVENT_PRICE.toLocaleString("en-AU")}.`;
+  }
+  return null;
+};
 
 const getCreateFormPricePayload = (priceInput: string) => {
   const t = priceInput.trim();
@@ -776,12 +798,10 @@ const Events = () => {
       await queryClient.invalidateQueries({ queryKey: ["community-events"] });
     },
     onError: (error) => {
-      const message = parseCreateErrorMessage(error);
-      setCreateFieldErrors({});
-      setCreateError(message);
-      setToast({
-        kind: "error",
-        message,
+      applyCreateFormApiError(error, {
+        setCreateError,
+        setCreateFieldErrors,
+        setToast,
       });
     },
   });
@@ -803,12 +823,10 @@ const Events = () => {
       await queryClient.invalidateQueries({ queryKey: ["community-events"] });
     },
     onError: (error) => {
-      const message = parseCreateErrorMessage(error);
-      setCreateFieldErrors({});
-      setCreateError(message);
-      setToast({
-        kind: "error",
-        message,
+      applyCreateFormApiError(error, {
+        setCreateError,
+        setCreateFieldErrors,
+        setToast,
       });
     },
   });
@@ -830,12 +848,10 @@ const Events = () => {
       await queryClient.invalidateQueries({ queryKey: ["community-events"] });
     },
     onError: (error) => {
-      const message = parseCreateErrorMessage(error);
-      setCreateFieldErrors({});
-      setCreateError(message);
-      setToast({
-        kind: "error",
-        message,
+      applyCreateFormApiError(error, {
+        setCreateError,
+        setCreateFieldErrors,
+        setToast,
       });
     },
   });
@@ -869,15 +885,9 @@ const Events = () => {
     if (!createForm.end_time) {
       errors.end_time = "End time is required.";
     }
-    if (!createForm.price.trim()) {
-      errors.price = "Price is required.";
-    } else {
-      const parsedPrice = Number(createForm.price);
-      if (Number.isNaN(parsedPrice)) {
-        errors.price = "Please enter a valid price (use 0 for a free event).";
-      } else if (parsedPrice < 0) {
-        errors.price = "Price cannot be negative.";
-      }
+    const priceError = getPriceFieldError(createForm.price);
+    if (priceError) {
+      errors.price = priceError;
     }
     if (!createForm.all_ages && !createForm.restriction_text.trim()) {
       errors.restriction_text =
@@ -1803,6 +1813,7 @@ const Events = () => {
             </div>
 
             <form
+              noValidate
               className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 pt-4 md:p-6 md:pt-5"
               onSubmit={handleCreateSubmit}
             >
@@ -2022,20 +2033,40 @@ const Events = () => {
                 <input
                   type="number"
                   min="0"
+                  max={MAX_COMMUNITY_EVENT_PRICE}
                   step="0.01"
-                  placeholder="0 for free"
+                  placeholder="Max $1,000"
                   value={createForm.price}
                   onChange={(event) => {
+                    const nextPrice = event.target.value;
                     setCreateForm((current) => ({
                       ...current,
-                      price: event.target.value,
+                      price: nextPrice,
                     }));
-                    clearCreateFieldError("price");
+                    if (!getPriceFieldError(nextPrice)) {
+                      clearCreateFieldError("price");
+                    }
+                  }}
+                  onBlur={() => {
+                    const priceError = getPriceFieldError(createForm.price);
+                    setCreateFieldErrors((prev) => {
+                      if (!priceError) {
+                        if (prev.price === undefined) return prev;
+                        const next = { ...prev };
+                        delete next.price;
+                        return next;
+                      }
+                      return { ...prev, price: priceError };
+                    });
                   }}
                   className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("price")}`}
                 />
+                <p className="ml-3 mt-1 text-xs text-[#6f776f]">
+                  Max ${MAX_COMMUNITY_EVENT_PRICE.toLocaleString("en-AU")} for
+                  paid events
+                </p>
                 {createFieldErrors.price && (
-                  <p className="mt-1 text-sm text-[#8b3a2f]">
+                  <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
                     {createFieldErrors.price}
                   </p>
                 )}

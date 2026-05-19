@@ -8,6 +8,10 @@ from pydantic import AliasChoices, BaseModel, Field, field_serializer, field_val
 
 from time_utils import melbourne_iso
 
+# Maximum ticket/entry price for community events (AUD). Matches DB headroom
+# (Numeric(10, 2)) but keeps user-facing values realistic.
+MAX_COMMUNITY_EVENT_PRICE = 1_000.0
+
 
 class EventSession(BaseModel):
     """A single scheduled session for an event."""
@@ -85,7 +89,7 @@ class CreateCommunityEventRequest(BaseModel):
     start_time: str = Field(min_length=5, max_length=5)
     end_time: str = Field(min_length=5, max_length=5)
     is_free: bool
-    price: float | None = None
+    price: float | None = Field(default=None, ge=0, le=MAX_COMMUNITY_EVENT_PRICE)
     all_ages: bool
     restriction_text: str | None = Field(default=None, max_length=180)
     max_attendees: int | None = Field(default=None, ge=1, le=100000)
