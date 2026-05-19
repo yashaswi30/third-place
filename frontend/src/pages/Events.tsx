@@ -107,8 +107,8 @@ type CreateEventFormState = {
   start_time: string;
   end_time: string;
   price: string;
-  all_ages: boolean;
-  restriction_text: string;
+  /** UI select value: `"all"` or `"1"` … `"21"`. */
+  ageRestriction: string;
   image_url: string;
 };
 
@@ -135,11 +135,10 @@ type CreateFormFieldKey =
   | "end_time"
   | "times"
   | "price"
-  | "restriction_text"
+  | "ageRestriction"
   | "image";
 
 const EVENT_TITLE_CHAR_LIMIT = 180;
-const AGE_RESTRICTION_CHAR_LIMIT = 180;
 const EVENT_DESCRIPTION_CHAR_LIMIT = 2000;
 const MAX_EVENT_IMAGE_BYTES = 10 * 1024 * 1024;
 /** Paid community events cannot exceed this amount (AUD). */
@@ -155,9 +154,33 @@ const initialCreateFormState: CreateEventFormState = {
   start_time: "",
   end_time: "",
   price: "0",
-  all_ages: true,
-  restriction_text: "",
+  ageRestriction: "all",
   image_url: "",
+};
+
+const AGE_RESTRICTION_SELECT_ALL = "all";
+
+const AGE_RESTRICTION_SELECT_OPTIONS: ReadonlyArray<{
+  value: string;
+  label: string;
+}> = [
+  { value: AGE_RESTRICTION_SELECT_ALL, label: "All ages" },
+  ...Array.from({ length: 21 }, (_, index) => {
+    const age = index + 1;
+    return { value: String(age), label: `${age}+` };
+  }),
+];
+
+const isValidAgeRestrictionSelect = (value: string) =>
+  AGE_RESTRICTION_SELECT_OPTIONS.some((option) => option.value === value);
+
+const ageRestrictionSelectToPayload = (
+  value: string,
+): Pick<CreateCommunityEventRequest, "all_ages" | "restriction_text"> => {
+  if (value === AGE_RESTRICTION_SELECT_ALL) {
+    return { all_ages: true, restriction_text: null };
+  }
+  return { all_ages: false, restriction_text: `${value}+` };
 };
 
 const CREATOR_CODE_INVALID_MESSAGE = "The code is incorrect.";
@@ -345,6 +368,25 @@ const isAllAgesEvent = (event: EventItem) =>
   event.is_all_ages === true ||
   (event.restrictions ?? "").trim().toLowerCase() === "all ages";
 
+const ageRestrictionSelectFromEvent = (event: EventItem): string => {
+  if (isAllAgesEvent(event)) return AGE_RESTRICTION_SELECT_ALL;
+
+  const restrictions = (event.restrictions ?? "").trim();
+  const direct = restrictions.match(/^(\d{1,2})\+?$/);
+  if (direct) {
+    const age = Number.parseInt(direct[1], 10);
+    if (age >= 1 && age <= 21) return String(age);
+  }
+
+  const embedded = restrictions.match(/\b(\d{1,2})\b/);
+  if (embedded) {
+    const age = Number.parseInt(embedded[1], 10);
+    if (age >= 1 && age <= 21) return String(age);
+  }
+
+  return AGE_RESTRICTION_SELECT_ALL;
+};
+
 const Events = () => {
   const queryClient = useQueryClient();
   const {
@@ -400,10 +442,6 @@ const Events = () => {
   >(null);
   const [creatorCodeVerifying, setCreatorCodeVerifying] = useState(false);
   const [titleCharLimitBlurError, setTitleCharLimitBlurError] = useState(false);
-  const [
-    ageRestrictionCharLimitBlurError,
-    setAgeRestrictionCharLimitBlurError,
-  ] = useState(false);
   const [descriptionCharLimitBlurError, setDescriptionCharLimitBlurError] =
     useState(false);
   const [eventImageFile, setEventImageFile] = useState<File | null>(null);
@@ -791,7 +829,6 @@ const Events = () => {
     setCreateForm(initialCreateFormState);
     setEditContext(null);
     setTitleCharLimitBlurError(false);
-    setAgeRestrictionCharLimitBlurError(false);
     setDescriptionCharLimitBlurError(false);
     setEventImageFile(null);
     setImageFileError(null);
@@ -810,7 +847,6 @@ const Events = () => {
       setCreateForm(initialCreateFormState);
       setEditContext(null);
       setTitleCharLimitBlurError(false);
-      setAgeRestrictionCharLimitBlurError(false);
       setDescriptionCharLimitBlurError(false);
       setEventImageFile(null);
       setImageFileError(null);
@@ -918,14 +954,8 @@ const Events = () => {
     if (priceError) {
       errors.price = priceError;
     }
-    if (!createForm.all_ages && !createForm.restriction_text.trim()) {
-      errors.restriction_text =
-        "Restriction detail is required when event is not for all ages.";
-    } else if (
-      !createForm.all_ages &&
-      createForm.restriction_text.length > AGE_RESTRICTION_CHAR_LIMIT
-    ) {
-      errors.restriction_text = `Age restriction must be ${AGE_RESTRICTION_CHAR_LIMIT} characters or fewer.`;
+    if (!isValidAgeRestrictionSelect(createForm.ageRestriction)) {
+      errors.ageRestriction = "Please select an age restriction.";
     }
     const timesOrderError = getTimesOrderError(createForm);
     if (timesOrderError) {
@@ -1046,10 +1076,7 @@ const Events = () => {
       end_time: createForm.end_time,
       is_free,
       price: priceValue,
-      all_ages: createForm.all_ages,
-      restriction_text: createForm.all_ages
-        ? null
-        : createForm.restriction_text.trim(),
+      ...ageRestrictionSelectToPayload(createForm.ageRestriction),
       image_url: imageUrlForPayload,
     };
 
@@ -1099,7 +1126,6 @@ const Events = () => {
     setCreateError(null);
     setCreateFieldErrors({});
     setTitleCharLimitBlurError(false);
-    setAgeRestrictionCharLimitBlurError(false);
     setDescriptionCharLimitBlurError(false);
     setEventImageFile(null);
     setImageFileError(null);
@@ -1120,9 +1146,7 @@ const Events = () => {
         event.price !== null && event.price !== undefined
           ? String(event.price)
           : "0",
-      all_ages: isAllAgesEvent(event),
-      restriction_text:
-        !isAllAgesEvent(event) && event.restrictions ? event.restrictions : "",
+      ageRestriction: ageRestrictionSelectFromEvent(event),
       image_url: event.image_url ?? "",
     });
     setIsCreateModalOpen(true);
@@ -1805,7 +1829,6 @@ const Events = () => {
           setCreateFieldErrors({});
           setEditContext(null);
           setTitleCharLimitBlurError(false);
-          setAgeRestrictionCharLimitBlurError(false);
           setDescriptionCharLimitBlurError(false);
           setEventImageFile(null);
           setImageFileError(null);
@@ -2039,9 +2062,7 @@ const Events = () => {
                         start_time,
                       }));
                       clearCreateFieldError("start_time");
-                      if (
-                        !getTimesOrderError({ ...createForm, start_time })
-                      ) {
+                      if (!getTimesOrderError({ ...createForm, start_time })) {
                         clearCreateFieldError("times");
                       }
                     }}
@@ -2154,78 +2175,28 @@ const Events = () => {
                 )}
               </div>
 
-              <div>
-                <div className="flex flex-nowrap items-end gap-3">
-                  <div className="min-w-0 flex-1">
-                    <RequiredFieldLabel required={!createForm.all_ages}>
-                      Age restriction
-                    </RequiredFieldLabel>
-                    <input
-                      type="text"
-                      maxLength={AGE_RESTRICTION_CHAR_LIMIT}
-                      placeholder={`Minimum age and reasons (max ${AGE_RESTRICTION_CHAR_LIMIT} characters)`}
-                      value={createForm.restriction_text}
-                      disabled={createForm.all_ages}
-                      onChange={(event) => {
-                        const nextRestriction = event.target.value;
-                        setCreateForm((current) => ({
-                          ...current,
-                          restriction_text: nextRestriction,
-                          all_ages: nextRestriction.trim()
-                            ? false
-                            : current.all_ages,
-                        }));
-                        clearCreateFieldError("restriction_text");
-                        if (
-                          nextRestriction.length <= AGE_RESTRICTION_CHAR_LIMIT
-                        ) {
-                          setAgeRestrictionCharLimitBlurError(false);
-                        }
-                      }}
-                      onBlur={() => {
-                        if (createForm.all_ages) return;
-                        setAgeRestrictionCharLimitBlurError(
-                          createForm.restriction_text.length >
-                            AGE_RESTRICTION_CHAR_LIMIT,
-                        );
-                      }}
-                      onFocus={() => setAgeRestrictionCharLimitBlurError(false)}
-                      className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none disabled:bg-[#f2f2ef] ${createFieldRing("restriction_text")}`}
-                    />
-                  </div>
-                  <label className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#e0ddd5] bg-white px-3 py-2 text-sm text-[#33413d]">
-                    <input
-                      type="checkbox"
-                      checked={createForm.all_ages}
-                      disabled={Boolean(createForm.restriction_text.trim())}
-                      onChange={(event) => {
-                        const checked = event.target.checked;
-                        setCreateForm((current) => ({
-                          ...current,
-                          all_ages: checked,
-                          restriction_text: checked
-                            ? ""
-                            : current.restriction_text,
-                        }));
-                        if (checked) setAgeRestrictionCharLimitBlurError(false);
-                        clearCreateFieldError("restriction_text");
-                      }}
-                    />
-                    All ages
-                  </label>
-                </div>
-                <p className="ml-3 text-xs text-[#6f776f]">
-                  {createForm.restriction_text.length} /{" "}
-                  {AGE_RESTRICTION_CHAR_LIMIT} characters
-                </p>
-                {ageRestrictionCharLimitBlurError && (
-                  <p className="mt-1 w-full text-sm text-[#8b3a2f]">
-                    {charLimitBlurMessage(AGE_RESTRICTION_CHAR_LIMIT)}
-                  </p>
-                )}
-                {createFieldErrors.restriction_text && (
-                  <p className="mt-1 text-sm text-[#8b3a2f]">
-                    {createFieldErrors.restriction_text}
+              <div className="w-full max-w-[14rem]">
+                <RequiredFieldLabel>Minimum age restriction</RequiredFieldLabel>
+                <select
+                  value={createForm.ageRestriction}
+                  onChange={(event) => {
+                    setCreateForm((current) => ({
+                      ...current,
+                      ageRestriction: event.target.value,
+                    }));
+                    clearCreateFieldError("ageRestriction");
+                  }}
+                  className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("ageRestriction")}`}
+                >
+                  {AGE_RESTRICTION_SELECT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {createFieldErrors.ageRestriction && (
+                  <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.ageRestriction}
                   </p>
                 )}
               </div>

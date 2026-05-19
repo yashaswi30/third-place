@@ -19,8 +19,8 @@ export const COMMUNITY_EVENT_API_FIELD_TO_FORM: Record<string, string> = {
   location_name: "location",
   price: "price",
   is_free: "price",
-  restriction_text: "restriction_text",
-  all_ages: "restriction_text",
+  restriction_text: "ageRestriction",
+  all_ages: "ageRestriction",
   image_url: "image",
 };
 
