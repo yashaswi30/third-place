@@ -536,54 +536,91 @@ navigate("/recommendations", {
             </div>
           )}
 
-          {showSuburbPicker && (
-            <div className="mt-5 rounded-2xl border border-[#e8e8e4] bg-[#fbfaf7] p-4">
-              <label className="text-sm font-semibold text-[#203f32]">
-                Search for a locality
-              </label>
+         {showSuburbPicker && (
+  <div className="mt-5 rounded-2xl border border-[#e8e8e4] bg-[#fbfaf7] p-4">
+    <label className="text-sm font-semibold text-[#203f32]">
+      Search for a locality
+    </label>
 
-              <div className="relative mt-3">
-                <Search
-                  size={16}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8a8f8b]"
-                />
-                <input
-  type="text"
-  value={suburbQuery}
-  onChange={(event) => {
-    searchSuburbs(event.target.value);
-    setSelectedSuburb(null);
-  }}
-  placeholder="Try St Kilda, South Yarra, North Melbourne..."
-  className="w-full rounded-xl border border-[#d8d4ca] bg-white py-3 pl-10 pr-4 text-sm text-[#203f32] outline-none focus:border-[#0f3b2f]"
-/>
-              </div>
+    <div className="relative mt-3">
+      <Search
+        size={16}
+        className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8a8f8b]"
+      />
 
-              {isLoadingSuburbs && (
-                <p className="mt-3 text-sm text-[#737b75]">
-                  Searching locality...
-                </p>
-              )}
+      <input
+        type="text"
+        value={suburbQuery}
+        onChange={(event) => {
+          const value = event.target.value;
 
-         {!isLoadingSuburbs &&
-  suburbQuery.trim().length > 0 &&
-  suburbSuggestions.length === 0 && (
-    <div className="mt-3 rounded-xl border border-[#e8e8e4] bg-white px-4 py-3 text-sm text-[#5f6b63]">
-      <p className="font-medium text-[#203f32]">
-        We haven’t reached that locality yet.
-      </p>
-      <p className="mt-1">
-        Try searching near Melbourne city for now.
-      </p>
+          setSuburbQuery(value);
+          setSelectedSuburb(null);
+
+          if (value.trim().length >= 2) {
+            searchSuburbs(value);
+          } else {
+            setSuburbSuggestions([]);
+          }
+        }}
+        placeholder="Try St Kilda, South Yarra, North Melbourne..."
+        className="w-full rounded-xl border border-[#d8d4ca] bg-white py-3 pl-10 pr-4 text-sm text-[#203f32] outline-none focus:border-[#0f3b2f]"
+      />
     </div>
-  )}
-              {selectedSuburb && (
-                <p className="mt-3 rounded-xl bg-[#eef3ef] px-4 py-3 text-sm font-medium text-[#203f32]">
-                  Selected: {getSuburbName(selectedSuburb)}
-                </p>
-              )}
-            </div>
-          )}
+
+    {isLoadingSuburbs && (
+      <p className="mt-3 text-sm text-[#737b75]">
+        Searching locality...
+      </p>
+    )}
+
+    {!isLoadingSuburbs && suburbSuggestions.length > 0 && (
+      <div className="mt-3 max-h-44 overflow-y-auto rounded-xl border border-[#e8e8e4] bg-white">
+        {suburbSuggestions.map((suburb, index) => {
+          const name = getSuburbName(suburb);
+
+          return (
+            <button
+              key={`${name}-${index}`}
+              type="button"
+              onClick={() => {
+                setSelectedSuburb(suburb);
+                setSuburbQuery(name);
+                setSuburbSuggestions([]);
+              }}
+              className="block w-full border-b border-[#f0f0ee] px-4 py-3 text-left text-sm text-[#203f32] transition last:border-b-0 hover:bg-[#eef3ef]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <MapPin size={15} className="text-[#7b837e]" />
+                {name}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    )}
+
+    {!isLoadingSuburbs &&
+      suburbQuery.trim().length >= 3 &&
+      suburbSuggestions.length === 0 &&
+      !selectedSuburb && (
+        <div className="mt-3 rounded-xl border border-[#e8e8e4] bg-white px-4 py-3 text-sm text-[#5f6b63]">
+          <p className="font-medium text-[#203f32]">
+            We haven’t reached that locality yet.
+          </p>
+          <p className="mt-1">
+            Try searching near Melbourne city for now.
+          </p>
+        </div>
+      )}
+
+    {selectedSuburb && (
+      <p className="mt-3 rounded-xl bg-[#eef3ef] px-4 py-3 text-sm font-medium text-[#203f32]">
+        Selected: {getSuburbName(selectedSuburb)}
+      </p>
+    )}
+  </div>
+)}
 
           <div className="mt-[22px] flex items-center justify-between border-t border-[#f0f0ee] pt-[18px]">
             <button
