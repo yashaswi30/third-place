@@ -217,6 +217,41 @@ def test_list_community_events_database_error_returns_json_response():
     assert body == {"message": "Unable to load community events."}
 
 
+def test_create_community_event_rejects_price_above_max():
+    from main import handler
+
+    event = build_apigw_v2_event(
+        path="/api/community-events",
+        method="POST",
+        body=json.dumps(
+            _community_event_payload(is_free=False, price=1_001),
+        ),
+    )
+    result = handler(event, FakeLambdaContext())
+
+    body = json.loads(result["body"])
+    assert result["statusCode"] == 400
+    assert "1,000" in body["message"]
+    assert body["errors"][0]["field"] == "price"
+
+
+def test_create_community_event_pydantic_validation_returns_clear_message():
+    from main import handler
+
+    event = build_apigw_v2_event(
+        path="/api/community-events",
+        method="POST",
+        body=json.dumps(_community_event_payload(title="a" * 181)),
+    )
+    result = handler(event, FakeLambdaContext())
+
+    body = json.loads(result["body"])
+    assert result["statusCode"] == 400
+    assert body["message"] == "Event title must be 180 characters or fewer."
+    assert body["errors"][0]["field"] == "title"
+    assert body["errors"][0]["message"] == "Event title must be 180 characters or fewer."
+
+
 def test_create_community_event_request_rejects_title_over_180_characters():
     from pydantic import ValidationError
 

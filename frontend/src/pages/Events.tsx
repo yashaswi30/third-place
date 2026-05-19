@@ -7,8 +7,13 @@ import EventDetailsModal from "@/components/EventDetailsModal";
 import { getEventCategoryColor } from "@/components/eventCategoryColors";
 import { ApiError } from "@/lib/api-client";
 import { api } from "@/lib/api";
+import { parseCommunityEventApiError } from "@/lib/communityEventApiErrors";
 import { uploadEventImageToCloudinary } from "@/lib/cloudinaryUpload";
 import { getEventPriceRange } from "@/lib/eventPriceDisplay";
+import {
+  getMelbourneDateInputValue,
+  getMelbourneTimeInputValue,
+} from "@/lib/melbourneDateTime";
 import {
   communityEventsOptions,
   eventLocationOptions,
@@ -105,8 +110,8 @@ type CreateEventFormState = {
   start_time: string;
   end_time: string;
   price: string;
-  all_ages: boolean;
-  restriction_text: string;
+  /** UI select value: `"all"` or `"1"` … `"21"`. */
+  ageRestriction: string;
   image_url: string;
 };
 
@@ -133,13 +138,14 @@ type CreateFormFieldKey =
   | "end_time"
   | "times"
   | "price"
-  | "restriction_text"
+  | "ageRestriction"
   | "image";
 
 const EVENT_TITLE_CHAR_LIMIT = 180;
-const AGE_RESTRICTION_CHAR_LIMIT = 180;
 const EVENT_DESCRIPTION_CHAR_LIMIT = 2000;
 const MAX_EVENT_IMAGE_BYTES = 10 * 1024 * 1024;
+/** Paid community events cannot exceed this amount (AUD). */
+const MAX_COMMUNITY_EVENT_PRICE = 1_000;
 
 const initialCreateFormState: CreateEventFormState = {
   title: "",
@@ -151,28 +157,56 @@ const initialCreateFormState: CreateEventFormState = {
   start_time: "",
   end_time: "",
   price: "0",
-  all_ages: true,
-  restriction_text: "",
+  ageRestriction: "all",
   image_url: "",
 };
 
-const parseCreateErrorMessage = (error: unknown) => {
-  if (!(error instanceof Error)) return "Unable to create event.";
-  const raw = error.message.trim();
-  const jsonStart = raw.indexOf("{");
-  if (jsonStart >= 0) {
-    const jsonPart = raw.slice(jsonStart);
-    try {
-      const parsed = JSON.parse(jsonPart) as { message?: string };
-      if (parsed.message) return parsed.message;
-    } catch {
-      // Fall back to message below.
-    }
+const AGE_RESTRICTION_SELECT_ALL = "all";
+
+const AGE_RESTRICTION_SELECT_OPTIONS: ReadonlyArray<{
+  value: string;
+  label: string;
+}> = [
+  { value: AGE_RESTRICTION_SELECT_ALL, label: "All ages" },
+  ...Array.from({ length: 21 }, (_, index) => {
+    const age = index + 1;
+    return { value: String(age), label: `${age}+` };
+  }),
+];
+
+const isValidAgeRestrictionSelect = (value: string) =>
+  AGE_RESTRICTION_SELECT_OPTIONS.some((option) => option.value === value);
+
+const ageRestrictionSelectToPayload = (
+  value: string,
+): Pick<CreateCommunityEventRequest, "all_ages" | "restriction_text"> => {
+  if (value === AGE_RESTRICTION_SELECT_ALL) {
+    return { all_ages: true, restriction_text: null };
   }
-  return raw || "Unable to create event.";
+  return { all_ages: false, restriction_text: `${value}+` };
 };
 
 const CREATOR_CODE_INVALID_MESSAGE = "The code is incorrect.";
+
+const applyCreateFormApiError = (
+  error: unknown,
+  setters: {
+    setCreateError: (message: string | null) => void;
+    setCreateFieldErrors: (
+      errors: Partial<Record<CreateFormFieldKey, string>>,
+    ) => void;
+    setToast: (toast: ToastState) => void;
+  },
+) => {
+  const { message, fieldErrors } = parseCommunityEventApiError(error);
+  const mapped: Partial<Record<CreateFormFieldKey, string>> = {};
+  for (const [key, msg] of Object.entries(fieldErrors)) {
+    mapped[key as CreateFormFieldKey] = msg;
+  }
+  setters.setCreateFieldErrors(mapped);
+  setters.setCreateError(message);
+  setters.setToast({ kind: "error", message });
+};
 
 const parseCreatorCodeErrorMessage = (error: unknown) => {
   if (error instanceof ApiError) {
@@ -199,12 +233,94 @@ const parseCreatorCodeErrorMessage = (error: unknown) => {
 const charLimitBlurMessage = (maxChars: number) =>
   `Must be within ${maxChars} characters`;
 
+/** Keeps only digits and at most one decimal point with up to 2 fractional digits. */
+const sanitizePriceInput = (raw: string): string => {
+  if (raw === "") return "";
+
+  let value = raw.replace(/[^\d.]/g, "");
+  if (value.startsWith(".")) {
+    value = `0${value}`;
+  }
+
+  const dotIndex = value.indexOf(".");
+  if (dotIndex === -1) {
+    return value;
+  }
+
+  const intPart = value.slice(0, dotIndex);
+  const decimalPart = value.slice(dotIndex + 1).replace(/\./g, "").slice(0, 2);
+  return `${intPart}.${decimalPart}`;
+};
+
+const getPriceFieldError = (priceInput: string): string | null => {
+  const trimmed = priceInput.trim();
+  if (!trimmed) return "Price is required.";
+
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+    return "Price can have at most 2 decimal places.";
+  }
+
+  const parsedPrice = Number(trimmed);
+  if (Number.isNaN(parsedPrice) || !Number.isFinite(parsedPrice)) {
+    return "Please enter a valid price (use 0 for a free event).";
+  }
+  if (parsedPrice < 0) return "Price cannot be negative.";
+  if (parsedPrice > MAX_COMMUNITY_EVENT_PRICE) {
+    return `Price cannot exceed $${MAX_COMMUNITY_EVENT_PRICE.toLocaleString("en-AU")}.`;
+  }
+  return null;
+};
+
 const getCreateFormPricePayload = (priceInput: string) => {
   const t = priceInput.trim();
   if (!t) return { is_free: true, price: null as number | null };
   const n = Number(t);
   if (n <= 0) return { is_free: true, price: null as number | null };
   return { is_free: false, price: n };
+};
+
+type EventDateTimeFields = Pick<
+  CreateEventFormState,
+  "event_date" | "start_time" | "end_time"
+>;
+
+const END_TIME_ORDER_ERROR = "End time must be after start time.";
+const START_TIME_PAST_ERROR = "Start time cannot be in the past.";
+
+const getStartTimeFieldError = (fields: EventDateTimeFields): string | null => {
+  if (!fields.start_time.trim()) return null;
+
+  const eventDate = fields.event_date.trim();
+  if (!eventDate) return null;
+
+  const today = getMelbourneDateInputValue();
+  if (eventDate > today) return null;
+
+  const nowTime = getMelbourneTimeInputValue();
+  if (eventDate < today || fields.start_time < nowTime) {
+    return START_TIME_PAST_ERROR;
+  }
+  return null;
+};
+
+const getTimesOrderError = (fields: EventDateTimeFields): string | null => {
+  if (
+    fields.start_time &&
+    fields.end_time &&
+    fields.start_time >= fields.end_time
+  ) {
+    return END_TIME_ORDER_ERROR;
+  }
+  return null;
+};
+
+const getEventDateFieldError = (eventDate: string): string | null => {
+  const trimmed = eventDate.trim();
+  if (!trimmed) return "Event date is required.";
+  if (trimmed < getMelbourneDateInputValue()) {
+    return "Event date cannot be in the past.";
+  }
+  return null;
 };
 
 const RequiredFieldLabel = ({
@@ -295,6 +411,25 @@ const isAllAgesEvent = (event: EventItem) =>
   event.is_all_ages === true ||
   (event.restrictions ?? "").trim().toLowerCase() === "all ages";
 
+const ageRestrictionSelectFromEvent = (event: EventItem): string => {
+  if (isAllAgesEvent(event)) return AGE_RESTRICTION_SELECT_ALL;
+
+  const restrictions = (event.restrictions ?? "").trim();
+  const direct = restrictions.match(/^(\d{1,2})\+?$/);
+  if (direct) {
+    const age = Number.parseInt(direct[1], 10);
+    if (age >= 1 && age <= 21) return String(age);
+  }
+
+  const embedded = restrictions.match(/\b(\d{1,2})\b/);
+  if (embedded) {
+    const age = Number.parseInt(embedded[1], 10);
+    if (age >= 1 && age <= 21) return String(age);
+  }
+
+  return AGE_RESTRICTION_SELECT_ALL;
+};
+
 const Events = () => {
   const queryClient = useQueryClient();
   const {
@@ -350,10 +485,6 @@ const Events = () => {
   >(null);
   const [creatorCodeVerifying, setCreatorCodeVerifying] = useState(false);
   const [titleCharLimitBlurError, setTitleCharLimitBlurError] = useState(false);
-  const [
-    ageRestrictionCharLimitBlurError,
-    setAgeRestrictionCharLimitBlurError,
-  ] = useState(false);
   const [descriptionCharLimitBlurError, setDescriptionCharLimitBlurError] =
     useState(false);
   const [eventImageFile, setEventImageFile] = useState<File | null>(null);
@@ -741,7 +872,6 @@ const Events = () => {
     setCreateForm(initialCreateFormState);
     setEditContext(null);
     setTitleCharLimitBlurError(false);
-    setAgeRestrictionCharLimitBlurError(false);
     setDescriptionCharLimitBlurError(false);
     setEventImageFile(null);
     setImageFileError(null);
@@ -760,7 +890,6 @@ const Events = () => {
       setCreateForm(initialCreateFormState);
       setEditContext(null);
       setTitleCharLimitBlurError(false);
-      setAgeRestrictionCharLimitBlurError(false);
       setDescriptionCharLimitBlurError(false);
       setEventImageFile(null);
       setImageFileError(null);
@@ -776,12 +905,10 @@ const Events = () => {
       await queryClient.invalidateQueries({ queryKey: ["community-events"] });
     },
     onError: (error) => {
-      const message = parseCreateErrorMessage(error);
-      setCreateFieldErrors({});
-      setCreateError(message);
-      setToast({
-        kind: "error",
-        message,
+      applyCreateFormApiError(error, {
+        setCreateError,
+        setCreateFieldErrors,
+        setToast,
       });
     },
   });
@@ -803,12 +930,10 @@ const Events = () => {
       await queryClient.invalidateQueries({ queryKey: ["community-events"] });
     },
     onError: (error) => {
-      const message = parseCreateErrorMessage(error);
-      setCreateFieldErrors({});
-      setCreateError(message);
-      setToast({
-        kind: "error",
-        message,
+      applyCreateFormApiError(error, {
+        setCreateError,
+        setCreateFieldErrors,
+        setToast,
       });
     },
   });
@@ -830,12 +955,10 @@ const Events = () => {
       await queryClient.invalidateQueries({ queryKey: ["community-events"] });
     },
     onError: (error) => {
-      const message = parseCreateErrorMessage(error);
-      setCreateFieldErrors({});
-      setCreateError(message);
-      setToast({
-        kind: "error",
-        message,
+      applyCreateFormApiError(error, {
+        setCreateError,
+        setCreateFieldErrors,
+        setToast,
       });
     },
   });
@@ -860,40 +983,31 @@ const Events = () => {
     } else if (createForm.description.length > EVENT_DESCRIPTION_CHAR_LIMIT) {
       errors.description = `Event description must be ${EVENT_DESCRIPTION_CHAR_LIMIT} characters or fewer.`;
     }
-    if (!createForm.event_date) {
-      errors.event_date = "Event date is required.";
+    const eventDateError = getEventDateFieldError(createForm.event_date);
+    if (eventDateError) {
+      errors.event_date = eventDateError;
     }
     if (!createForm.start_time) {
       errors.start_time = "Start time is required.";
+    } else {
+      const startTimePastError = getStartTimeFieldError(createForm);
+      if (startTimePastError) {
+        errors.start_time = startTimePastError;
+      }
     }
     if (!createForm.end_time) {
       errors.end_time = "End time is required.";
     }
-    if (!createForm.price.trim()) {
-      errors.price = "Price is required.";
-    } else {
-      const parsedPrice = Number(createForm.price);
-      if (Number.isNaN(parsedPrice)) {
-        errors.price = "Please enter a valid price (use 0 for a free event).";
-      } else if (parsedPrice < 0) {
-        errors.price = "Price cannot be negative.";
-      }
+    const priceError = getPriceFieldError(createForm.price);
+    if (priceError) {
+      errors.price = priceError;
     }
-    if (!createForm.all_ages && !createForm.restriction_text.trim()) {
-      errors.restriction_text =
-        "Restriction detail is required when event is not for all ages.";
-    } else if (
-      !createForm.all_ages &&
-      createForm.restriction_text.length > AGE_RESTRICTION_CHAR_LIMIT
-    ) {
-      errors.restriction_text = `Age restriction must be ${AGE_RESTRICTION_CHAR_LIMIT} characters or fewer.`;
+    if (!isValidAgeRestrictionSelect(createForm.ageRestriction)) {
+      errors.ageRestriction = "Please select an age restriction.";
     }
-    if (
-      createForm.start_time &&
-      createForm.end_time &&
-      createForm.start_time >= createForm.end_time
-    ) {
-      errors.times = "End time must be after start time.";
+    const timesOrderError = getTimesOrderError(createForm);
+    if (timesOrderError) {
+      errors.times = timesOrderError;
     }
     const hasSavedImage = Boolean(createForm.image_url.trim());
     if (!editContext) {
@@ -906,10 +1020,41 @@ const Events = () => {
     return errors;
   };
 
-  const createFieldRing = (field: CreateFormFieldKey) =>
-    createFieldErrors[field]
+  const createFieldRing = (field: CreateFormFieldKey) => {
+    const hasError =
+      Boolean(createFieldErrors[field]) ||
+      (createFieldErrors.times !== undefined &&
+        (field === "start_time" || field === "end_time"));
+    return hasError
       ? "border-[#8b3a2f] ring-2 ring-[#c65d52]/25"
       : "border-[#e0ddd5]";
+  };
+
+  const applyTimesOrderBlurValidation = (fields: EventDateTimeFields) => {
+    const timesOrderError = getTimesOrderError(fields);
+    setCreateFieldErrors((prev) => {
+      if (!timesOrderError) {
+        if (prev.times === undefined) return prev;
+        const next = { ...prev };
+        delete next.times;
+        return next;
+      }
+      return { ...prev, times: timesOrderError };
+    });
+  };
+
+  const applyStartTimePastBlurValidation = (fields: EventDateTimeFields) => {
+    const startTimePastError = getStartTimeFieldError(fields);
+    setCreateFieldErrors((prev) => {
+      if (!startTimePastError) {
+        if (prev.start_time === undefined) return prev;
+        const next = { ...prev };
+        delete next.start_time;
+        return next;
+      }
+      return { ...prev, start_time: startTimePastError };
+    });
+  };
 
   const handleEventImageChange = (
     changeEvent: ChangeEvent<HTMLInputElement>,
@@ -992,10 +1137,7 @@ const Events = () => {
       end_time: createForm.end_time,
       is_free,
       price: priceValue,
-      all_ages: createForm.all_ages,
-      restriction_text: createForm.all_ages
-        ? null
-        : createForm.restriction_text.trim(),
+      ...ageRestrictionSelectToPayload(createForm.ageRestriction),
       image_url: imageUrlForPayload,
     };
 
@@ -1045,7 +1187,6 @@ const Events = () => {
     setCreateError(null);
     setCreateFieldErrors({});
     setTitleCharLimitBlurError(false);
-    setAgeRestrictionCharLimitBlurError(false);
     setDescriptionCharLimitBlurError(false);
     setEventImageFile(null);
     setImageFileError(null);
@@ -1066,9 +1207,7 @@ const Events = () => {
         event.price !== null && event.price !== undefined
           ? String(event.price)
           : "0",
-      all_ages: isAllAgesEvent(event),
-      restriction_text:
-        !isAllAgesEvent(event) && event.restrictions ? event.restrictions : "",
+      ageRestriction: ageRestrictionSelectFromEvent(event),
       image_url: event.image_url ?? "",
     });
     setIsCreateModalOpen(true);
@@ -1751,7 +1890,6 @@ const Events = () => {
           setCreateFieldErrors({});
           setEditContext(null);
           setTitleCharLimitBlurError(false);
-          setAgeRestrictionCharLimitBlurError(false);
           setDescriptionCharLimitBlurError(false);
           setEventImageFile(null);
           setImageFileError(null);
@@ -1803,6 +1941,7 @@ const Events = () => {
             </div>
 
             <form
+              noValidate
               className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 pt-4 md:p-6 md:pt-5"
               onSubmit={handleCreateSubmit}
             >
@@ -1946,26 +2085,63 @@ const Events = () => {
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <input
                     type="date"
+                    min={getMelbourneDateInputValue()}
                     value={createForm.event_date}
                     onChange={(event) => {
+                      const event_date = event.target.value;
                       setCreateForm((current) => ({
                         ...current,
-                        event_date: event.target.value,
+                        event_date,
                       }));
-                      clearCreateFieldError("event_date");
+                      const nextFields = { ...createForm, event_date };
+                      if (!getEventDateFieldError(event_date)) {
+                        clearCreateFieldError("event_date");
+                      }
+                      if (!getStartTimeFieldError(nextFields)) {
+                        clearCreateFieldError("start_time");
+                      }
                       clearCreateFieldError("times");
+                    }}
+                    onBlur={(event) => {
+                      const event_date = event.currentTarget.value;
+                      const eventDateError = getEventDateFieldError(event_date);
+                      setCreateFieldErrors((prev) => {
+                        const next = { ...prev };
+                        if (eventDateError) {
+                          next.event_date = eventDateError;
+                        } else {
+                          delete next.event_date;
+                        }
+                        return next;
+                      });
+                      applyStartTimePastBlurValidation({
+                        ...createForm,
+                        event_date,
+                      });
                     }}
                     className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("event_date")}`}
                   />
                   <select
                     value={createForm.start_time}
                     onChange={(event) => {
+                      const start_time = event.target.value;
                       setCreateForm((current) => ({
                         ...current,
-                        start_time: event.target.value,
+                        start_time,
                       }));
-                      clearCreateFieldError("start_time");
-                      clearCreateFieldError("times");
+                      const nextFields = { ...createForm, start_time };
+                      if (!getStartTimeFieldError(nextFields)) {
+                        clearCreateFieldError("start_time");
+                      }
+                      if (!getTimesOrderError(nextFields)) {
+                        clearCreateFieldError("times");
+                      }
+                    }}
+                    onBlur={(event) => {
+                      const start_time = event.currentTarget.value;
+                      const nextFields = { ...createForm, start_time };
+                      applyStartTimePastBlurValidation(nextFields);
+                      applyTimesOrderBlurValidation(nextFields);
                     }}
                     className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("start_time")}`}
                   >
@@ -1979,13 +2155,22 @@ const Events = () => {
                   <select
                     value={createForm.end_time}
                     onChange={(event) => {
+                      const end_time = event.target.value;
                       setCreateForm((current) => ({
                         ...current,
-                        end_time: event.target.value,
+                        end_time,
                       }));
                       clearCreateFieldError("end_time");
-                      clearCreateFieldError("times");
+                      if (!getTimesOrderError({ ...createForm, end_time })) {
+                        clearCreateFieldError("times");
+                      }
                     }}
+                    onBlur={(event) =>
+                      applyTimesOrderBlurValidation({
+                        ...createForm,
+                        end_time: event.currentTarget.value,
+                      })
+                    }
                     className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("end_time")}`}
                   >
                     <option value="">End time</option>
@@ -2000,7 +2185,7 @@ const Events = () => {
                   createFieldErrors.start_time ||
                   createFieldErrors.end_time ||
                   createFieldErrors.times) && (
-                  <div className="mt-2 space-y-1 text-sm text-[#8b3a2f]">
+                  <div className="ml-3 mt-2 space-y-1 text-sm text-[#8b3a2f]">
                     {createFieldErrors.event_date && (
                       <p>{createFieldErrors.event_date}</p>
                     )}
@@ -2020,99 +2205,67 @@ const Events = () => {
               <div className="w-full max-w-[14rem]">
                 <RequiredFieldLabel>Price (0 for free)</RequiredFieldLabel>
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="0 for free"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Max $1,000"
                   value={createForm.price}
                   onChange={(event) => {
+                    const nextPrice = sanitizePriceInput(event.target.value);
                     setCreateForm((current) => ({
                       ...current,
-                      price: event.target.value,
+                      price: nextPrice,
                     }));
-                    clearCreateFieldError("price");
+                    if (!getPriceFieldError(nextPrice)) {
+                      clearCreateFieldError("price");
+                    }
+                  }}
+                  onBlur={() => {
+                    const priceError = getPriceFieldError(createForm.price);
+                    setCreateFieldErrors((prev) => {
+                      if (!priceError) {
+                        if (prev.price === undefined) return prev;
+                        const next = { ...prev };
+                        delete next.price;
+                        return next;
+                      }
+                      return { ...prev, price: priceError };
+                    });
                   }}
                   className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("price")}`}
                 />
+                <p className="ml-3 mt-1 text-xs text-[#6f776f]">
+                  Max ${MAX_COMMUNITY_EVENT_PRICE.toLocaleString("en-AU")} for
+                  paid events
+                </p>
                 {createFieldErrors.price && (
-                  <p className="mt-1 text-sm text-[#8b3a2f]">
+                  <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
                     {createFieldErrors.price}
                   </p>
                 )}
               </div>
 
-              <div>
-                <div className="flex flex-nowrap items-end gap-3">
-                  <div className="min-w-0 flex-1">
-                    <RequiredFieldLabel required={!createForm.all_ages}>
-                      Age restriction
-                    </RequiredFieldLabel>
-                    <input
-                      type="text"
-                      maxLength={AGE_RESTRICTION_CHAR_LIMIT}
-                      placeholder={`Minimum age and reasons (max ${AGE_RESTRICTION_CHAR_LIMIT} characters)`}
-                      value={createForm.restriction_text}
-                      disabled={createForm.all_ages}
-                      onChange={(event) => {
-                        const nextRestriction = event.target.value;
-                        setCreateForm((current) => ({
-                          ...current,
-                          restriction_text: nextRestriction,
-                          all_ages: nextRestriction.trim()
-                            ? false
-                            : current.all_ages,
-                        }));
-                        clearCreateFieldError("restriction_text");
-                        if (
-                          nextRestriction.length <= AGE_RESTRICTION_CHAR_LIMIT
-                        ) {
-                          setAgeRestrictionCharLimitBlurError(false);
-                        }
-                      }}
-                      onBlur={() => {
-                        if (createForm.all_ages) return;
-                        setAgeRestrictionCharLimitBlurError(
-                          createForm.restriction_text.length >
-                            AGE_RESTRICTION_CHAR_LIMIT,
-                        );
-                      }}
-                      onFocus={() => setAgeRestrictionCharLimitBlurError(false)}
-                      className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none disabled:bg-[#f2f2ef] ${createFieldRing("restriction_text")}`}
-                    />
-                  </div>
-                  <label className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#e0ddd5] bg-white px-3 py-2 text-sm text-[#33413d]">
-                    <input
-                      type="checkbox"
-                      checked={createForm.all_ages}
-                      disabled={Boolean(createForm.restriction_text.trim())}
-                      onChange={(event) => {
-                        const checked = event.target.checked;
-                        setCreateForm((current) => ({
-                          ...current,
-                          all_ages: checked,
-                          restriction_text: checked
-                            ? ""
-                            : current.restriction_text,
-                        }));
-                        if (checked) setAgeRestrictionCharLimitBlurError(false);
-                        clearCreateFieldError("restriction_text");
-                      }}
-                    />
-                    All ages
-                  </label>
-                </div>
-                <p className="ml-3 text-xs text-[#6f776f]">
-                  {createForm.restriction_text.length} /{" "}
-                  {AGE_RESTRICTION_CHAR_LIMIT} characters
-                </p>
-                {ageRestrictionCharLimitBlurError && (
-                  <p className="mt-1 w-full text-sm text-[#8b3a2f]">
-                    {charLimitBlurMessage(AGE_RESTRICTION_CHAR_LIMIT)}
-                  </p>
-                )}
-                {createFieldErrors.restriction_text && (
-                  <p className="mt-1 text-sm text-[#8b3a2f]">
-                    {createFieldErrors.restriction_text}
+              <div className="w-full max-w-[14rem]">
+                <RequiredFieldLabel>Minimum age restriction</RequiredFieldLabel>
+                <select
+                  value={createForm.ageRestriction}
+                  onChange={(event) => {
+                    setCreateForm((current) => ({
+                      ...current,
+                      ageRestriction: event.target.value,
+                    }));
+                    clearCreateFieldError("ageRestriction");
+                  }}
+                  className={`w-full rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("ageRestriction")}`}
+                >
+                  {AGE_RESTRICTION_SELECT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {createFieldErrors.ageRestriction && (
+                  <p className="ml-3 mt-1 text-sm text-[#8b3a2f]">
+                    {createFieldErrors.ageRestriction}
                   </p>
                 )}
               </div>
