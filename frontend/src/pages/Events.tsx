@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { parseCommunityEventApiError } from "@/lib/communityEventApiErrors";
 import { uploadEventImageToCloudinary } from "@/lib/cloudinaryUpload";
 import { getEventPriceRange } from "@/lib/eventPriceDisplay";
+import { getMelbourneDateInputValue } from "@/lib/melbourneDateTime";
 import {
   communityEventsOptions,
   eventLocationOptions,
@@ -227,6 +228,33 @@ const getCreateFormPricePayload = (priceInput: string) => {
   const n = Number(t);
   if (n <= 0) return { is_free: true, price: null as number | null };
   return { is_free: false, price: n };
+};
+
+type EventDateTimeFields = Pick<
+  CreateEventFormState,
+  "event_date" | "start_time" | "end_time"
+>;
+
+const END_TIME_ORDER_ERROR = "End time must be after start time.";
+
+const getTimesOrderError = (fields: EventDateTimeFields): string | null => {
+  if (
+    fields.start_time &&
+    fields.end_time &&
+    fields.start_time >= fields.end_time
+  ) {
+    return END_TIME_ORDER_ERROR;
+  }
+  return null;
+};
+
+const getEventDateFieldError = (eventDate: string): string | null => {
+  const trimmed = eventDate.trim();
+  if (!trimmed) return "Event date is required.";
+  if (trimmed < getMelbourneDateInputValue()) {
+    return "Event date cannot be in the past.";
+  }
+  return null;
 };
 
 const RequiredFieldLabel = ({
@@ -876,8 +904,9 @@ const Events = () => {
     } else if (createForm.description.length > EVENT_DESCRIPTION_CHAR_LIMIT) {
       errors.description = `Event description must be ${EVENT_DESCRIPTION_CHAR_LIMIT} characters or fewer.`;
     }
-    if (!createForm.event_date) {
-      errors.event_date = "Event date is required.";
+    const eventDateError = getEventDateFieldError(createForm.event_date);
+    if (eventDateError) {
+      errors.event_date = eventDateError;
     }
     if (!createForm.start_time) {
       errors.start_time = "Start time is required.";
@@ -898,12 +927,9 @@ const Events = () => {
     ) {
       errors.restriction_text = `Age restriction must be ${AGE_RESTRICTION_CHAR_LIMIT} characters or fewer.`;
     }
-    if (
-      createForm.start_time &&
-      createForm.end_time &&
-      createForm.start_time >= createForm.end_time
-    ) {
-      errors.times = "End time must be after start time.";
+    const timesOrderError = getTimesOrderError(createForm);
+    if (timesOrderError) {
+      errors.times = timesOrderError;
     }
     const hasSavedImage = Boolean(createForm.image_url.trim());
     if (!editContext) {
@@ -916,10 +942,28 @@ const Events = () => {
     return errors;
   };
 
-  const createFieldRing = (field: CreateFormFieldKey) =>
-    createFieldErrors[field]
+  const createFieldRing = (field: CreateFormFieldKey) => {
+    const hasError =
+      Boolean(createFieldErrors[field]) ||
+      (createFieldErrors.times !== undefined &&
+        (field === "start_time" || field === "end_time"));
+    return hasError
       ? "border-[#8b3a2f] ring-2 ring-[#c65d52]/25"
       : "border-[#e0ddd5]";
+  };
+
+  const applyTimesOrderBlurValidation = (fields: EventDateTimeFields) => {
+    const timesOrderError = getTimesOrderError(fields);
+    setCreateFieldErrors((prev) => {
+      if (!timesOrderError) {
+        if (prev.times === undefined) return prev;
+        const next = { ...prev };
+        delete next.times;
+        return next;
+      }
+      return { ...prev, times: timesOrderError };
+    });
+  };
 
   const handleEventImageChange = (
     changeEvent: ChangeEvent<HTMLInputElement>,
@@ -1957,27 +2001,56 @@ const Events = () => {
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <input
                     type="date"
+                    min={getMelbourneDateInputValue()}
                     value={createForm.event_date}
                     onChange={(event) => {
+                      const event_date = event.target.value;
                       setCreateForm((current) => ({
                         ...current,
-                        event_date: event.target.value,
+                        event_date,
                       }));
-                      clearCreateFieldError("event_date");
+                      if (!getEventDateFieldError(event_date)) {
+                        clearCreateFieldError("event_date");
+                      }
                       clearCreateFieldError("times");
+                    }}
+                    onBlur={(event) => {
+                      const eventDateError = getEventDateFieldError(
+                        event.currentTarget.value,
+                      );
+                      setCreateFieldErrors((prev) => {
+                        if (!eventDateError) {
+                          if (prev.event_date === undefined) return prev;
+                          const next = { ...prev };
+                          delete next.event_date;
+                          return next;
+                        }
+                        return { ...prev, event_date: eventDateError };
+                      });
                     }}
                     className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("event_date")}`}
                   />
                   <select
                     value={createForm.start_time}
                     onChange={(event) => {
+                      const start_time = event.target.value;
                       setCreateForm((current) => ({
                         ...current,
-                        start_time: event.target.value,
+                        start_time,
                       }));
                       clearCreateFieldError("start_time");
-                      clearCreateFieldError("times");
+                      if (
+                        !getTimesOrderError({ ...createForm, start_time })
+                      ) {
+                        clearCreateFieldError("times");
+                      }
                     }}
+                    onBlur={(event) =>
+                      applyTimesOrderBlurValidation({
+                        ...createForm,
+                        start_time: event.currentTarget.value,
+                      })
+                    }
                     className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("start_time")}`}
                   >
                     <option value="">Start time</option>
@@ -1990,13 +2063,22 @@ const Events = () => {
                   <select
                     value={createForm.end_time}
                     onChange={(event) => {
+                      const end_time = event.target.value;
                       setCreateForm((current) => ({
                         ...current,
-                        end_time: event.target.value,
+                        end_time,
                       }));
                       clearCreateFieldError("end_time");
-                      clearCreateFieldError("times");
+                      if (!getTimesOrderError({ ...createForm, end_time })) {
+                        clearCreateFieldError("times");
+                      }
                     }}
+                    onBlur={(event) =>
+                      applyTimesOrderBlurValidation({
+                        ...createForm,
+                        end_time: event.currentTarget.value,
+                      })
+                    }
                     className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("end_time")}`}
                   >
                     <option value="">End time</option>
@@ -2011,7 +2093,7 @@ const Events = () => {
                   createFieldErrors.start_time ||
                   createFieldErrors.end_time ||
                   createFieldErrors.times) && (
-                  <div className="mt-2 space-y-1 text-sm text-[#8b3a2f]">
+                  <div className="ml-3 mt-2 space-y-1 text-sm text-[#8b3a2f]">
                     {createFieldErrors.event_date && (
                       <p>{createFieldErrors.event_date}</p>
                     )}

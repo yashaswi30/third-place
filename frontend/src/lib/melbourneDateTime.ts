@@ -20,6 +20,16 @@ export function getMelbourneWeekdayMonday0(date = new Date()): number {
   return map[short] ?? 0;
 }
 
+/** `YYYY-MM-DD` for `<input type="date">` in Australia/Melbourne. */
+export function getMelbourneDateInputValue(date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: MELBOURNE_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 /** Current hour 0–23 in Melbourne (24h clock). */
 export function getMelbourneHourH23(date = new Date()): number {
   const parts = new Intl.DateTimeFormat("en-AU", {
