@@ -232,7 +232,7 @@ setHighlightedIndex(-1);
                       <span className="mr-3 text-gray-500">⌖</span>
                       <input
                         type="text"
-                        placeholder="Enter Locality or postcode in Melbourne city (e.g. Fitzroy)"
+                        placeholder="Enter Locality/postcode in Melbourne city (e.g. Southbank)"
                         className="w-full bg-transparent text-gray-800 outline-none"
                         value={locationQuery}
                         onChange={(e) => {

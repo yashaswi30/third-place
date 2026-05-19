@@ -6,6 +6,8 @@ from datetime import datetime
 
 from pydantic import AliasChoices, BaseModel, Field, field_serializer, field_validator
 
+from time_utils import melbourne_iso
+
 
 class EventSession(BaseModel):
     """A single scheduled session for an event."""
@@ -15,13 +17,11 @@ class EventSession(BaseModel):
 
     @field_serializer("session_start", when_used="json")
     def _format_session_start(self, value: datetime) -> str:
-        return value.strftime("%Y-%m-%d %H:%M:%S")
+        return melbourne_iso(value) or ""
 
     @field_serializer("session_end", when_used="json")
     def _format_session_end(self, value: datetime | None) -> str | None:
-        if value is None:
-            return None
-        return value.strftime("%Y-%m-%d %H:%M:%S")
+        return melbourne_iso(value)
 
 
 class EventVenue(BaseModel):
@@ -76,14 +76,18 @@ class CreateCommunityEventRequest(BaseModel):
     venue_id: int | None = Field(default=None, validation_alias=AliasChoices("venue_id", "book_venue_id"))
     locality_id: int | None = None
     category_name: str = Field(min_length=1, max_length=120)
-    description: str = Field(min_length=1, validation_alias=AliasChoices("description", "event_desc"))
+    description: str = Field(
+        min_length=1,
+        max_length=2000,
+        validation_alias=AliasChoices("description", "event_desc"),
+    )
     event_date: str = Field(min_length=10, max_length=10)
     start_time: str = Field(min_length=5, max_length=5)
     end_time: str = Field(min_length=5, max_length=5)
     is_free: bool
     price: float | None = None
     all_ages: bool
-    restriction_text: str | None = None
+    restriction_text: str | None = Field(default=None, max_length=180)
     max_attendees: int | None = Field(default=None, ge=1, le=100000)
     image_url: str | None = None
 

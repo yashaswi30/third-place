@@ -107,3 +107,45 @@ def get_cloudinary_config() -> dict[str, str]:
     if missing:
         raise RuntimeError(f"Missing Cloudinary configuration: {', '.join(missing)}")
     return {key: str(value) for key, value in values.items()}
+
+
+@lru_cache(maxsize=1)
+def get_eventfinda_config() -> dict[str, str]:
+    """Resolve Eventfinda API credentials from Secrets Manager or local env vars."""
+    secret_id = os.environ.get("EVENTFINDA_SECRET_ID")
+    if secret_id:
+        import boto3  # Lazy import: boto3 is pre-installed on Lambda.
+
+        client = boto3.client(
+            "secretsmanager",
+            region_name=os.environ.get("AWS_REGION", "ap-southeast-4"),
+        )
+        response = client.get_secret_value(SecretId=secret_id)
+        try:
+            parsed = json.loads(response["SecretString"])
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise RuntimeError("Eventfinda secret must be a JSON object.") from exc
+        if not isinstance(parsed, dict):
+            raise RuntimeError("Eventfinda secret must be a JSON object.")
+        values = {
+            "username": (
+                parsed.get("EF_USERNAME")
+                or parsed.get("EVENTFINDA_USERNAME")
+                or parsed.get("username")
+            ),
+            "password": (
+                parsed.get("EF_PASSWORD")
+                or parsed.get("EVENTFINDA_PASSWORD")
+                or parsed.get("password")
+            ),
+        }
+    else:
+        values = {
+            "username": os.environ.get("EF_USERNAME") or os.environ.get("EVENTFINDA_USERNAME"),
+            "password": os.environ.get("EF_PASSWORD") or os.environ.get("EVENTFINDA_PASSWORD"),
+        }
+
+    missing = [key for key, value in values.items() if not value]
+    if missing:
+        raise RuntimeError(f"Missing Eventfinda configuration: {', '.join(missing)}")
+    return {key: str(value) for key, value in values.items()}

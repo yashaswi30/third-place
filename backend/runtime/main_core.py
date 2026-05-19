@@ -5,6 +5,10 @@ Handles high-traffic, lightweight ORM queries:
   - GET  /api/popular-places
   - GET  /api/places
   - GET  /api/places/<place_id>
+  - GET  /api/places/<place_id>/busyness
+  - GET  /api/places/<place_id>/historical-traffic
+  - GET  /api/pedestrian-live
+  - GET  /api/pedestrian-live/<sensor_id>
   - GET  /api/localities
   - GET  /api/categories
   - GET  /api/public-events
@@ -26,7 +30,19 @@ from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver, CORSConfig
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-from api import categories, events, localities, mood_tags, places, uploads, waitlist
+from api import (
+    ai_planner,
+    categories,
+    events,
+    historical_traffic,
+    localities,
+    mood_tags,
+    pedestrian_live,
+    place_busyness,
+    places,
+    uploads,
+    waitlist,
+)
 
 # ---------------------------------------------------------------------------
 # Resolver setup
@@ -50,9 +66,13 @@ places.register(app)
 localities.register(app)
 categories.register(app)
 mood_tags.register(app)
+place_busyness.register(app)
+historical_traffic.register(app)
+pedestrian_live.register(app)
 waitlist.register(app)
 events.register(app)
 uploads.register(app)
+ai_planner.register(app)
 
 
 # ---------------------------------------------------------------------------

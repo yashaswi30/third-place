@@ -170,6 +170,10 @@ def register(app: APIGatewayHttpResolver) -> None:
         status = app.current_event.get_query_string_value("status")
         search = app.current_event.get_query_string_value("search")
         moods = parse_mood_filter(app.current_event.get_query_string_value("mood"))
+        include_all = (
+            app.current_event.get_query_string_value("all", default_value="false").lower()
+            == "true"
+        )
 
         try:
             page = int(
@@ -237,7 +241,13 @@ def register(app: APIGatewayHttpResolver) -> None:
                 )
 
             total = query.count()
-            places = query.order_by(Place.place_name).offset(offset).limit(size).all()
+            ordered_query = query.order_by(Place.place_name)
+            if include_all:
+                places = ordered_query.all()
+                page = 1
+                size = len(places)
+            else:
+                places = ordered_query.offset(offset).limit(size).all()
             mood_tags_by_place = fetch_active_mood_summaries(
                 session,
                 [place.place_id for place in places],

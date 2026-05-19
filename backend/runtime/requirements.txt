@@ -5,3 +5,5 @@ geoalchemy2>=0.15.0
 pydantic>=2.0.0
 python-dotenv>=1.0.0
 uvicorn>=0.30.0
+attrs>=21.2,<26.0
+tzdata>=2024.1

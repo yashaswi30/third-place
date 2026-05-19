@@ -7,6 +7,8 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from conftest import FakeLambdaContext, build_apigw_v2_event
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -83,6 +85,8 @@ def test_public_events_endpoint_uses_category_name_from_database_row():
     target = next((item for item in body if item["event_id"] == 399474), None)
     assert target is not None
     assert target["category_name"] == "Performing Arts"
+    assert target["sessions"][0]["session_start"] == "2026-05-01T19:00:00+10:00"
+    assert target["sessions"][0]["session_end"] == "2026-05-01T21:00:00+10:00"
 
 
 def _community_event_payload(**overrides):
@@ -144,7 +148,7 @@ def test_create_community_event_inserts_database_row_and_returns_event_json():
     assert body["category_name"] == "Social"
     assert body["is_free"] is True
     assert body["max_attendees"] == 30
-    assert body["sessions"][0]["session_start"] == "2026-06-01 18:00:00"
+    assert body["sessions"][0]["session_start"] == "2026-06-01T18:00:00+10:00"
     session.add.assert_called_once()
     session.commit.assert_called_once()
 
@@ -213,12 +217,24 @@ def test_list_community_events_database_error_returns_json_response():
     assert body == {"message": "Unable to load community events."}
 
 
-def test_validate_event_title_rejects_more_than_20_words():
-    from api.events import _validate_event_title
+def test_create_community_event_request_rejects_title_over_180_characters():
+    from pydantic import ValidationError
 
-    long_title = (
-        "one two three four five six seven eight nine ten eleven twelve thirteen "
-        "fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone"
-    )
-    message = _validate_event_title(long_title)
-    assert message == "Event title must be 20 words or fewer."
+    from schemas.events import CreateCommunityEventRequest
+
+    base = {
+        "title": "a" * 180,
+        "location_name": "Park",
+        "location_type": "place",
+        "place_id": "ChIJ_TEST_001",
+        "category_name": "Social",
+        "description": "Short description for the event.",
+        "event_date": "2026-06-01",
+        "start_time": "18:00",
+        "end_time": "20:00",
+        "is_free": True,
+        "all_ages": True,
+    }
+    CreateCommunityEventRequest.model_validate(base)
+    with pytest.raises(ValidationError):
+        CreateCommunityEventRequest.model_validate({**base, "title": "a" * 181})

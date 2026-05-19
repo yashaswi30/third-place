@@ -5,7 +5,7 @@
  * JSON parsing, error throwing, and retry logic.
  */
 
-import { apiClient } from "./api-client";
+import { apiClient, ApiError } from "./api-client";
 import type {
   CancelCommunityEventRequest,
   AmenityParams,
@@ -13,6 +13,8 @@ import type {
   CreateCommunityEventRequest,
   EventItem,
   EventLocationOption,
+  HistoricalTrafficResponse,
+  LiveFootTrafficSensor,
   LocalityResponse,
   NearbyAmenitiesResponse,
   PaginatedResponse,
@@ -28,6 +30,14 @@ import type {
   WaitlistResponse,
   MoodOption,
 } from "@/types/api";
+
+import type {
+  ItineraryAnchor,
+  ItineraryResponse,
+  PlannerAnswers,
+  RecommendationResponse,
+} from "../types/aiPlanner";
+
 
 /** Remove undefined values from an object so Ky doesn't send "key=undefined". */
 function cleanParams(
@@ -60,6 +70,22 @@ export const api = {
   /** Single place detail with hours + nearby amenities. */
   place: (id: string) => apiClient.get(`api/places/${id}`).json<PlaceDetail>(),
 
+  /** Hourly averages from DB (`pedestrian_hourly_avg` via nearest mapped sensor); `null` when unmapped (404). */
+  placeHistoricalTraffic: async (id: string) => {
+    const res = await apiClient.get(
+      `api/places/${encodeURIComponent(id)}/historical-traffic`,
+      { throwHttpErrors: false },
+    );
+    if (res.status === 404) {
+      return null;
+    }
+    if (!res.ok) {
+      const body = await res.text();
+      throw new ApiError(res.status, body);
+    }
+    return res.json<HistoricalTrafficResponse>();
+  },
+
   /** All localities with place counts. */
   localities: () => apiClient.get("api/localities").json<LocalityResponse[]>(),
 
@@ -89,9 +115,7 @@ export const api = {
 
   /** Create a community event (response body matches EventItem). */
   createCommunityEvent: (body: CreateCommunityEventRequest) =>
-    apiClient
-      .post("api/community-events", { json: body })
-      .json<EventItem>(),
+    apiClient.post("api/community-events", { json: body }).json<EventItem>(),
 
   /** Verify creator code before allowing edit/cancel. */
   verifyCommunityEventCreator: (
@@ -130,4 +154,62 @@ export const api = {
 
   /** All mood tags for Epic 3 filtering/submission. */
   moodTags: () => apiClient.get("api/mood-tags").json<MoodOption[]>(),
+
+  /** Live pedestrian-traffic sensor readings (DB-backed). */
+  liveFootTraffic: () =>
+    apiClient.get("api/pedestrian-live").json<LiveFootTrafficSensor[]>(),
+
+  /** Single-sensor live reading for place detail / deep links. */
+  pedestrianLiveSensor: async (sensorId: number) => {
+    const res = await apiClient.get(
+      `api/pedestrian-live/${encodeURIComponent(String(sensorId))}`,
+      { throwHttpErrors: false },
+    );
+    if (res.status === 404) {
+      return null;
+    }
+    if (!res.ok) {
+      const body = await res.text();
+      throw new ApiError(res.status, body);
+    }
+    return res.json<LiveFootTrafficSensor>();
+  },
+
+
+  /** AI Planner recommendations from questionnaire answers. */
+  aiPlannerRecommendations: (body: {
+    answers: PlannerAnswers;
+    top_n?: number;
+  }) =>
+    apiClient
+      .post("api/ai-planner/recommendations", {
+        json: body,
+        timeout: 60_000,
+      })
+      .json<RecommendationResponse>(),
+
+  /** AI Planner before-main-after itinerary around a selected anchor. */
+  aiPlannerItinerary: (body: {
+    anchor: ItineraryAnchor;
+    answers: PlannerAnswers;
+  }) =>
+    apiClient
+      .post("api/ai-planner/itinerary", {
+        json: body,
+        timeout: 60_000,
+      })
+      .json<ItineraryResponse>(),
+
+  /** Search locality/suburb suggestions for AI Planner custom area. */
+  localitySuggestions: (query: string) =>
+    apiClient
+      .get("api/localities/suggestions", {
+        searchParams: { q: query },
+      })
+      .json(),
+
 };
+
+
+
+

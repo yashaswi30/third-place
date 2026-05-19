@@ -7,7 +7,13 @@
 
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { AmenityParams, PlaceSummary, PlacesParams, MoodOption } from "@/types/api";
+import type {
+  AmenityParams,
+  LiveFootTrafficSensor,
+  MoodOption,
+  PlaceSummary,
+  PlacesParams,
+} from "@/types/api";
 
 const MAP_PAGE_SIZE = 100;
 
@@ -40,7 +46,11 @@ export const mapPlacesOptions = (params: MapPlacesFilterParams) =>
   queryOptions({
     queryKey: ["places", "map", params] as const,
     queryFn: async (): Promise<PlaceSummary[]> => {
-      const firstPage = await api.places({ ...params, page: 1, size: MAP_PAGE_SIZE });
+      const firstPage = await api.places({
+        ...params,
+        page: 1,
+        size: MAP_PAGE_SIZE,
+      });
       const totalPages = Math.ceil(firstPage.total / firstPage.size);
       if (totalPages <= 1) {
         return firstPage.items;
@@ -64,6 +74,23 @@ export const placeDetailOptions = (id: string) =>
     queryKey: ["places", "detail", id] as const,
     queryFn: () => api.place(id),
     enabled: !!id,
+  });
+
+export const placeHistoricalTrafficOptions = (id: string) =>
+  queryOptions({
+    queryKey: ["places", "detail", id, "historical-traffic"] as const,
+    queryFn: () => api.placeHistoricalTraffic(id),
+    enabled: !!id,
+    staleTime: Infinity,
+  });
+
+export const pedestrianLiveSensorOptions = (sensorId: number) =>
+  queryOptions({
+    queryKey: ["pedestrian-live", "sensor", sensorId] as const,
+    queryFn: () => api.pedestrianLiveSensor(sensorId),
+    enabled: Number.isFinite(sensorId) && sensorId > 0,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
   });
 
 // ---------------------------------------------------------------------------
@@ -104,13 +131,23 @@ export const suburbStatsOptions = (query: string) =>
     staleTime: 300_000, // Stats stable for 5 minutes
   });
 
+// ---------------------------------------------------------------------------
+// Live foot traffic (mock CSV-backed)
+// ---------------------------------------------------------------------------
 
-
+/** Sensor readings shown when "Show Pedestrian Traffic" is toggled on. */
+export const liveFootTrafficOptions = (enabled = true) =>
+  queryOptions({
+    queryKey: ["pedestrian-live"] as const,
+    queryFn: (): Promise<LiveFootTrafficSensor[]> => api.liveFootTraffic(),
+    enabled,
+    staleTime: 900_000, // 15 min — used between mounts / when refetchInterval pauses
+    refetchInterval: 5 * 60_000, // Auto-refresh every 5 minutes while the layer is on
+  });
 
 import type { PlaceDetail } from "@/types/api";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 export const placeDetailOption = (placeId: string | null) => ({
   queryKey: ["place-detail", placeId],
@@ -131,4 +168,3 @@ export const placeDetailOption = (placeId: string | null) => ({
     return response.json();
   },
 });
-

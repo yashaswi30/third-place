@@ -81,3 +81,18 @@ def test_legacy_database_secret_arn_remains_supported(monkeypatch):
         "arn:aws:secretsmanager:ap-southeast-4:123456789012:secret:legacy"
     ]
 
+
+def test_eventfinda_secret_supports_existing_lowercase_keys(monkeypatch):
+    import config
+
+    client = _FakeSecretsManagerClient('{"username": "event-user", "password": "event-pass"}')
+    _install_fake_boto3(monkeypatch, client)
+    monkeypatch.setenv("EVENTFINDA_SECRET_ID", "thirdplace/eventfinda")
+
+    config.get_eventfinda_config.cache_clear()
+
+    assert config.get_eventfinda_config() == {
+        "username": "event-user",
+        "password": "event-pass",
+    }
+    assert client.secret_ids == ["thirdplace/eventfinda"]

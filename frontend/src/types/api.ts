@@ -105,6 +105,29 @@ export interface PlaceDetail {
   mood_tags: MoodTagSummary[];
 }
 
+/** Hourly bucket for historical traffic (mirrors `HistoricalTrafficHour`). */
+export interface HistoricalTrafficHour {
+  hour: number;
+  avg_count: number;
+  sample_count: number;
+  last_calculated: string | null;
+}
+
+/** One weekday of hourly data (mirrors `HistoricalTrafficDay`). */
+export interface HistoricalTrafficDay {
+  day_of_week: number;
+  hours: HistoricalTrafficHour[];
+}
+
+/** GET /api/places/{place_id}/historical-traffic (mirrors `HistoricalTrafficResponse`). */
+export interface HistoricalTrafficResponse {
+  sensor_id: number;
+  sensor_description: string | null;
+  distance_m: number | null;
+  proximity_label: string | null;
+  days: HistoricalTrafficDay[];
+}
+
 // ---------------------------------------------------------------------------
 // Localities
 // ---------------------------------------------------------------------------
@@ -328,3 +351,36 @@ export type MoodOption = {
   mood_name: string;
   mood_emoji: string | null;
 };
+
+// ---------------------------------------------------------------------------
+// Live foot traffic (mock CSV-backed sensor readings)
+// ---------------------------------------------------------------------------
+
+export type LiveFootTrafficColour = "Grey" | "Green" | "Amber" | "Red";
+
+export type LiveFootTrafficLevel =
+  | "Stale"
+  | "Calm"
+  | "Moderate"
+  | "Crowded";
+
+export type LiveFootTrafficVsTypical =
+  | "Unknown"
+  | "Quieter"
+  | "Typical"
+  | "Busier";
+
+export interface LiveFootTrafficSensor {
+  sensor_id: number;
+  sensor_description: string | null;
+  sensor_name: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  total_count: number;
+  crowd_level: LiveFootTrafficLevel;
+  colour: LiveFootTrafficColour;
+  vs_typical: LiveFootTrafficVsTypical;
+  window_start: string | null;
+  window_end: string | null;
+  fetched_at: string | null;
+}

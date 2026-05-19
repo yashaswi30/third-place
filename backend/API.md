@@ -11,15 +11,27 @@ Frontend handoff document for the Third Places backend API.
 
 **General Notes**
 
-- All responses are `application/json`.
-- No authentication is required for any endpoint in Iteration 1.
+- All responses are `application/json` unless otherwise noted.
+- No authentication is required for these public read/write flows; some write paths (community events) return a **`creator_code`** for later edits.
 - CORS is enabled for all origins during development.
 - Backend is built with **AWS Lambda Powertools** (Python). Deployed via **AWS CDK**.
 - Database: **PostgreSQL + PostGIS** on AWS RDS. Schema: `third_places`.
 
+**Local vs deployed Lambdas**
+
+- **Local** (`local_dev.py`): one process serves every route below.
+- **Production**: API Gateway routes **spatial** workloads (`GET /api/nearby-amenities`, `GET /api/suburb-stats`) to a higher-memory Lambda; **core** serves the remaining paths (same URLs—routing is transparent to the frontend).
+
 ---
 
 ## Endpoints
+
+### Root & health
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET | `/` | API status (`message`, `version`). |
+| GET | `/health` | Shallow health check (`status`, and `service` when exposed by the core Lambda). |
 
 ### Popular Places (Homepage Carousel)
 
@@ -33,14 +45,25 @@ Frontend handoff document for the Third Places backend API.
 | ------ | ---- | ---------------- | ----------- |
 | GET | `/api/places` | `locality` (string) — filter by locality name<br>`category` (string) — filter by category slug<br>`theme` (string) — filter by theme name<br>`status` (string) — filter by business status<br>`search` (string) — search by place name<br>`mood` (string) — comma-separated mood tags active today in Melbourne time<br>`page` (int, default `1`) — page number<br>`size` (int, default `20`, max `100`) — items per page | List all places with optional filtering, pagination, summary opening hours, and active mood tags. |
 | GET | `/api/places/{place_id}` | — | Get a single place with full details including opening hours, nearby amenities, and active mood tags. |
-| GET | `/api/places/{place_id}/mood-tags` | — | Get today's active mood tag counts for one place. |
-| POST | `/api/places/{place_id}/mood-tags` | JSON body | Submit a mood tag for a place after presence confirmation and geolocation validation. |
+| GET | `/api/places/{place_id}/historical-traffic` | — | **Database-backed** hourly averages from `pedestrian_hourly_avg` for the sensor in `my_place_sensor_map` (nearest sensor to the place). Seven `days` (`day_of_week`: Monday = 0 … Sunday = 6), each with up to 24 `hours` (`hour` 0–23, `avg_count`, `sample_count`, optional `last_calculated`). Includes `sensor_id`, optional `sensor_description`, `distance_m`, `proximity_label`. **404** if the place has no sensor mapping. |
+| GET | `/api/places/{place_id}/busyness` | — | Snapshot for the **current** Melbourne local weekday/hour: typical hourly average plus **live** pedestrian row (`pedestrian_live`). Response uses **camelCase** (`hasBusynessData`, `sensorDescription`, `distanceM`, `historical.avgCount`, `live.totalCount`, …). If there is no sensor mapping for the place, returns `{ "hasBusynessData": false }` (still **200**). |
+| GET | `/api/places/{place_id}/mood-tags` | — | Get today's active mood tag counts for one place (Melbourne calendar date). |
+| POST | `/api/places/{place_id}/mood-tags` | JSON body | Submit a mood tag after geolocation validation (see mood section). |
+
+### Pedestrian live
+
+| Method | Path | Query Parameters | Description |
+| ------ | ---- | ---------------- | ----------- |
+| GET | `/api/pedestrian-live` | `lat`, `lng` (optional **pair**) — centre point<br>`radius` (int, default `1000`, max `5000`) — metres | Active sensors joined to live counts. **Without** `lat`/`lng`, returns all active sensors. **With** both, filters sensors inside the radius (PostGIS). |
+| GET | `/api/pedestrian-live/{sensor_id}` | — | One sensor object (same shape as list items). **400** if `sensor_id` is not an integer. **404** if missing or inactive. |
+
+Wire payloads use **snake_case** (`sensor_id`, `total_count`, `crowd_level`, `colour`, `vs_typical`, `window_start`, `window_end`, `fetched_at`, optional `latitude` / `longitude`).
 
 ### Mood Tags
 
 | Method | Path | Query Parameters | Description |
 | ------ | ---- | ---------------- | ----------- |
-| GET | `/api/mood-tags` | — | Returns predefined mood tag options for Epic 3. |
+| GET | `/api/mood-tags` | — | Returns predefined mood tag options. |
 
 ### Localities
 
@@ -54,6 +77,34 @@ Frontend handoff document for the Third Places backend API.
 | Method | Path | Query Parameters | Description |
 | ------ | ---- | ---------------- | ----------- |
 | GET | `/api/categories` | — | Returns all categories grouped by theme. Used to populate filter dropdowns. |
+
+### Public & community events
+
+| Method | Path | Request body | Description |
+| ------ | ---- | ------------ | ----------- |
+| GET | `/api/public-events` | — | Public (Eventfinda-sourced) events with sessions from the database. |
+| GET | `/api/community-events` | — | Active community events from the database. |
+| GET | `/api/event-location-options` | — | Places and bookable venues for event creation (`id` like `place:ChIJ…` or `venue:7`, `label`, `location_type`, optional `address`). |
+| POST | `/api/community-events` | JSON | Creates a community event. Requires e.g. `title`, `category_name`, `description`, `event_date` (`YYYY-MM-DD`), `start_time` / `end_time` (`HH:MM`), `is_free`, `all_ages`, `location_type` (`place` or `venue`) with matching `place_id` or `venue_id`, optional `image_url`, `price`, `max_attendees`, … Success body includes `event` and **`creator_code`** (store client-side for future edits if exposed). |
+
+### Uploads
+
+| Method | Path | Request body | Description |
+| ------ | ---- | ------------ | ----------- |
+| POST | `/api/uploads/cloudinary-signature` | _(ignored)_ | Returns signed upload parameters for the community-events Cloudinary folder (`cloud_name`, `api_key`, `timestamp`, `signature`, `folder`, `upload_url`). **500** if Cloudinary env/secret is not configured. |
+
+### AI planner (deterministic)
+
+| Method | Path | Request body | Description |
+| ------ | ---- | ------------ | ----------- |
+| POST | `/api/ai-planner/recommendations` | JSON: **`answers`** (object), optional **`top_n`** (1–50, default 12) | Ranks places and events from the database; returns `items`, `filter_payload`, `counts`. |
+| POST | `/api/ai-planner/itinerary` | JSON: **`answers`**, **`anchor`** with `type` of `place` or `event` plus `id` | Builds a short itinerary around the anchor. If the anchor cannot be resolved, returns `itinerary`: [] and a `message` (still **200**). |
+
+### Suburb statistics
+
+| Method | Path | Query Parameters | Description |
+| ------ | ---- | ---------------- | ----------- |
+| GET | `/api/suburb-stats` | `query` (string, **required**) — locality name or postcode | Aggregated amenity/category counts for that locality. **400** if `query` is empty. **404** if no locality matches. |
 
 ### Nearby Amenities
 
@@ -414,6 +465,128 @@ Empty queries and one-character text queries return `[]`. Numeric postcode prefi
 }
 ```
 
+### Historical traffic (place)
+
+`GET /api/places/ChIJgf0RD7FC1moRiEMpaluRHaQ/historical-traffic`
+
+```json
+{
+  "sensor_id": 12,
+  "sensor_description": "Swanston St north",
+  "distance_m": 95.0,
+  "proximity_label": "nearby",
+  "days": [
+    {
+      "day_of_week": 0,
+      "hours": [
+        {
+          "hour": 9,
+          "avg_count": 142.5,
+          "sample_count": 18,
+          "last_calculated": "2026-05-10T14:00:00+10:00"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Missing mapping → **404** with Powertools `detail` message.
+
+### Place busyness
+
+`GET /api/places/ChIJgf0RD7FC1moRiEMpaluRHaQ/busyness`
+
+```json
+{
+  "hasBusynessData": true,
+  "sensorDescription": "Swanston St north",
+  "distanceM": 95.0,
+  "proximityLabel": "nearby",
+  "historical": {
+    "avgCount": 130.0,
+    "sampleCount": 24,
+    "isReliable": true
+  },
+  "live": {
+    "totalCount": 210,
+    "crowdLevel": "Busy",
+    "colour": "Amber",
+    "vsTypical": "Busier than usual",
+    "fetchedAt": "2026-05-17T14:05:00+10:00"
+  }
+}
+```
+
+No sensor mapping:
+
+```json
+{
+  "hasBusynessData": false
+}
+```
+
+### Pedestrian live (single sensor)
+
+`GET /api/pedestrian-live/12`
+
+```json
+{
+  "sensor_id": 12,
+  "sensor_description": "Swanston St north",
+  "sensor_name": "PS-012",
+  "latitude": -37.8101,
+  "longitude": 144.9655,
+  "total_count": 210,
+  "crowd_level": "Busy",
+  "colour": "Amber",
+  "vs_typical": "Busier than usual",
+  "window_start": "2026-05-17T14:00:00+10:00",
+  "window_end": "2026-05-17T14:15:00+10:00",
+  "fetched_at": "2026-05-17T14:05:00+10:00"
+}
+```
+
+### Cloudinary upload signature
+
+`POST /api/uploads/cloudinary-signature`
+
+```json
+{
+  "cloud_name": "your-cloud",
+  "api_key": "1234567890",
+  "timestamp": 1715932800,
+  "signature": "…",
+  "folder": "third-places/community-events",
+  "upload_url": "https://api.cloudinary.com/v1_1/your-cloud/image/upload"
+}
+```
+
+### AI planner recommendations (shape)
+
+`POST /api/ai-planner/recommendations`
+
+```json
+{
+  "answers": {
+    "location_key": "melbourne_cbd",
+    "intent": "quiet_time",
+    "atmosphere": "calm_quiet"
+  },
+  "top_n": 8
+}
+```
+
+```json
+{
+  "filter_payload": { "location_key": "melbourne_cbd", "intent": "quiet_time" },
+  "counts": { "places": 120, "after_radius_filter": 40, "returned": 8 },
+  "items": []
+}
+```
+
+`items` entries are ranked candidates (places/events) with planner metadata (`candidate_type`, `distance_m`, `reason`, …) — inspect live responses while integrating.
+
 ---
 
 ## Error Responses
@@ -430,6 +603,8 @@ All errors follow a consistent format:
 | --------- | -------------------- | ---------------------------------------------------- |
 | 400       | Bad Request          | `"lat and lng query parameters are required"`        |
 | 404       | Not Found            | `"Place with id ChIJ... not found"`                 |
+| 404       | Not Found            | `"No historical traffic mapping for place …"`        |
+| 404       | Not Found            | `"No active pedestrian sensor found for id 999"`     |
 | 422       | Validation Error     | `"value is not a valid integer"` (auto-generated by Pydantic) |
 | 500       | Internal Server Error| `"Internal server error"`                            |
 

@@ -89,12 +89,20 @@ const Navbar = () => {
             >
               Events
             </NavLink>
-            <div
-              title="Coming soon"
-              className="cursor-not-allowed select-none text-white/50"
-            >
-              AI Planner
-            </div>
+            <NavLink
+  to="/ai-planner"
+  className={({ isActive }) =>
+                `pb-1 ${
+                  isActive
+                    ? scrolled
+                      ? "border-b-2 border-gray-700"
+                      : "border-b-2 border-white"
+                    : "border-b-2 border-transparent"
+                }`
+              }
+>
+  AI Planner
+</NavLink>
           </div>
 
           {/* HAMBURGER (MOBILE) */}

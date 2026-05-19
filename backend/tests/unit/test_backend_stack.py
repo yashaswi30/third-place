@@ -29,7 +29,7 @@ def _synth_template(
 class TestBackendStack:
     def test_lambda_function_created(self):
         template = _synth_template()
-        template.resource_count_is("AWS::Lambda::Function", 2)
+        template.resource_count_is("AWS::Lambda::Function", 4)
 
     def test_lambda_runtime_is_python311(self):
         template = _synth_template()
@@ -45,6 +45,20 @@ class TestBackendStack:
             {
                 "Runtime": "python3.11",
                 "Handler": "main_spatial.handler",
+            },
+        )
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "Runtime": "python3.11",
+                "Handler": "jobs.pedestrian_live.handler",
+            },
+        )
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "Runtime": "python3.11",
+                "Handler": "jobs.public_events.handler",
             },
         )
 
@@ -92,7 +106,7 @@ class TestBackendStack:
             if resource["Type"] == "AWS::Lambda::Function"
         ]
 
-        assert len(lambda_envs) == 2
+        assert len(lambda_envs) == 4
         for variables in lambda_envs:
             assert variables["DATABASE_SECRET_ID"] == "third-places/database-url-prod"
             assert "DATABASE_SECRET_ARN" not in variables
@@ -186,6 +200,62 @@ class TestBackendStack:
                 "FunctionName": "third-places-spatial-staging",
             },
         )
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "FunctionName": "third-places-pedestrian-live-staging",
+            },
+        )
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "FunctionName": "third-places-public-events-staging",
+            },
+        )
+
+    def test_pedestrian_live_lambda_is_scheduled_every_15_minutes(self):
+        template = _synth_template(stage="prod")
+        template.has_resource_properties(
+            "AWS::Events::Rule",
+            {
+                "ScheduleExpression": "rate(15 minutes)",
+                "State": "ENABLED",
+            },
+        )
+        template.has_resource_properties(
+            "AWS::Lambda::Permission",
+            {
+                "Action": "lambda:InvokeFunction",
+                "Principal": "events.amazonaws.com",
+            },
+        )
+
+    def test_public_events_lambda_is_scheduled_in_melbourne_time(self):
+        template = _synth_template(stage="prod")
+        template.has_resource_properties(
+            "AWS::Lambda::Function",
+            {
+                "FunctionName": "third-places-public-events-prod",
+                "Handler": "jobs.public_events.handler",
+                "Timeout": 900,
+                "Environment": {
+                    "Variables": assertions.Match.object_like(
+                        {
+                            "EVENTFINDA_SECRET_ID": "thirdplace/eventfinda",
+                            "POWERTOOLS_SERVICE_NAME": "third-places-public-events-prod",
+                        }
+                    ),
+                },
+            },
+        )
+        template.has_resource_properties(
+            "AWS::Scheduler::Schedule",
+            {
+                "ScheduleExpression": "cron(0 2,14 * * ? *)",
+                "ScheduleExpressionTimezone": "Australia/Melbourne",
+                "State": "ENABLED",
+            },
+        )
 
     def test_epic3_mood_routes_created(self):
         template = _synth_template()
@@ -200,6 +270,28 @@ class TestBackendStack:
         template.has_resource_properties(
             "AWS::ApiGatewayV2::Route",
             {"RouteKey": "POST /api/places/{place_id}/mood-tags"},
+        )
+
+    def test_historical_traffic_route_created(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/places/{place_id}/historical-traffic"},
+        )
+
+    def test_place_busyness_route_created(self):
+        template = _synth_template()
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/places/{place_id}/busyness"},
+        )
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/places/{place_id}/historical-traffic"},
+        )
+        template.has_resource_properties(
+            "AWS::ApiGatewayV2::Route",
+            {"RouteKey": "GET /api/pedestrian-live/{sensor_id}"},
         )
 
     def test_event_routes_created(self):
