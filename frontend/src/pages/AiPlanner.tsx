@@ -4,10 +4,6 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getSavedPlannerPayload } from "../lib/aiPlannerStorage";
 
-const location = useLocation();
-
-const previousAnswers = location.state?.previousAnswers;
-
 const COLLAGE: {
   top?: string;
   bottom?: string;
