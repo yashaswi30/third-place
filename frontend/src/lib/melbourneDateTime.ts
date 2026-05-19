@@ -30,6 +30,20 @@ export function getMelbourneDateInputValue(date = new Date()): string {
   }).format(date);
 }
 
+/** `HH:MM` (24h) for time comparisons in Australia/Melbourne. */
+export function getMelbourneTimeInputValue(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-AU", {
+    timeZone: MELBOURNE_TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const hour = parts.find((part) => part.type === "hour")?.value ?? "00";
+  const minute = parts.find((part) => part.type === "minute")?.value ?? "00";
+  return `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`;
+}
+
 /** Current hour 0–23 in Melbourne (24h clock). */
 export function getMelbourneHourH23(date = new Date()): number {
   const parts = new Intl.DateTimeFormat("en-AU", {

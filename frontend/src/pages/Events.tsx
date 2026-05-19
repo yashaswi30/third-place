@@ -10,7 +10,10 @@ import { api } from "@/lib/api";
 import { parseCommunityEventApiError } from "@/lib/communityEventApiErrors";
 import { uploadEventImageToCloudinary } from "@/lib/cloudinaryUpload";
 import { getEventPriceRange } from "@/lib/eventPriceDisplay";
-import { getMelbourneDateInputValue } from "@/lib/melbourneDateTime";
+import {
+  getMelbourneDateInputValue,
+  getMelbourneTimeInputValue,
+} from "@/lib/melbourneDateTime";
 import {
   communityEventsOptions,
   eventLocationOptions,
@@ -259,6 +262,23 @@ type EventDateTimeFields = Pick<
 >;
 
 const END_TIME_ORDER_ERROR = "End time must be after start time.";
+const START_TIME_PAST_ERROR = "Start time cannot be in the past.";
+
+const getStartTimeFieldError = (fields: EventDateTimeFields): string | null => {
+  if (!fields.start_time.trim()) return null;
+
+  const eventDate = fields.event_date.trim();
+  if (!eventDate) return null;
+
+  const today = getMelbourneDateInputValue();
+  if (eventDate > today) return null;
+
+  const nowTime = getMelbourneTimeInputValue();
+  if (eventDate < today || fields.start_time < nowTime) {
+    return START_TIME_PAST_ERROR;
+  }
+  return null;
+};
 
 const getTimesOrderError = (fields: EventDateTimeFields): string | null => {
   if (
@@ -946,6 +966,11 @@ const Events = () => {
     }
     if (!createForm.start_time) {
       errors.start_time = "Start time is required.";
+    } else {
+      const startTimePastError = getStartTimeFieldError(createForm);
+      if (startTimePastError) {
+        errors.start_time = startTimePastError;
+      }
     }
     if (!createForm.end_time) {
       errors.end_time = "End time is required.";
@@ -992,6 +1017,19 @@ const Events = () => {
         return next;
       }
       return { ...prev, times: timesOrderError };
+    });
+  };
+
+  const applyStartTimePastBlurValidation = (fields: EventDateTimeFields) => {
+    const startTimePastError = getStartTimeFieldError(fields);
+    setCreateFieldErrors((prev) => {
+      if (!startTimePastError) {
+        if (prev.start_time === undefined) return prev;
+        const next = { ...prev };
+        delete next.start_time;
+        return next;
+      }
+      return { ...prev, start_time: startTimePastError };
     });
   };
 
@@ -2032,23 +2070,30 @@ const Events = () => {
                         ...current,
                         event_date,
                       }));
+                      const nextFields = { ...createForm, event_date };
                       if (!getEventDateFieldError(event_date)) {
                         clearCreateFieldError("event_date");
+                      }
+                      if (!getStartTimeFieldError(nextFields)) {
+                        clearCreateFieldError("start_time");
                       }
                       clearCreateFieldError("times");
                     }}
                     onBlur={(event) => {
-                      const eventDateError = getEventDateFieldError(
-                        event.currentTarget.value,
-                      );
+                      const event_date = event.currentTarget.value;
+                      const eventDateError = getEventDateFieldError(event_date);
                       setCreateFieldErrors((prev) => {
-                        if (!eventDateError) {
-                          if (prev.event_date === undefined) return prev;
-                          const next = { ...prev };
+                        const next = { ...prev };
+                        if (eventDateError) {
+                          next.event_date = eventDateError;
+                        } else {
                           delete next.event_date;
-                          return next;
                         }
-                        return { ...prev, event_date: eventDateError };
+                        return next;
+                      });
+                      applyStartTimePastBlurValidation({
+                        ...createForm,
+                        event_date,
                       });
                     }}
                     className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("event_date")}`}
@@ -2061,17 +2106,20 @@ const Events = () => {
                         ...current,
                         start_time,
                       }));
-                      clearCreateFieldError("start_time");
-                      if (!getTimesOrderError({ ...createForm, start_time })) {
+                      const nextFields = { ...createForm, start_time };
+                      if (!getStartTimeFieldError(nextFields)) {
+                        clearCreateFieldError("start_time");
+                      }
+                      if (!getTimesOrderError(nextFields)) {
                         clearCreateFieldError("times");
                       }
                     }}
-                    onBlur={(event) =>
-                      applyTimesOrderBlurValidation({
-                        ...createForm,
-                        start_time: event.currentTarget.value,
-                      })
-                    }
+                    onBlur={(event) => {
+                      const start_time = event.currentTarget.value;
+                      const nextFields = { ...createForm, start_time };
+                      applyStartTimePastBlurValidation(nextFields);
+                      applyTimesOrderBlurValidation(nextFields);
+                    }}
                     className={`rounded-xl border bg-white px-4 py-2 text-sm text-[#33413d] outline-none ${createFieldRing("start_time")}`}
                   >
                     <option value="">Start time</option>
