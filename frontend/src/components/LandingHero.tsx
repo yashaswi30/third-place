@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
 import HeroBg from "../assets/hero-bg.png";
+import UnsupportedAreaModal from "@/components/UnsupportedAreaModal";
 import { api } from "@/lib/api";
-import type { SuburbStatsResponse } from "@/types/api";
+import type { LocalitySuggestion, SuburbStatsResponse } from "@/types/api";
 
 const AMENITY_CONFIG = [
   { key: "cafes", label: "Cafés", icon: "☕" },
@@ -16,21 +17,6 @@ const AMENITY_CONFIG = [
 
 const MELBOURNE_QUERY_REGEX = /^melbourne(?:\s+cbd)?$/i;
 const MELBOURNE_POSTCODE = "3000";
-
-type LocalitySuggestion = {
-  locality_id: number;
-  locality_name: string;
-  postcode: string | null;
-  label: string;
-  value: string;
-  place_count: number;
-  covered: boolean;
-  match_type: "postcode" | "locality";
-};
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ??
-  "https://iudtxtawti.execute-api.ap-southeast-4.amazonaws.com";
 
 const isPostcodeLike = (value: string) => /^\d+$/.test(value.trim());
 
@@ -129,25 +115,17 @@ const LandingHero = () => {
       setIsLoadingSuggestions(true);
 
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/api/localities/suggestions?q=${encodeURIComponent(query)}&limit=8`,
-        );
+        const data = await api.localitySuggestions(query);
+        setSuggestions(data);
 
-        if (!response.ok) {
-          throw new Error("Failed to load suggestions");
+        if (suppressNextSuggestionOpen.current) {
+          suppressNextSuggestionOpen.current = false;
+          setShowSuggestions(false);
+        } else {
+          setShowSuggestions(true);
         }
 
-        const data: LocalitySuggestion[] = await response.json();
-setSuggestions(data);
-
-if (suppressNextSuggestionOpen.current) {
-  suppressNextSuggestionOpen.current = false;
-  setShowSuggestions(false);
-} else {
-  setShowSuggestions(true);
-}
-
-setHighlightedIndex(-1);
+        setHighlightedIndex(-1);
       } catch {
         setSuggestions([]);
         setShowSuggestions(false);
@@ -180,13 +158,13 @@ setHighlightedIndex(-1);
     navigate(`/places?query=${encodeURIComponent(suburbStats.suburb_name)}`);
   };
 
- const handleSelectSuggestion = async (item: LocalitySuggestion) => {
-  suppressNextSuggestionOpen.current = true;
-  setLocationQuery(item.value);
-  setShowSuggestions(false);
-  setHighlightedIndex(-1);
-  await handleSearch(item.value);
-};
+  const handleSelectSuggestion = async (item: LocalitySuggestion) => {
+    suppressNextSuggestionOpen.current = true;
+    setLocationQuery(item.value);
+    setShowSuggestions(false);
+    setHighlightedIndex(-1);
+    await handleSearch(item.value);
+  };
 
   return (
     <>
@@ -359,61 +337,21 @@ setHighlightedIndex(-1);
                   </p>
                 )}
 
-                {showUnsupportedModal && statsError && (
-                  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4">
-                    <div className="relative w-full max-w-lg rounded-3xl border border-white/10 bg-[#12382d] p-6 text-white shadow-2xl">
-                      <button
-                        onClick={() => setShowUnsupportedModal(false)}
-                        className="absolute right-4 top-4 text-white/60 hover:text-white"
-                      >
-                        ✕
-                      </button>
-
-                      <h3 className="text-2xl font-semibold text-white">
-                        We're still mapping this area 👀
-                      </h3>
-
-                      <p className="mt-2 text-sm text-white/70">
-                        We couldn't find data for{" "}
-                        <span className="font-semibold text-white">
-                          {locationQuery}
-                        </span>{" "}
-                        yet, but you can still explore nearby areas.
-                      </p>
-
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {["West Melbourne", "Melbourne", "St Kilda Road"].map(
-                          (place) => (
-                            <button
-                              key={place}
-                              onClick={() => {
-                                setShowUnsupportedModal(false);
-                                void handlePopularClick(place);
-                              }}
-                              className="rounded-full border border-white/30 px-4 py-1 text-white/80 backdrop-blur-sm transition hover:bg-white/20 hover:text-white"
-                            >
-                              {place}
-                            </button>
-                          ),
-                        )}
-                      </div>
-
-                      <div className="flex justify-end">
-                        <button
-                          onClick={() => {
-                            setShowUnsupportedModal(false);
-                            navigate(
-                              `/register-interest?suburb=${encodeURIComponent(locationQuery)}`,
-                            );
-                          }}
-                          className="mt-6 rounded-xl bg-[#f6b332] px-5 py-3 font-medium text-[#0b3d2e] transition hover:bg-[#ffd166]"
-                        >
-                          Register interest in this area
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                <UnsupportedAreaModal
+                  open={showUnsupportedModal && Boolean(statsError)}
+                  areaName={locationQuery}
+                  onClose={() => setShowUnsupportedModal(false)}
+                  onPopularAreaClick={(place) => {
+                    setShowUnsupportedModal(false);
+                    void handlePopularClick(place);
+                  }}
+                  onRegisterInterest={() => {
+                    setShowUnsupportedModal(false);
+                    navigate(
+                      `/register-interest?suburb=${encodeURIComponent(locationQuery)}`,
+                    );
+                  }}
+                />
               </div>
             </div>
           </div>

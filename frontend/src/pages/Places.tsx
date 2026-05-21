@@ -35,6 +35,12 @@ import {
   normalizeAmenityType,
 } from "@/components/amenitySelection";
 
+import UnsupportedAreaModal from "@/components/UnsupportedAreaModal";
+import { api } from "@/lib/api";
+import {
+  getGeocodeQueryFromSuggestion,
+  resolveLocalityFromInput,
+} from "@/lib/localitySearch";
 import {
   mapPlacesOptions,
   nearbyAmenitiesOptions,
@@ -43,6 +49,7 @@ import {
   liveFootTrafficOptions,
 } from "@/queries/places";
 import type {
+  LocalitySuggestion,
   PlaceDetail,
   PlaceSummary,
   PlacesParams,
@@ -93,17 +100,6 @@ const getPlaceImageUrl = (photoRef?: string | null) => {
   }
 
   return null;
-};
-
-type LocalitySuggestion = {
-  locality_id: number;
-  locality_name: string;
-  postcode: string | null;
-  label: string;
-  value: string;
-  place_count: number;
-  covered: boolean;
-  match_type: "postcode" | "locality";
 };
 
 const isPostcodeLike = (value: string) => /^\d+$/.test(value.trim());
@@ -528,6 +524,7 @@ function SelectedPlaceCard({
 // ---------------------------------------------------------------------------
 
 const Places = () => {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("query")?.trim() ?? "";
 
@@ -544,6 +541,7 @@ const Places = () => {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
 
   const [searchInput, setSearchInput] = useState(query);
+  const [activeLocationName, setActiveLocationName] = useState("");
   const [resolvedLocation, setResolvedLocation] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
 
@@ -584,7 +582,7 @@ const Places = () => {
   const [hasInitializedAmenitySelection, setHasInitializedAmenitySelection] =
     useState(true);
 
-  const locationTitle = query ? query : "Melbourne CBD";
+  const locationTitle = activeLocationName || (query ? query : "Melbourne CBD");
 
   const centerLat =
     typeof mapCenter === "object" && Array.isArray(mapCenter)
@@ -651,6 +649,8 @@ const Places = () => {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [showUnsupportedModal, setShowUnsupportedModal] = useState(false);
+  const [isValidatingSearch, setIsValidatingSearch] = useState(false);
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const suppressNextSuggestionOpen = useRef(false);
@@ -662,7 +662,7 @@ const Places = () => {
   }, [placesError, error]);
 
   useEffect(() => {
-    setSearchInput(query);
+    if (!query) setActiveLocationName("");
     setPage(1);
     setSelectedCategories(DEFAULT_SELECTED_CATEGORIES);
   }, [query]);
@@ -749,25 +749,45 @@ const Places = () => {
     return () => abortController.abort();
   }, [query]);
 
-  const handleSearch = (overrideValue?: string) => {
+  const handleSearch = async (overrideValue?: string) => {
     const nextQuery = (overrideValue ?? searchInput).trim();
 
     if (!nextQuery) {
+      setActiveLocationName("");
       setSearchParams({});
+      setShowUnsupportedModal(false);
       return;
     }
 
-    setShowSuggestions(false);
-    setHighlightedIndex(-1);
-    setSearchParams({ query: nextQuery });
+    setIsValidatingSearch(true);
+
+    try {
+      const match = await resolveLocalityFromInput(nextQuery, suggestions);
+
+      if (!match) {
+        setShowUnsupportedModal(true);
+        setStatusMessage("");
+        return;
+      }
+
+      setShowUnsupportedModal(false);
+      setActiveLocationName(match.locality_name);
+      setSearchInput(match.value);
+      setShowSuggestions(false);
+      setHighlightedIndex(-1);
+      setSearchParams({ query: getGeocodeQueryFromSuggestion(match) });
+    } finally {
+      setIsValidatingSearch(false);
+    }
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    handleSearch();
+    void handleSearch();
   };
 
   const handleClearSearch = () => {
+    setActiveLocationName("");
     setSearchInput("");
     setShowSuggestions(false);
     setHighlightedIndex(-1);
@@ -779,7 +799,7 @@ const Places = () => {
     setSearchInput(item.value);
     setShowSuggestions(false);
     setHighlightedIndex(-1);
-    handleSearch(item.value);
+    void handleSearch(item.value);
   };
 
   const placeMarkers = useMemo(
@@ -893,15 +913,7 @@ const Places = () => {
       setIsLoadingSuggestions(true);
 
       try {
-        const response = await fetch(
-          `${import.meta.env.VITE_API_BASE_URL ?? "https://iudtxtawti.execute-api.ap-southeast-4.amazonaws.com"}/api/localities/suggestions?q=${encodeURIComponent(query)}&limit=8`,
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch suggestions");
-        }
-
-        const data: LocalitySuggestion[] = await response.json();
+        const data = await api.localitySuggestions(query);
         setSuggestions(data);
         setHighlightedIndex(-1);
 
@@ -956,7 +968,7 @@ const Places = () => {
                       if (!showSuggestions || suggestions.length === 0) {
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          handleSearch();
+                          void handleSearch();
                         }
                         return;
                       }
@@ -981,7 +993,7 @@ const Places = () => {
                         if (highlightedIndex >= 0) {
                           handleSelectSuggestion(suggestions[highlightedIndex]);
                         } else {
-                          handleSearch();
+                          void handleSearch();
                         }
                       }
 
@@ -996,10 +1008,11 @@ const Places = () => {
 
                   <button
                     type="button"
-                    onClick={() => handleSearch()}
-                    className="rounded-full bg-[#1f5b45] px-4 py-1.5 text-base font-semibold text-white transition hover:bg-[#194c3a]"
+                    onClick={() => void handleSearch()}
+                    disabled={isValidatingSearch}
+                    className="rounded-full bg-[#1f5b45] px-4 py-1.5 text-base font-semibold text-white transition hover:bg-[#194c3a] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Search
+                    {isValidatingSearch ? "..." : "Search"}
                   </button>
                   {searchInput && (
                     <button
@@ -1194,6 +1207,22 @@ const Places = () => {
           </MapContainer>
         </section>
       </div>
+
+      <UnsupportedAreaModal
+        open={showUnsupportedModal}
+        areaName={searchInput.trim() || "this area"}
+        onClose={() => setShowUnsupportedModal(false)}
+        onPopularAreaClick={(area) => {
+          setShowUnsupportedModal(false);
+          void handleSearch(area);
+        }}
+        onRegisterInterest={() => {
+          setShowUnsupportedModal(false);
+          navigate(
+            `/register-interest?suburb=${encodeURIComponent(searchInput.trim())}`,
+          );
+        }}
+      />
     </div>
   );
 };

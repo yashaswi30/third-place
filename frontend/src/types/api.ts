@@ -141,6 +141,18 @@ export interface LocalityResponse {
   covered: boolean;
 }
 
+/** Autocomplete suggestion from GET /api/localities/suggestions. */
+export interface LocalitySuggestion {
+  locality_id: number;
+  locality_name: string;
+  postcode: string | null;
+  label: string;
+  value: string;
+  place_count: number;
+  covered: boolean;
+  match_type: "postcode" | "locality";
+}
+
 // ---------------------------------------------------------------------------
 // Categories
 // ---------------------------------------------------------------------------
