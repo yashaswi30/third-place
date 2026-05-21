@@ -295,9 +295,9 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
   const hasAnswer = () => {
     const answer = answers[currentStep.id];
 
-    if (currentStep.id === "when" && answer === "custom") {
-      return Boolean(customDateTime);
-    }
+if (currentStep.id === "when" && answer === "custom") {
+  return isFutureOrCurrentDateTime(customDateTime);
+}
 
     if (currentStep.id === "location" && answer === "custom_area") {
       return Boolean(selectedSuburb);
@@ -523,12 +523,23 @@ navigate("/recommendations", {
                 Pick date and time
               </label>
 
-              <input
-                type="datetime-local"
-                value={customDateTime}
-                onChange={(event) => setCustomDateTime(event.target.value)}
-                className="mt-3 w-full rounded-xl border border-[#d8d4ca] bg-white px-4 py-3 text-sm text-[#203f32] outline-none focus:border-[#0f3b2f]"
-              />
+<input
+  type="datetime-local"
+  value={customDateTime}
+  min={getCurrentDateTimeLocal()}
+  onChange={(event) => {
+    const selected = event.target.value;
+    const minimum = getCurrentDateTimeLocal();
+
+    if (selected < minimum) {
+      setCustomDateTime(minimum);
+      return;
+    }
+
+    setCustomDateTime(selected);
+  }}
+  className="mt-3 w-full rounded-xl border border-[#d8d4ca] bg-white px-4 py-3 text-sm text-[#203f32] outline-none focus:border-[#0f3b2f]"
+/>
 
               <p className="mt-2 text-xs text-[#737b75]">
                 This will be saved and sent as your custom planning time.
@@ -660,6 +671,26 @@ navigate("/recommendations", {
       </div>
     </div>
   );
+}
+function getCurrentDateTimeLocal() {
+  const now = new Date();
+
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+function isFutureOrCurrentDateTime(value: string) {
+  if (!value) return false;
+
+  const selected = new Date(value);
+  const now = new Date();
+
+  return selected.getTime() >= now.getTime();
 }
 
 function QuestionStep({
