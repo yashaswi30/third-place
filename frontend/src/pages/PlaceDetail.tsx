@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { moodTagsOptions, placeDetailOptions } from "@/queries/places";
 import Navbar from "@/components/Navbar";
 import { PlaceHistoricalTrafficSection } from "@/components/PlaceHistoricalTrafficSection";
+import { getSavedPlannerPayload } from "@/lib/aiPlannerStorage";
 
 type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
@@ -64,6 +65,46 @@ export default function PlaceDetail() {
   const [isMoodPickerOpen, setIsMoodPickerOpen] = useState(false);
   const { data: moodOptions = [] } = useQuery(moodTagsOptions());
   const [hasVisitedPlace, setHasVisitedPlace] = useState(false);
+
+  const handleBuildPlan = () => {
+  if (!place?.place_id) return;
+
+  const anchor = {
+    type: "place" as const,
+    id: String(place.place_id),
+  };
+
+  const selectedItem = {
+    ...place,
+    candidate_type: "place" as const,
+    candidate_id: String(place.place_id),
+  };
+
+  const savedPayload = getSavedPlannerPayload();
+
+  // user already answered ai Planner
+  if (savedPayload) {
+    navigate("/itinerary", {
+      state: {
+        anchor,
+        plannerAnswers: savedPayload,
+        selectedItem,
+      },
+    });
+    return;
+  }
+
+  // user has not answered ai Planner yet
+  navigate("/ai-planner", {
+    state: {
+      forcePlanner: true,
+      openPlanner: true,
+      afterPlannerRedirect: "itinerary",
+      pendingAnchor: anchor,
+      pendingSelectedItem: selectedItem,
+    },
+  });
+};
 
   const handleAddMoodTag = async () => {
     if (!place?.place_id) return;
@@ -202,7 +243,7 @@ export default function PlaceDetail() {
                 <button
                   type="button"
                   onClick={() => navigate(-1)}
-                  className="inline-flex items-center gap-2 rounded-full border border-[#d8ddd6] bg-white px-4 py-2 text-sm font-semibold text-[#1f3b2f] transition hover:bg-[#f2f5ef]"
+                  className="inline-flex items-center mt-5 gap-2 rounded-full border border-[#d8ddd6] bg-white px-4 py-2 text-sm font-semibold text-[#1f3b2f] transition hover:bg-[#f2f5ef]"
                 >
                   <span>←</span>
                   <span>Back</span>
@@ -252,29 +293,30 @@ export default function PlaceDetail() {
               </div>
             </div>
 
+            
+
             <div className="mt-5 flex flex-wrap gap-3">
+
+              <button
+  type="button"
+  onClick={handleBuildPlan}
+  className="inline-flex items-center justify-center rounded-full bg-[#0f3b2f] px-6 py-3 text-sm font-semibold text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[#d99218] hover:shadow-md"
+>
+  Build my plan
+</button>
+
               {place.place_google_maps_url && (
                 <a
                   href={place.place_google_maps_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-[1rem] bg-[#0e5a43] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#0a4634]"
+                  className="inline-flex items-center gap-2 rounded-full border-1 border-gray-300 bg-white px-6 py-3.5 text-sm font-semibold text-[#0f3b2f] transition hover:border-[#0a4634]"
                 >
                   <span>↗</span>
                   <span>Get Directions</span>
                 </a>
               )}
 
-              {place.place_website && (
-                <a
-                  href={place.place_website}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-[1rem] border border-[#cfd6ce] bg-white px-6 py-3.5 text-sm font-semibold text-[#1f3b2f] transition hover:bg-[#f3f6f1]"
-                >
-                  <span>Visit Website</span>
-                </a>
-              )}
             </div>
           </div>
         </section>

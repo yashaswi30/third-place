@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { savePlannerPayload } from "../lib/aiPlannerStorage";
 import { api } from "../lib/api";
+import type { RecommendationItem } from "@/types/aiPlanner";
 import {
   ArrowLeft,
   ArrowRight,
@@ -63,6 +64,19 @@ type SavedPlannerState = {
   customDateTime: string;
   selectedSuburb: LocalitySuggestion | null;
   suburbQuery: string;
+};
+
+type PlannerModalProps = {
+  onClose: () => void;
+  redirectState?: {
+    afterPlannerRedirect?: "recommendations" | "itinerary";
+    pendingAnchor?: {
+      type: "place" | "event";
+      id: string;
+      source?: string;
+    };
+    pendingSelectedItem?: RecommendationItem;
+  };
 };
 
 const STORAGE_KEY = "third-place-ai-planner-answers";
@@ -222,7 +236,10 @@ const defaultAnswers: PlannerAnswers = {
   avoidances: [],
 };
 
-export default function PlannerModal({ onClose }: { onClose: () => void }) {
+export default function PlannerModal({
+  onClose,
+  redirectState,
+}: PlannerModalProps) {
   const navigate = useNavigate();
 
   const savedState = getSavedPlannerState();
@@ -467,6 +484,20 @@ const suggestions = Array.isArray(data)
       });
 
       savePlannerPayload(plannerPayload);
+
+if (
+  redirectState?.afterPlannerRedirect === "itinerary" &&
+  redirectState.pendingAnchor
+) {
+  navigate("/itinerary", {
+    state: {
+      anchor: redirectState.pendingAnchor,
+      plannerAnswers: plannerPayload,
+      selectedItem: redirectState.pendingSelectedItem,
+    },
+  });
+  return;
+}
 
 navigate("/recommendations", {
   state: {

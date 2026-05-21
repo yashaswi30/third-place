@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { EventItem, EventLocationOption } from "@/types/api";
 import { getEventLocationDisplay } from "@/lib/eventLocationDisplay";
 import { formatEventCardPrice } from "@/lib/eventPriceDisplay";
+import { useNavigate } from "react-router-dom";
+import { getSavedPlannerPayload } from "@/lib/aiPlannerStorage";
 
 type EventDetailsModalProps = {
   event: EventItem | null;
@@ -18,6 +20,8 @@ type SessionWithDate = {
 };
 
 const DESCRIPTION_PREVIEW_CHAR_COUNT = 180;
+
+
 
 const parseSession = (
   sessionStart: string,
@@ -49,7 +53,7 @@ const EventDetailsModal = ({
 }: EventDetailsModalProps) => {
   const [showMoreSessions, setShowMoreSessions] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
-
+const navigate = useNavigate();
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -109,6 +113,51 @@ const EventDetailsModal = ({
   const locationDisplay = event
     ? getEventLocationDisplay(event, locationOptions)
     : null;
+
+  const eventStartDate = event ? getEventStartDate(event) : null;
+const isPastEvent = eventStartDate ? hasEventPassed(eventStartDate) : false;
+const handleBuildPlan = () => {
+
+if (!event || isPastEvent) return;
+
+  const anchor = {
+    type: "event" as const,
+    id: String(event.event_id),
+    source: event.source,
+  };
+
+  const selectedItem = {
+    ...event,
+    candidate_type: "event" as const,
+    candidate_id: `${event.source ?? "event"}:${event.event_id}`,
+  };
+
+  const savedPayload = getSavedPlannerPayload();
+
+  // Case 1: user already answered AI Planner
+  if (savedPayload) {
+    navigate("/itinerary", {
+      state: {
+        anchor,
+        plannerAnswers: savedPayload,
+        selectedItem,
+      },
+    });
+    return;
+  }
+
+  // Case 2: user has not answered AI Planner yet
+  navigate("/ai-planner", {
+    state: {
+      forcePlanner: true,
+      openPlanner: true,
+      afterPlannerRedirect: "itinerary",
+      pendingAnchor: anchor,
+      pendingSelectedItem: selectedItem,
+    },
+  });
+};
+
 
   if (!isOpen || !event) return null;
 
@@ -254,24 +303,47 @@ const EventDetailsModal = ({
         )}
 
         {event.url && (
-          <div className="mt-6 flex justify-end">
-            <a
+          
+          <div className="mt-8 flex flex-col gap-3 border-t border-[#e2ded5] pt-5 sm:flex-row sm:items-center sm:justify-between">
+ <a
               href={event.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex rounded-full bg-[#136a45] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#0f5a3b]"
+              className="inline-flex rounded-full  px-8 py-2 text-xs font-semibold text-[#0f5a3b] border-1 border-[#0f5a3b] transition hover:-translate-y-0.5 "
             >
-              Go To Event Page
+              Go To Event Page 🔗
             </a>
-          </div>
+
+ <button
+  type="button"
+  onClick={handleBuildPlan}
+  disabled={isPastEvent}
+  title={isPastEvent ? "This event has already passed" : "Build a plan around this event"}
+  className={`rounded-full px-6 py-3 text-sm font-semibold transition ${
+    isPastEvent
+      ? "cursor-not-allowed bg-[#c8c4bb] text-white/80"
+      : "bg-[#0f3b2f] text-white hover:-translate-y-0.5 hover:bg-[#0a2d24] hover:shadow-md"
+  }`}
+>
+  {isPastEvent ? "Event passed" : "Build my plan"}
+</button>
+</div>
         )}
 
         {event.source === "community" && (
-          <div className="mt-6 flex justify-end">
-            <p className="text-sm font-semibold tracking-[0.14em] text-[#93734f]">
-              No RSVP Needed
-            </p>
-          </div>
+          <div className="mt-8 flex flex-col gap-3 border-t border-[#e2ded5] pt-5 sm:flex-row sm:items-center sm:justify-between">
+  <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#9b7b58]">
+    No RSVP Needed
+  </p>
+
+  <button
+    type="button"
+    onClick={handleBuildPlan}
+    className="rounded-full bg-[#0f3b2f] px-6 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#0a2d24] hover:shadow-md"
+  >
+    Build my plan
+  </button>
+</div>
         )}
 
         {/* {event.source === "community" &&
@@ -292,4 +364,26 @@ const EventDetailsModal = ({
   );
 };
 
+function getEventStartDate(event: {
+  sessions?: { session_start?: string | null }[] | null;
+  session_start?: string | null;
+  event_start_time?: string | null;
+}) {
+  const rawDate =
+    event.sessions?.[0]?.session_start ??
+    event.session_start ??
+    event.event_start_time ??
+    null;
+
+  if (!rawDate) return null;
+
+  const date = new Date(rawDate);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function hasEventPassed(eventDate: Date) {
+  const now = new Date();
+  return eventDate.getTime() < now.getTime();
+}
 export default EventDetailsModal;
