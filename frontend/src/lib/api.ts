@@ -16,6 +16,7 @@ import type {
   HistoricalTrafficResponse,
   LiveFootTrafficSensor,
   LocalityResponse,
+  LocalitySuggestion,
   NearbyAmenitiesResponse,
   PaginatedResponse,
   PlaceDetail,
@@ -229,13 +230,13 @@ export const api = {
       })
       .json<ItineraryResponse>(),
 
-  /** Search locality/suburb suggestions for AI Planner custom area. */
-  localitySuggestions: (query: string) =>
+  /** Search locality/suburb suggestions for autocomplete inputs. */
+  localitySuggestions: (query: string, limit = 8) =>
     apiClient
       .get("api/localities/suggestions", {
-        searchParams: { q: query },
+        searchParams: { q: query, limit },
       })
-      .json(),
+      .json<LocalitySuggestion[]>(),
 
 };
 
