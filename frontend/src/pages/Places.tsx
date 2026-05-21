@@ -695,9 +695,9 @@ const Places = () => {
 
         const isPostcodeSearch = POSTCODE_REGEX.test(normalizedQuery);
 
-        const geocodeQuery = isPostcodeSearch
-          ? `${normalizedQuery} victoria australia`
-          : normalizedQuery;
+const geocodeQuery = isPostcodeSearch
+  ? `${normalizedQuery}, Victoria, Australia`
+  : `${normalizedQuery}, Melbourne, Victoria, Australia`;
 
         const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&q=${encodeURIComponent(
           geocodeQuery,
