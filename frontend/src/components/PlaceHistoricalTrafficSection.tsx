@@ -51,6 +51,16 @@ function formatAvgCount(value: number): string {
 
 type ChartRow = HistoricalTrafficHour & { isNow: boolean };
 
+function TrafficUnavailableMessage() {
+  return (
+    <div className="rounded-[1.75rem] bg-[#f1f4ee] p-4">
+      <p className="px-2 text-sm text-[#6b7a72]">
+        Pedestrian traffic data is not available in this area.
+      </p>
+    </div>
+  );
+}
+
 export function PlaceHistoricalTrafficSection({
   placeId,
 }: {
@@ -86,8 +96,11 @@ export function PlaceHistoricalTrafficSection({
   if (isLoading || data === undefined) {
     return null;
   }
-  if (isError || data === null) {
+  if (isError) {
     return null;
+  }
+  if (data === null) {
+    return <TrafficUnavailableMessage />;
   }
 
   return (

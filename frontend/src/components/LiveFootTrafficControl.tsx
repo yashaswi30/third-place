@@ -110,8 +110,8 @@ export function LiveFootTrafficControl({
                 No data available in this area
               </p>
               <p className="text-xs text-[#7b816f]">
-                Currently pedestrian sensors are only located around Melbourne
-                CBD
+                Currently only limited areas of Melbourne CBD have pedestrian
+                traffic sensors.
               </p>
             </div>
           ) : (
