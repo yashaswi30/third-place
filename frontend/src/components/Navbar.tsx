@@ -138,9 +138,9 @@ const Navbar = () => {
           <NavLink to="/events" onClick={() => setMenuOpen(false)}>
             Events
           </NavLink>
-          <div className="cursor-not-allowed select-none text-[#0f3b2f]/40">
+          <NavLink to="/ai-planner" onClick={() => setMenuOpen(false)}>
             AI Planner
-          </div>
+          </NavLink>
         </div>
       </div>
 

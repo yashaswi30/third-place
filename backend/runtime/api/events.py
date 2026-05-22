@@ -264,6 +264,8 @@ def _community_events_statement(event_status: str):
             CommunityEvent.event_image_url,
             Place.place_name,
             Place.place_address,
+            Place.place_lat.label("place_lat"),
+            Place.place_lng.label("place_lng"),
             BookableVenue.venue_name.label("bookable_venue_name"),
             BookableVenue.lat.label("bookable_venue_lat"),
             BookableVenue.lng.label("bookable_venue_lng"),
