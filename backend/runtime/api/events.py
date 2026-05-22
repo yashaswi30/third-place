@@ -32,6 +32,7 @@ from models.events import (
 from models.locality import Locality
 from models.place import Place
 from schemas.events import (
+    MAX_COMMUNITY_EVENT_PRICE,
     CreateCommunityEventRequest,
     EventItem,
     EventLocationOption,
@@ -263,6 +264,8 @@ def _community_events_statement(event_status: str):
             CommunityEvent.event_image_url,
             Place.place_name,
             Place.place_address,
+            Place.place_lat.label("place_lat"),
+            Place.place_lng.label("place_lng"),
             BookableVenue.venue_name.label("bookable_venue_name"),
             BookableVenue.lat.label("bookable_venue_lat"),
             BookableVenue.lng.label("bookable_venue_lng"),
@@ -373,16 +376,94 @@ def _json_error_response(
     )
 
 
+_VALIDATION_FIELD_LABELS: dict[str, str] = {
+    "title": "Event title",
+    "location_name": "Location",
+    "location_type": "Location",
+    "place_id": "Location",
+    "venue_id": "Location",
+    "category_name": "Category",
+    "description": "Description",
+    "event_date": "Event date",
+    "start_time": "Start time",
+    "end_time": "End time",
+    "price": "Price",
+    "is_free": "Price",
+    "restriction_text": "Age restriction",
+    "all_ages": "Age restriction",
+    "max_attendees": "Maximum attendees",
+    "image_url": "Event image",
+}
+
+
+def _validation_field_key(loc: tuple[Any, ...]) -> str:
+    if not loc:
+        return ""
+    parts = [str(part) for part in loc if str(part) not in {"body", "__root__"}]
+    return parts[-1] if parts else str(loc[-1])
+
+
+def _humanize_pydantic_error(field_key: str, item: dict[str, Any]) -> str:
+    label = _VALIDATION_FIELD_LABELS.get(
+        field_key,
+        field_key.replace("_", " ").title() if field_key else "Field",
+    )
+    error_type = item.get("type", "")
+    ctx = item.get("ctx") or {}
+
+    if error_type == "missing":
+        return f"{label} is required."
+    if error_type == "string_too_long":
+        max_len = ctx.get("max_length")
+        if max_len is not None:
+            return f"{label} must be {max_len} characters or fewer."
+    if error_type == "string_too_short":
+        min_len = ctx.get("min_length")
+        if min_len is not None and int(min_len) > 1:
+            return f"{label} must be at least {min_len} characters."
+        return f"{label} is required."
+    if error_type in {"greater_than_equal", "ge"}:
+        ge = ctx.get("ge")
+        if ge is not None:
+            return f"{label} must be at least {ge}."
+    if error_type in {"less_than_equal", "le"}:
+        le = ctx.get("le")
+        if le is not None:
+            if field_key == "price":
+                max_price = int(le) if float(le).is_integer() else le
+                return (
+                    f"Price must be at most ${max_price:,} "
+                    f"(use 0 for a free event)."
+                )
+            return f"{label} must be at most {le}."
+
+    msg = str(item.get("msg", "Invalid value.")).rstrip(".")
+    return f"{label}: {msg}."
+
+
 def _validation_errors(error: ValidationError) -> list[dict[str, Any]]:
     errors: list[dict[str, Any]] = []
     for item in error.errors():
-        sanitized = {
-            "field": ".".join(str(part) for part in item.get("loc", ())),
-            "message": item.get("msg", "Invalid value."),
-            "type": item.get("type", "value_error"),
-        }
-        errors.append(sanitized)
+        field_key = _validation_field_key(tuple(item.get("loc", ())))
+        errors.append(
+            {
+                "field": field_key,
+                "message": _humanize_pydantic_error(field_key, item),
+                "type": item.get("type", "value_error"),
+            }
+        )
     return errors
+
+
+def _validation_error_message(error: ValidationError) -> str:
+    errors = _validation_errors(error)
+    if not errors:
+        return "Invalid request payload."
+    if len(errors) == 1:
+        return errors[0]["message"]
+    extra = len(errors) - 1
+    suffix = f" (+{extra} more issue{'s' if extra > 1 else ''})"
+    return f"{errors[0]['message']}{suffix}"
 
 
 def _build_session_payload(row: Mapping[str, Any]) -> dict | None:
@@ -936,7 +1017,7 @@ def register(app: APIGatewayHttpResolver) -> None:
             return _json_error_response(
                 route_name,
                 status_code=400,
-                message="Invalid request payload.",
+                message=_validation_error_message(error),
                 errors=_validation_errors(error),
             )
 
@@ -973,6 +1054,17 @@ def register(app: APIGatewayHttpResolver) -> None:
                 route_name,
                 status_code=400,
                 message="Price must be provided for paid events.",
+            )
+        if (
+            not request.is_free
+            and request.price is not None
+            and request.price > MAX_COMMUNITY_EVENT_PRICE
+        ):
+            max_label = f"${int(MAX_COMMUNITY_EVENT_PRICE):,}"
+            return _json_error_response(
+                route_name,
+                status_code=400,
+                message=f"Price must be at most {max_label} (use 0 for a free event).",
             )
 
         normalized_description = request.description.strip()

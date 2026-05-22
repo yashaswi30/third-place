@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { savePlannerPayload } from "../lib/aiPlannerStorage";
 import { api } from "../lib/api";
+import type { RecommendationItem } from "@/types/aiPlanner";
 import {
   ArrowLeft,
   ArrowRight,
@@ -63,6 +64,19 @@ type SavedPlannerState = {
   customDateTime: string;
   selectedSuburb: LocalitySuggestion | null;
   suburbQuery: string;
+};
+
+type PlannerModalProps = {
+  onClose: () => void;
+  redirectState?: {
+    afterPlannerRedirect?: "recommendations" | "itinerary";
+    pendingAnchor?: {
+      type: "place" | "event";
+      id: string;
+      source?: string;
+    };
+    pendingSelectedItem?: RecommendationItem;
+  };
 };
 
 const STORAGE_KEY = "third-place-ai-planner-answers";
@@ -222,7 +236,10 @@ const defaultAnswers: PlannerAnswers = {
   avoidances: [],
 };
 
-export default function PlannerModal({ onClose }: { onClose: () => void }) {
+export default function PlannerModal({
+  onClose,
+  redirectState,
+}: PlannerModalProps) {
   const navigate = useNavigate();
 
   const savedState = getSavedPlannerState();
@@ -295,9 +312,9 @@ export default function PlannerModal({ onClose }: { onClose: () => void }) {
   const hasAnswer = () => {
     const answer = answers[currentStep.id];
 
-    if (currentStep.id === "when" && answer === "custom") {
-      return Boolean(customDateTime);
-    }
+if (currentStep.id === "when" && answer === "custom") {
+  return isFutureOrCurrentDateTime(customDateTime);
+}
 
     if (currentStep.id === "location" && answer === "custom_area") {
       return Boolean(selectedSuburb);
@@ -468,6 +485,20 @@ const suggestions = Array.isArray(data)
 
       savePlannerPayload(plannerPayload);
 
+if (
+  redirectState?.afterPlannerRedirect === "itinerary" &&
+  redirectState.pendingAnchor
+) {
+  navigate("/itinerary", {
+    state: {
+      anchor: redirectState.pendingAnchor,
+      plannerAnswers: plannerPayload,
+      selectedItem: redirectState.pendingSelectedItem,
+    },
+  });
+  return;
+}
+
 navigate("/recommendations", {
   state: {
     plannerAnswers: plannerPayload,
@@ -523,12 +554,23 @@ navigate("/recommendations", {
                 Pick date and time
               </label>
 
-              <input
-                type="datetime-local"
-                value={customDateTime}
-                onChange={(event) => setCustomDateTime(event.target.value)}
-                className="mt-3 w-full rounded-xl border border-[#d8d4ca] bg-white px-4 py-3 text-sm text-[#203f32] outline-none focus:border-[#0f3b2f]"
-              />
+<input
+  type="datetime-local"
+  value={customDateTime}
+  min={getCurrentDateTimeLocal()}
+  onChange={(event) => {
+    const selected = event.target.value;
+    const minimum = getCurrentDateTimeLocal();
+
+    if (selected < minimum) {
+      setCustomDateTime(minimum);
+      return;
+    }
+
+    setCustomDateTime(selected);
+  }}
+  className="mt-3 w-full rounded-xl border border-[#d8d4ca] bg-white px-4 py-3 text-sm text-[#203f32] outline-none focus:border-[#0f3b2f]"
+/>
 
               <p className="mt-2 text-xs text-[#737b75]">
                 This will be saved and sent as your custom planning time.
@@ -660,6 +702,26 @@ navigate("/recommendations", {
       </div>
     </div>
   );
+}
+function getCurrentDateTimeLocal() {
+  const now = new Date();
+
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+function isFutureOrCurrentDateTime(value: string) {
+  if (!value) return false;
+
+  const selected = new Date(value);
+  const now = new Date();
+
+  return selected.getTime() >= now.getTime();
 }
 
 function QuestionStep({

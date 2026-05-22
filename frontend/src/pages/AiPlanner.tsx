@@ -114,25 +114,28 @@ export default function AiPlannerPage() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    const forcePlanner = location.state?.forcePlanner === true;
+useEffect(() => {
+  const forcePlanner = location.state?.forcePlanner === true;
+  const openPlanner = location.state?.openPlanner === true;
 
-    if (forcePlanner) {
-      return;
+  if (forcePlanner) {
+    if (openPlanner) {
+      setOpen(true);
     }
+    return;
+  }
 
-    const savedPayload = getSavedPlannerPayload();
+  const savedPayload = getSavedPlannerPayload();
 
-    if (savedPayload) {
-      navigate("/recommendations", {
-        replace: true,
-        state: {
-          plannerAnswers: savedPayload,
-        },
-      });
-    }
-  }, [location.state, navigate]);
-
+  if (savedPayload) {
+    navigate("/recommendations", {
+      replace: true,
+      state: {
+        plannerAnswers: savedPayload,
+      },
+    });
+  }
+}, [location.state, navigate]);
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#f5f2ea] font-sans">
       {COLLAGE.map((c, i) => (
@@ -199,7 +202,11 @@ export default function AiPlannerPage() {
         </div>
       </div>
 
-      {open && <PlannerModal onClose={() => setOpen(false)} />}
-    </main>
+{open && (
+  <PlannerModal
+    onClose={() => setOpen(false)}
+    redirectState={location.state}
+  />
+)}    </main>
   );
 }

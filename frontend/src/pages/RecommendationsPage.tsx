@@ -250,7 +250,6 @@ function CriteriaCard({
           </h2>
         </div>
 
-        <SlidersHorizontal size={18} className="text-[#9a6a1c] items-start" />
       </div>
       <p className="mt-1 text-xs text-[#8a8f8b]">
             Based on your planner answers

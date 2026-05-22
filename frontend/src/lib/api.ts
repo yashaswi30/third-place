@@ -16,6 +16,7 @@ import type {
   HistoricalTrafficResponse,
   LiveFootTrafficSensor,
   LocalityResponse,
+  LocalitySuggestion,
   NearbyAmenitiesResponse,
   PaginatedResponse,
   PlaceDetail,
@@ -38,6 +39,18 @@ import type {
   RecommendationResponse,
 } from "../types/aiPlanner";
 
+
+/** Read JSON from a Ky response without consuming the body twice on errors. */
+async function readJsonResponse<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  if (!response.ok) {
+    throw new ApiError(response.status, text);
+  }
+  if (!text) {
+    return undefined as T;
+  }
+  return JSON.parse(text) as T;
+}
 
 /** Remove undefined values from an object so Ky doesn't send "key=undefined". */
 function cleanParams(
@@ -114,8 +127,13 @@ export const api = {
     apiClient.get("api/community-events").json<EventItem[]>(),
 
   /** Create a community event (response body matches EventItem). */
-  createCommunityEvent: (body: CreateCommunityEventRequest) =>
-    apiClient.post("api/community-events", { json: body }).json<EventItem>(),
+  createCommunityEvent: async (body: CreateCommunityEventRequest) =>
+    readJsonResponse<EventItem>(
+      await apiClient.post("api/community-events", {
+        json: body,
+        throwHttpErrors: false,
+      }),
+    ),
 
   /** Verify creator code before allowing edit/cancel. */
   verifyCommunityEventCreator: (
@@ -127,16 +145,28 @@ export const api = {
       .json<{ ok: boolean }>(),
 
   /** Update an existing community event in-place by event_id. */
-  updateCommunityEvent: (eventId: number, body: UpdateCommunityEventRequest) =>
-    apiClient
-      .patch(`api/community-events/${eventId}`, { json: body })
-      .json<EventItem>(),
+  updateCommunityEvent: async (
+    eventId: number,
+    body: UpdateCommunityEventRequest,
+  ) =>
+    readJsonResponse<EventItem>(
+      await apiClient.patch(`api/community-events/${eventId}`, {
+        json: body,
+        throwHttpErrors: false,
+      }),
+    ),
 
   /** Cancel an existing community event permanently. */
-  cancelCommunityEvent: (eventId: number, body: CancelCommunityEventRequest) =>
-    apiClient
-      .post(`api/community-events/${eventId}/cancel`, { json: body })
-      .json<EventItem>(),
+  cancelCommunityEvent: async (
+    eventId: number,
+    body: CancelCommunityEventRequest,
+  ) =>
+    readJsonResponse<EventItem>(
+      await apiClient.post(`api/community-events/${eventId}/cancel`, {
+        json: body,
+        throwHttpErrors: false,
+      }),
+    ),
 
   /** Searchable location options for create-event form. */
   eventLocationOptions: () =>
@@ -200,13 +230,13 @@ export const api = {
       })
       .json<ItineraryResponse>(),
 
-  /** Search locality/suburb suggestions for AI Planner custom area. */
-  localitySuggestions: (query: string) =>
+  /** Search locality/suburb suggestions for autocomplete inputs. */
+  localitySuggestions: (query: string, limit = 8) =>
     apiClient
       .get("api/localities/suggestions", {
-        searchParams: { q: query },
+        searchParams: { q: query, limit },
       })
-      .json(),
+      .json<LocalitySuggestion[]>(),
 
 };
 

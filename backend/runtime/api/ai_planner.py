@@ -250,9 +250,27 @@ def _place_lat_lng(item: dict) -> tuple[float | None, float | None]:
 
 def _event_lat_lng(item: dict) -> tuple[float | None, float | None]:
     venue = item.get("venue") or {}
-    if not isinstance(venue, dict):
-        return None, None
-    return _to_float(venue.get("venue_lat")), _to_float(venue.get("venue_lng"))
+
+    if isinstance(venue, dict):
+        venue_lat = _to_float(venue.get("venue_lat"))
+        venue_lng = _to_float(venue.get("venue_lng"))
+
+        if venue_lat is not None and venue_lng is not None:
+            return venue_lat, venue_lng
+
+    place_lat = _to_float(item.get("place_lat"))
+    place_lng = _to_float(item.get("place_lng"))
+
+    if place_lat is not None and place_lng is not None:
+        return place_lat, place_lng
+
+    event_lat = _to_float(item.get("event_lat"))
+    event_lng = _to_float(item.get("event_lng"))
+
+    if event_lat is not None and event_lng is not None:
+        return event_lat, event_lng
+
+    return None, None
 
 
 def _candidate_lat_lng(item: dict) -> tuple[float | None, float | None]:
@@ -378,29 +396,37 @@ def _load_community_events(session) -> list[dict]:
             except (TypeError, ValueError, ValidationError):
                 venue_payload = None
         try:
-            payload.append(
-                EventItem(
-                    event_id=int(event_id),
-                    source="community",
-                    place_id=(row.get("place_id") or "").strip() or None,
-                    category_name=(row.get("category_name") or "").strip() or None,
-                    name=title,
-                    event_title=title,
-                    event_location=location_label,
-                    description=(row.get("event_desc") or "").strip() or None,
-                    datetime_summary=(row.get("datetime_summary") or "").strip()
-                    or event_api._format_db_summary(session_start, session_end),
-                    is_free=event_api._to_bool(row.get("is_free")),
-                    price=event_api._to_float(row.get("price")),
-                    is_all_ages=None,
-                    is_cancelled=event_api._to_bool(row.get("is_cancelled")),
-                    max_attendees=int(row["max_attendees"]) if row.get("max_attendees") is not None else None,
-                    restrictions=(row.get("restrictions") or "").strip() or None,
-                    image_url=(row.get("event_image_url") or "").strip() or None,
-                    venue=venue_payload,
-                    sessions=[EventSession(session_start=session_start, session_end=session_end)],
-                ).model_dump(mode="json")
-            )
+            event_payload = EventItem(
+                event_id=int(event_id),
+                source="community",
+                place_id=(row.get("place_id") or "").strip() or None,
+                category_name=(row.get("category_name") or "").strip() or None,
+                name=title,
+                event_title=title,
+                event_location=location_label,
+                description=(row.get("event_desc") or "").strip() or None,
+                datetime_summary=(row.get("datetime_summary") or "").strip()
+                or event_api._format_db_summary(session_start, session_end),
+                is_free=event_api._to_bool(row.get("is_free")),
+                price=event_api._to_float(row.get("price")),
+                is_all_ages=None,
+                is_cancelled=event_api._to_bool(row.get("is_cancelled")),
+                max_attendees=int(row["max_attendees"])
+                if row.get("max_attendees") is not None
+                else None,
+                restrictions=(row.get("restrictions") or "").strip() or None,
+                image_url=(row.get("event_image_url") or "").strip() or None,
+                venue=venue_payload,
+                sessions=[EventSession(session_start=session_start, session_end=session_end)],
+            ).model_dump(mode="json")
+
+            event_payload["place_lat"] = event_api._to_float(row.get("place_lat"))
+            event_payload["place_lng"] = event_api._to_float(row.get("place_lng"))
+            event_payload["locality_lat"] = event_api._to_float(row.get("locality_lat"))
+            event_payload["locality_lng"] = event_api._to_float(row.get("locality_lng"))
+
+            payload.append(event_payload)
+
         except (TypeError, ValueError, ValidationError):
             continue
     return payload

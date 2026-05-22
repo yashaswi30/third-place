@@ -105,9 +105,12 @@ export type ItineraryAnchor =
       id: string;
     }
   | {
-      type: "event";
-      source?: "public" | "community";
-      id: number;
+      
+  type: "place" | "event";
+  id: string;
+  source?: string;
+  lat?: number;
+  lng?: number;
     };
 
 export type ItineraryResponse = {
