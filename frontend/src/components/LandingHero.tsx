@@ -191,8 +191,8 @@ const LandingHero = () => {
               <div className="max-w-3xl pt-20 md:pt-24 lg:pt-28">
                 <h1 className="pt-10 text-5xl font-bold leading-[0.95] tracking-tight md:text-7xl">
                   Your
-                  <span className="text-[#f6b332]"> Third</span>
-                  <span className="text-[#f6b332]"> Places</span>
+                  <span className="text-[#d79927]"> Third</span>
+                  <span className="text-[#d79927]"> Places</span>
                   <br />
                   are closer <br />
                   than you think.
@@ -324,7 +324,7 @@ const LandingHero = () => {
                       onClick={() => {
                         void handlePopularClick(place);
                       }}
-                      className="rounded-full border border-[#f6b332]/60 bg-[#f6b332]/50 px-4 py-1 text-white/80 transition hover:bg-[#f6b332]/80 hover:text-white"
+                      className="rounded-full border border-[#f6b332]/60 bg-[#a0711b] px-4 py-1 text-white/80 transition hover:bg-[#f6b332]/80 hover:text-white"
                     >
                       {place}
                     </button>
